@@ -608,6 +608,44 @@ local function groupSay(text)
 end
 
 -- ---------------------------------------------------------------------------------------------
+-- Blacklist: a customer who got a portal, water, food or a lockbox opened and left the group without a tip. Their
+-- requests are not taken; when they whisper us, they hear why (once every 10 minutes). A tip in a trade clears it.
+
+local blackTold = {} -- lower-case player name -> GetTime() of our last blacklist whisper
+
+function Core.isBlacklisted(key)
+	return key ~= nil and type(db.blacklist) == "table" and db.blacklist[key] ~= nil
+end
+
+local function blacklistIfUnpaid(e)
+	if not db.blacklistOn or not e or not e.key or (e.tip or 0) > 0 or not (e.ported or e.served) then return end
+	db.blacklist[e.key] = { name = e.short, at = time and time() or 0 }
+	log(L("Tip vermeden gitti, kara listede: ", "Left without a tip, blacklisted: ") .. tostring(e.short))
+	Print("|cffff4040" .. string.format(L("%s tip vermeden gitti: kara listeye alındı. (/pf unblack %s)",
+		"%s left without a tip: blacklisted. (/pf unblack %s)"), tostring(e.short), tostring(e.key)) .. "|r")
+end
+
+local function tellBlacklisted(sender, key)
+	if not db.autoWhisper then return end
+	if blackTold[key] and now() - blackTold[key] < 600 then return end
+	local template = db.msg.blacklisted
+	if type(template) ~= "string" or template == "" then return end
+	blackTold[key] = now()
+	log(L("Kara listedeki istek yaptı, cevap: ", "Blacklisted player asked, answered: ") .. tostring(sender))
+	queueChat(Core.fill(template, { short = firstOf(plain(sender)) }), "WHISPER", sender)
+end
+
+local function unblacklist(key, paid)
+	if not Core.isBlacklisted(key) then return false end
+	local name = db.blacklist[key].name or key
+	db.blacklist[key] = nil
+	blackTold[key] = nil
+	Print(string.format(paid and L("%s tip verdi: kara listeden çıktı.", "%s tipped: off the blacklist.")
+		or L("%s kara listeden çıkarıldı.", "%s is off the blacklist."), tostring(name)))
+	return true
+end
+
+-- ---------------------------------------------------------------------------------------------
 -- Stats
 
 local function stats()
@@ -836,6 +874,10 @@ function Core.handleRequest(sender, req, source, direct)
 	end
 	local key = keyOf(sender)
 	if not key or isMe(sender) or db.ignore[key] then return end
+	if Core.isBlacklisted(key) then
+		if direct then tellBlacklisted(sender, key) end
+		return
+	end
 	if not Core.portalsOn() then
 		if req.portal and db.sellPortals then log(L("Rune yok: portal isteği alınmadı: ", "No runes: portal request not taken: ") .. tostring(sender)) end
 		req.portal, req.dest = false, nil
@@ -991,7 +1033,10 @@ function Core.onRoster()
 			end
 		else
 			e.unit = nil
-			if e.state == "grouped" then table.remove(queue, i) end -- left (or was removed): done
+			if e.state == "grouped" then -- left (or was removed): done
+				blacklistIfUnpaid(e)
+				table.remove(queue, i)
+			end
 		end
 	end
 	if db.enabled and db.autoInvite and not Core.isAfk() then
@@ -1234,9 +1279,11 @@ local function finishTrade(t)
 		local opened = t.unlocked or (t.completed and t.hadBox)
 		if opened then e.lockbox = false end
 		if money > 0 then whisperT(e, "thanks", { gold = Core.money(money) }) end
+		if t.water > 0 or t.food > 0 or opened then e.served = true end
 		if money > 0 or t.water > 0 or t.food > 0 or opened then countCustomer(e) end
 		scheduleKick(e)
 	end
+	if money > 0 and t.name then unblacklist(keyOf(t.name), true) end
 	if money > 0 and (e or t.member or db.enabled) then
 		local who = e and e.short or t.name
 		logTip(who, money, e and P.describe(e, not ns.isTr()) or nil)
@@ -1615,6 +1662,7 @@ local function answerPrice(sender)
 	if not db.autoWhisper or Core.isAfk() then return end
 	local key = keyOf(sender)
 	if not key or isMe(sender) or db.ignore[key] then return end
+	if Core.isBlacklisted(key) then return tellBlacklisted(sender, key) end
 	if priceAnswered[key] and now() - priceAnswered[key] < 60 then return end
 	local template = db.msg.priceAnswer
 	if type(template) ~= "string" or template == "" then return end
@@ -1850,6 +1898,8 @@ local function helpLines()
 		L("/pf stats [reset]  kazanç ve portal sayısı", "/pf stats [reset]  earnings and portal count"),
 		L("/pf config  ayarlar", "/pf config  settings"),
 		L("/pf ignore <isim> | unignore <isim>", "/pf ignore <name> | unignore <name>"),
+		L("/pf black [isim]  kara listeyi göster ya da birini ekle; /pf unblack <isim> çıkar",
+			"/pf black [name]  show the blacklist or add someone; /pf unblack <name> removes"),
 		L("/pf clear  sırayı temizle", "/pf clear  clear the queue"),
 		L("/pf harf  ş ğ ı harflerini aç/kapat (kutucuk görünüyorsa kapalı kalsın)",
 			"/pf harf  turn the Turkish letters ş ğ ı on/off (leave off if you see boxes)"),
@@ -1913,6 +1963,20 @@ SlashCmdList.PORTALFOREVER = function(input)
 	elseif cmd == "ignore" and rest ~= "" then
 		db.ignore[rest:lower()] = true
 		Print(rest .. L(" yok sayılıyor.", " is ignored."))
+	elseif cmd == "black" or cmd == "blacklist" then
+		if rest ~= "" then
+			db.blacklist[keyOf(rest) or rest:lower()] = { name = rest, at = time and time() or 0 }
+			Print(rest .. L(" kara listeye alındı.", " is blacklisted."))
+		else
+			local names = {}
+			for k, v in pairs(db.blacklist) do names[#names + 1] = (v.name or k) end
+			table.sort(names)
+			Print(L("Kara liste: ", "Blacklist: ") .. (#names > 0 and table.concat(names, ", ") or L("boş", "empty")))
+		end
+		changed()
+	elseif (cmd == "unblack" or cmd == "unblacklist") and rest ~= "" then
+		if not unblacklist(keyOf(rest) or rest:lower()) then Print(rest .. L(" kara listede değil.", " is not on the blacklist.")) end
+		changed()
 	elseif cmd == "unignore" and rest ~= "" then
 		db.ignore[rest:lower()] = nil
 		Print(rest .. L(" artık yok sayılmıyor.", " is no longer ignored."))

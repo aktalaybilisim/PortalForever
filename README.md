@@ -207,6 +207,13 @@ one-key button: the bar adds "+ remove: Ali" to whatever that press does, or say
 there is nothing else to press. A press that opens a trade with that same player never removes them. Most players
 leave by themselves before that. The row leaves the queue when they leave the group.
 
+**Blacklist.** A player who got a portal, water, food or a lockbox opened and leaves the group without a tip is put
+on the blacklist (chat says "Ali left without a tip: blacklisted"). Their requests in public chat are passed over.
+When they whisper a request or ask the price, they get the **To a blacklisted player who whispers** message once
+every 10 minutes: "Sorry Ali, you left without a tip last time, so no service. A tip in a trade clears it." A tip
+from them in a trade takes them off the list. Turn it off with **Blacklist who leaves without a tip** on the
+Settings tab; `/pf black` shows the list, `/pf unblack <name>` forgives someone.
+
 ---
 
 ## Services
@@ -335,7 +342,7 @@ The pictures show the Turkish interface (the English one has the same layout); p
 | **Portals** | Portal buttons with labels, runes, water, food and scroll counts, the portal options, water and food amounts, stock to keep, and the big-tip gift. |
 | **Advert** | Advert text with a live preview and character count, price, channel, reminder minutes, the send button, and the stuck-player advert with its price and options. |
 | **History** | The last 14 days (customers, portals, water, food, earnings), the last 18 tips and a reset button. |
-| **Settings** | Automatic actions, removal delay, what you sell, lockbox level, look, channels to listen to, the ignore list, on-screen alerts, whisper tabs, and the mark over your head with its eight icons to pick from. |
+| **Settings** | Automatic actions, removal delay, what you sell, lockbox level, look, channels to listen to, the ignore list and the blacklist, on-screen alerts, whisper tabs, and the mark over your head with its eight icons to pick from. |
 | **Messages** | Every whisper template, with the list of `{tokens}`. |
 
 ---
@@ -373,6 +380,7 @@ There are two adverts:
 | `/pf stats` | Earnings and portal count; `/pf stats reset` clears them |
 | `/pf config` | Open the Settings tab |
 | `/pf ignore <name>` / `/pf unignore <name>` | Ignore a player, or stop ignoring them |
+| `/pf black [name]` / `/pf unblack <name>` | Show the blacklist or add a player; take a player off it |
 | `/pf clear` | Empty the queue |
 | `/pf harf` | Show ş ğ ı as they are, or as s g i |
 | `/pf test <message>` | Show how a chat line would be understood |
@@ -403,6 +411,7 @@ All settings are saved per account in `PortalForeverDB`. The main defaults:
 | Portal links in the advert | on | Advert |
 | Stuck players / tip on arrival / price | on / on / "1g+ tip" | Advert |
 | Lockboxes / level | on / 125 | Settings |
+| Blacklist who leaves without a tip | on | Settings |
 | On-screen alerts | on | Settings |
 | Mark myself (in a group, while the service is on) | on, star | Settings |
 | Close quiet whisper tabs after | 45 s, while the service is on | Settings |
@@ -426,7 +435,7 @@ Every whisper can be changed on the Messages tab, and **Back to default** restor
 | `{pin}` | a map pin link to where you stand |
 | `{mark}` | " - look for the star over my head!" while **Mark myself** is on, nothing otherwise |
 
-Templates: `invite`, `whereTo`, `full`, `tipFirst`, `trade`, `thanks`, `portalUp`, `remoteInvite`, `remoteHere`,
+Templates: `invite`, `whereTo`, `full`, `tipFirst`, `priceAnswer`, `blacklisted`, `trade`, `thanks`, `portalUp`, `remoteInvite`, `remoteHere`,
 `lockbox`, `mapPin`, `ad`, `remoteAd`. An empty template is not sent: clear `mapPin` to stop the map pin whisper.
 
 ## What the game does not allow

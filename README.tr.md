@@ -203,6 +203,13 @@ bir sonraki basışınızla olur: çubuk o basışın işine "+ çıkar: Ali" ek
 Ali" yazar. Aynı oyuncuyla trade açan basış onu asla çıkarmaz. Çoğu oyuncu o zamana kadar kendisi ayrılır. Gruptan
 ayrılınca satırı sıradan silinir.
 
+**Kara liste.** Portal, su, yemek ya da kutu açma alıp tip vermeden gruptan ayrılan oyuncu kara listeye girer
+(sohbette "Ali tip vermeden gitti: kara listeye alındı" yazar). Genel kanaldaki istekleri atlanır. Fısıltıyla istek
+yaparsa ya da fiyat sorarsa 10 dakikada bir **Kara listedeki fısıldayınca** mesajını alır: "Sorry Ali, you left
+without a tip last time, so no service. A tip in a trade clears it." Trade'de tip verirse listeden çıkar. Ayarlar
+sekmesindeki **Tip vermeden gideni kara listeye al** ile kapatılır; `/pf black` listeyi gösterir, `/pf unblack <isim>`
+birini affeder.
+
 ---
 
 ## Hizmetler
@@ -326,7 +333,7 @@ Resimlerdeki oyuncu isimleri bulanıklaştırılmıştır.
 | **Portallar** | Etiketli portal butonları; rune, su, yemek ve scroll sayıları; portal seçenekleri; su ve yemek miktarları; hazır tutulacak stok; büyük tipe hediye. |
 | **Reklam** | Canlı önizlemeli ve karakter sayaçlı reklam metni, fiyat, kanal, hatırlatma dakikası, gönder butonu; fiyatı ve seçenekleriyle mahsur oyuncu reklamı. |
 | **Geçmiş** | Son 14 gün (müşteri, portal, su, yemek, kazanç), son 18 tip ve sıfırlama butonu. |
-| **Ayarlar** | Otomatik işler, çıkarma süresi, ne sattığınız, kutu seviyesi, görünüm, dinlenen kanallar, yok sayılanlar, ekran uyarısı, fısıltı sekmeleri ve seçilebilir sekiz simgesiyle başınızdaki işaret. |
+| **Ayarlar** | Otomatik işler, çıkarma süresi, ne sattığınız, kutu seviyesi, görünüm, dinlenen kanallar, yok sayılanlar ve kara liste, ekran uyarısı, fısıltı sekmeleri ve seçilebilir sekiz simgesiyle başınızdaki işaret. |
 | **Mesajlar** | Bütün fısıltı şablonları ve `{etiket}` listesi. |
 
 ---
@@ -364,6 +371,7 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 | `/pf stats` | Kazanç ve portal sayısı; `/pf stats reset` sıfırlar |
 | `/pf config` | Ayarlar sekmesini açar |
 | `/pf ignore <isim>` / `/pf unignore <isim>` | Bir oyuncuyu yok sayar ya da yok saymayı bırakır |
+| `/pf black [isim]` / `/pf unblack <isim>` | Kara listeyi gösterir ya da birini ekler; birini listeden çıkarır |
 | `/pf clear` | Sırayı boşaltır |
 | `/pf harf` | ş ğ ı harflerini olduğu gibi ya da s g i olarak gösterir |
 | `/pf test <mesaj>` | Bir sohbet satırının nasıl anlaşılacağını gösterir |
@@ -394,6 +402,7 @@ Bütün ayarlar hesap bazında `PortalForeverDB` içinde saklanır. Başlıca va
 | Reklamda portal linkleri | açık | Reklam |
 | Mahsur oyuncu / varınca tip / fiyat | açık / açık / "1g+ tip" | Reklam |
 | Kutu açma / seviye | açık / 125 | Ayarlar |
+| Tip vermeden gideni kara listeye al | açık | Ayarlar |
 | Ekran uyarısı | açık | Ayarlar |
 | Kendimi işaretle (gruptayken, servis açıkken) | açık, yıldız | Ayarlar |
 | Sessiz fısıltı sekmesini kapat | 45 sn, servis açıkken | Ayarlar |
@@ -417,7 +426,7 @@ Her fısıltı Mesajlar sekmesinden değiştirilebilir; **Varsayılana dön** es
 | `{pin}` | durduğunuz yere harita pini linki |
 | `{mark}` | **Kendimi işaretle** açıkken " - look for the star over my head!", değilse boş |
 
-Şablonlar: `invite`, `whereTo`, `full`, `tipFirst`, `trade`, `thanks`, `portalUp`, `remoteInvite`, `remoteHere`,
+Şablonlar: `invite`, `whereTo`, `full`, `tipFirst`, `priceAnswer`, `blacklisted`, `trade`, `thanks`, `portalUp`, `remoteInvite`, `remoteHere`,
 `lockbox`, `mapPin`, `ad`, `remoteAd`. Boş şablon gönderilmez: harita pini fısıltısını durdurmak için `mapPin`'i
 silin.
 

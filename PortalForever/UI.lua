@@ -1508,11 +1508,13 @@ local function buildSettingsPage(p)
 	}
 	for i, item in ipairs(channels) do check(p, item[2], x, -22 - (i - 1) * 26, item[1]) end
 
-	label(p, L("Yok sayılanlar", "Ignored"), x, -158, F_HEAD)
-	main.ignored = at(text(p, F_SMALL), p, x, -178)
+	label(p, L("Yok sayılanlar ve kara liste", "Ignored and blacklist"), x, -158, F_HEAD)
+	check(p, L("Tip vermeden gideni kara listeye al", "Blacklist who leaves without a tip"), x, -174, "blacklistOn")
+	main.ignored = at(text(p, F_SMALL), p, x, -201)
 	main.ignored:SetWidth(PAGE_W - x)
 	main.ignored:SetJustifyV("TOP")
-	label(p, L("Ekle/çıkar: /pf ignore <isim>, /pf unignore <isim>", "Add/remove: /pf ignore <name>, /pf unignore <name>"), x, -230, F_SMALL)
+	if main.ignored.SetMaxLines then main.ignored:SetMaxLines(2) end
+	label(p, L("/pf ignore, unignore, black, unblack <isim>", "/pf ignore, unignore, black, unblack <name>"), x, -229, F_SMALL)
 
 	check(p, L("Yeni istek ve şehir ekranın ortasında yazsın", "Show new requests and cities mid-screen"), x, -302, "screenAlert")
 
@@ -1579,6 +1581,7 @@ local function messageList()
 		{ "full", L("Grup dolu", "Group full") },
 		{ "tipFirst", L("Önce tip iste (Portallar sekmesinde açıksa)", "Tip first (when on in the Portals tab)") },
 		{ "priceAnswer", L("Fiyat sorana (\"50s?\", \"how much?\"; boş = cevap yok)", "To a price question (\"50s?\", \"how much?\"; empty = no answer)") },
+		{ "blacklisted", L("Kara listedeki fısıldayınca (boş = cevap yok)", "To a blacklisted player who whispers (empty = no answer)") },
 		{ "trade", L("Trade açılırken", "When opening the trade") },
 		{ "thanks", L("Tip için teşekkür", "Thanks for the tip") },
 		{ "remoteInvite", L("Mahsur oyuncuya davet ({dests} = bütün portalların)", "Invite to a stuck player ({dests} = all your portals)") },
@@ -1595,11 +1598,13 @@ local function buildMessagesPage(p)
 		"Whispers to players (the portal and advert messages are on their own tabs)"), 0, -2, F_SMALL)
 	for i, item in ipairs(MESSAGES) do
 		local key = item[1]
-		local y = -20 - (i - 1) * 32
+		-- twelve rows in the 380 px page: 30 px each, the edit boxes 18 px high
+		local y = -18 - (i - 1) * 30
 		label(p, item[2], 0, y, F_GOLD)
-		edit(p, PAGE_W - 12, 6, y - 13, function() return db.msg[key] end, function(v) db.msg[key] = v end)
+		local e = edit(p, PAGE_W - 12, 6, y - 12, function() return db.msg[key] end, function(v) db.msg[key] = v end)
+		e:SetHeight(18)
 	end
-	-- the header line: the {tokens} list as a tooltip, and the reset (eleven messages leave no room below)
+	-- the header line: the {tokens} list as a tooltip, and the reset (twelve messages leave no room below)
 	local tokens = button(p, "{ }", 44, 20, function() end)
 	at(tokens, p, PAGE_W - 176, 1)
 	tokens:SetScript("OnEnter", function(self)
@@ -1620,7 +1625,11 @@ local function refreshSettings()
 	local names = {}
 	for name in pairs(db.ignore or {}) do names[#names + 1] = name end
 	table.sort(names)
-	main.ignored:SetText(#names > 0 and table.concat(names, ", ") or L("Kimse yok.", "Nobody."))
+	local black = {}
+	for key, v in pairs(db.blacklist or {}) do black[#black + 1] = type(v) == "table" and v.name or key end
+	table.sort(black)
+	main.ignored:SetText(L("Yok sayılan: ", "Ignored: ") .. (#names > 0 and table.concat(names, ", ") or L("kimse", "nobody"))
+		.. "\n" .. L("Kara liste: ", "Blacklist: ") .. (#black > 0 and table.concat(black, ", ") or L("boş", "empty")))
 end
 
 -- ---------------------------------------------------------------------------------------------

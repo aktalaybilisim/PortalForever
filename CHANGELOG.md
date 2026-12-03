@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Blacklist: a player who got a portal, water, food or a lockbox opened and left the group without a tip is
+  blacklisted. Public requests from them are passed over; a whispered request or price question gets the new
+  "To a blacklisted player who whispers" message (once every 10 minutes). A tip in a trade clears it. On/off on the
+  Settings tab, `/pf black [name]`, `/pf unblack <name>`.
 - The advert and the price answer say the level of your water and food ("WTS ... + lvl 55 water & food"), from the
   highest Conjure Water / Food rank you know, through the new `{conj}` token. An advert left at the old default text
   is updated by itself.

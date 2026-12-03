@@ -167,6 +167,8 @@ ns.DEFAULTS = {
 	adRemind = 5,           -- minutes after the last advert before the advert button asks for a new one (0 = never)
 	price = "Free, tips welcome", -- shown in messages as {price}
 	ignore = {},
+	blacklistOn = true,     -- a customer who got something and left the group without a tip is blacklisted
+	blacklist = {},         -- lower-case name -> { name, at }
 	ui = {},
 	msg = {
 		invite = "Hi {name}! Inviting you for {service}. Tips are welcome :)",
@@ -178,6 +180,8 @@ ns.DEFAULTS = {
 		tipFirst = "Portal price: {price}. Please open trade and tip first, then I will open your portal.",
 		-- the answer to a whisper that only asks the price ("50s?", "how much?"); empty: no answer
 		priceAnswer = "Hi {name}! {price}. Portals to {dests}{conj}. /w me 'inv' :)",
+		-- to a blacklisted player who whispers a request; empty: no answer
+		blacklisted = "Sorry {name}, you left without a tip last time, so no service. A tip in a trade clears it.",
 		-- {dests} in the advert: "[Portal: Orgrimmar] [Portal: Undercity]" as links, or "portals to Org / UC" as text
 		-- {lockbox}: " + lockbox opening (up to 125)" while lockboxes are on sale, nothing otherwise
 		ad = "WTS {dests}{conj}{lockbox}! {price}. /w me 'inv' :)",

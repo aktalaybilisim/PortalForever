@@ -238,3 +238,45 @@ for _, c in ipairs(conjCases) do
 end
 IsSpellKnown, db.sellWater, db.sellFood = knownBefore, sw, sf
 print("  ad: " .. Core.fill(db.msg.ad))
+-- the blacklist: a portal customer who leaves without a tip, then whispers again; a tip in a trade clears it
+Core.clear()
+db.tipFirst, db.blacklistOn = false, true
+db.blacklist = {}
+Core.handleRequest("Ali", P.parse("port to og pls", true, Core.knownDests()), "Whisper", true)
+handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417)
+local unitExists = UnitExists
+UnitExists = function() return false end
+Core.onRoster()
+UnitExists = unitExists
+print("  blacklisted: " .. tostring(Core.isBlacklisted("ali")) .. "  queue: " .. #Core.queue)
+if not Core.isBlacklisted("ali") then error("blacklist: Ali should be blacklisted") end
+local before2 = #sent
+handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "inv pls sw", "Ali")
+handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "inv", "Ali")
+handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "50s?", "Ali")
+for _, f in ipairs(timers) do pcall(f) end
+print("  blacklist answers: " .. (#sent - before2) .. "  queue: " .. #Core.queue)
+for i = before2 + 1, #sent do print("  sent: " .. sent[i]) end
+if #sent - before2 ~= 1 or #Core.queue ~= 0 then error("blacklist: expected one answer and no queue entry") end
+-- a customer who tipped leaves: not blacklisted
+Core.clear()
+Core.handleRequest("Veli", P.parse("water pls", true, Core.knownDests()), "Whisper", true)
+Core.queue[1].tip = 5000
+Core.queue[1].served = true
+UnitExists = function() return false end
+Core.onRoster()
+UnitExists = unitExists
+print("  tipped and left, blacklisted: " .. tostring(Core.isBlacklisted("veli")))
+if Core.isBlacklisted("veli") then error("blacklist: a tipping customer was blacklisted") end
+-- Ali comes back and tips in a trade: off the blacklist
+local money = 0
+GetMoney = function() return money end
+local unitName = UnitName
+UnitName = function(u) if u == "NPC" then return "Ali" end return unitName(u) end
+handlers.frame._OnEvent(nil, "TRADE_SHOW")
+money = 5000
+handlers.frame._OnEvent(nil, "UI_INFO_MESSAGE", 0, "Trade complete.")
+for _, f in ipairs(timers) do pcall(f) end
+UnitName = unitName
+print("  after the tip, blacklisted: " .. tostring(Core.isBlacklisted("ali")))
+if Core.isBlacklisted("ali") then error("blacklist: a tip should clear it") end
