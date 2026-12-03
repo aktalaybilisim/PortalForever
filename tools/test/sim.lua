@@ -18,6 +18,7 @@ local function frameStub()
 		if k == "Show" then return function(self) self._shown = true end end
 		if k == "Hide" then return function(self) self._shown = false end end
 		if k == "SetShown" then return function(self, v) self._shown = v and true or false end end
+		if k == "Text" or k == "TabSystem" then return nil end -- template fields, not methods
 		if not k:match("^%u") then return nil end
 		return function() end
 	end })
@@ -307,3 +308,16 @@ UnitName = unitName
 GetTradePlayerItemLink, TradeFrame = nil, nil
 print("  left: popups " .. #popups .. (popups[1] and (" (" .. tostring(popups[1].name) .. ")") or ""))
 if #popups ~= 1 then error("blacklist: an unlisted member who took water without a tip should be asked about") end
+-- the blacklist in the window: the Sales tab's bottom block, newest first; Remove takes one off
+db.blacklist = {}
+Core.addBlacklist("demon skull", "Demon Skull")
+db.blacklist["demon skull"].at = 100
+Core.addBlacklist("buhaj", "Buhaj")
+db.blacklist["buhaj"].at = 200
+local shown, btn = ns.UI.showBlacklist()
+print("  window blacklist: " .. table.concat(shown or {}, ", ") .. "  button: " .. tostring(btn))
+if not shown or shown[1] ~= "Buhaj" or shown[2] ~= "Demon Skull" then error("blacklist view: expected Buhaj, Demon Skull") end
+Core.unblacklist("buhaj")
+shown = ns.UI.showBlacklist()
+print("  after Remove: " .. table.concat(shown or {}, ", "))
+if #shown ~= 1 then error("blacklist view: Remove did not take Buhaj off") end

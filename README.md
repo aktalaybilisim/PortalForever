@@ -213,7 +213,7 @@ blacklisted player's requests in public chat are passed over.
 When they whisper a request or ask the price, they get the **To a blacklisted player who whispers** message once
 every 10 minutes: "Sorry Ali, you left without a tip last time, so no service. A tip in a trade clears it." A tip
 from them in a trade takes them off the list. Turn the question off with **Ask about who leaves without a tip** on
-the Settings tab; `/pf black <name>` blacklists by hand, `/pf black` shows the list, `/pf unblack <name>` forgives
+the Settings tab; `/pf black <name>` blacklists by hand, `/pf black` (or **Blacklist** on the Sales tab) shows the list, `/pf unblack <name>` forgives
 someone.
 
 ---
@@ -340,7 +340,7 @@ The pictures show the Turkish interface (the English one has the same layout); p
 
 | Tab | What it has |
 |---|---|
-| **Sales** | Earnings band with the **Service** switch, the next action, the queue (player, request, status, tip, Invite / Trade / X buttons) and the last 5 tips. Right-click a row to whisper the player; Shift-click X to also remove them from the group. |
+| **Sales** | Earnings band with the **Service** switch, the next action, the queue (player, request, status, tip, Invite / Trade / X buttons) and the last 5 tips; the **Blacklist (N)** button shows the blacklist there instead, each name with a **Remove** button. Right-click a row to whisper the player; Shift-click X to also remove them from the group. |
 | **Portals** | Portal buttons with labels, runes, water, food and scroll counts, the portal options, water and food amounts, stock to keep, and the big-tip gift. |
 | **Advert** | Advert text with a live preview and character count, price, channel, reminder minutes, the send button, and the stuck-player advert with its price and options. |
 | **History** | The last 14 days (customers, portals, water, food, earnings), the last 18 tips and a reset button. |

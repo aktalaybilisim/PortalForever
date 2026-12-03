@@ -1,0 +1,181 @@
+
+> test
+> node check.js ../../PortalForever && node sim.js ../../PortalForever
+
+OK   Data.lua
+OK   Parser.lua
+OK   Core.lua
+OK   UI.lua
+ok   public  WTB port to SW                                -> Portal Stormwind
+ok   public  LF mage port to Ironforge pls                 -> Portal Ironforge
+ok   public  anyone port to if?                            -> Portal Ironforge
+ok   public  need a portal to darn                         -> Portal Darnassus
+ok   public  any mage for SW port?                         -> Portal Stormwind
+ok   public  LF mage port                                  -> Portal ?
+ok   public  wtb mage water                                -> Su
+ok   public  WTB 2 stacks of water and food                -> Su x2 + Yemek
+ok   public  LF mage food and water pls                    -> Su + Yemek
+ok   public  LF mage port to Org                           -> nil
+ok   public  WTS portals to SW IF Darn, whisper me         -> nil
+ok   public  LFM DM need tank and mage                     -> nil
+ok   public  what if we go to the bank                     -> nil
+ok   public  I will report you                             -> nil
+ok   public  Selling water 5g                              -> nil
+ok   public  wtb [Portal: Stormwind] pls                   -> Portal Stormwind
+ok   public  WTB SW protal 50s                             -> Portal Stormwind
+ok   public  need potal to darn                            -> Portal Darnassus
+ok   public  any prot warrior in SW?                       -> nil
+ok   direct  inv                                           -> ?
+ok   direct  inv pls sw                                    -> Portal Stormwind
+ok   direct  if                                            -> Portal Ironforge
+ok   direct  port pls                                      -> Portal ?
+ok   direct  water pls                                     -> Su
+ok   direct  40 water                                      -> Su x2
+ok   direct  ty!                                           -> nil
+ok   direct  port to org                                   -> nil
+ok   public  stuck in tanaris, hs on cd, any mage port to sw? -> Yanına git: Portal Stormwind
+ok   public  no hs, need port                              -> Yanına git: Portal ?
+ok   public  stuck in the quest, help                      -> nil
+ok   public  stuck no hearth need org                      -> nil
+ok   direct  can you come to me? i'm in gadgetzan inn      -> Yanına git: Portal ?
+ok   direct  come                                          -> Yanına git: Portal ?
+ok   direct  hs cd, ironforge pls                          -> Yanına git: Portal Ironforge
+ok   public  LF lockpick                                   -> Kutu aç
+ok   public  anyone can open my lockbox?                   -> Kutu aç
+ok   public  need someone to open a lock box pls           -> Kutu aç
+ok   public  LF lock for summon                            -> nil
+ok   public  WTS lockpicking, tips                         -> nil
+ok   public  got a lockbox                                 -> nil
+ok   direct  box pls                                       -> Kutu aç
+ok   direct  port to sw and open my lockbox                -> Portal Stormwind + Kutu aç
+ok   price   50s?                                          -> true
+ok   price   50s                                           -> true
+ok   price   1g?                                           -> true
+ok   price   how much?                                     -> true
+ok   price   price pls                                     -> true
+ok   price   is it free?                                   -> true
+ok   price   tip?                                          -> true
+ok   price   ne kadar                                      -> true
+ok   price   50 silver?                                    -> true
+ok   price   ty                                            -> false
+ok   price   ok                                            -> false
+ok   price   omw                                           -> false
+ok   price   where are you?                                -> false
+ok   price   i gave you 50s thx                            -> false
+T(): Tikla ya da atadigin tusa bas, ISG çöü
+ALL PARSER CASES PASS
+  [chat] |cff69ccf0Portal Forever:|r loaded. /pf opens the window, /pf help lists the commands.
+  bar title: Mark yourself: Star (so customers find you) | status: |TInterface\RaidFrame\ReadyCheck-Ready:14|t  Ready  •  click
+isaretsiz grupta (isaret adimi bekleniyor): mark  Mark yourself: Star (so customers find you)
+  macrotext: /tm [@player] 1  type: macro
+  bar title: Ready, waiting for requests | status: |TInterface\RaidFrame\ReadyCheck-Waiting:14|t  Service on  •  listening to channels
+isaretli (isaret adimi yok): idle  Ready, waiting for requests
+  bar title: Ready, waiting for requests | status: |TInterface\RaidFrame\ReadyCheck-Waiting:14|t  Service on  •  listening to channels
+tiklandi ama isaret yok (adim yok): idle  Ready, waiting for requests
+  bar title: Ready, waiting for requests | status: |TInterface\RaidFrame\ReadyCheck-Waiting:14|t  Service on  •  listening to channels
+bos: idle  Ready, waiting for requests
+  [chat] |cff69ccf0Portal Forever:|r |cff66ccff|Hplayer:Ali|h[Ali]|h|r: water (Fisilti)
+  bar title: Open trade: Ali | status: |TInterface\RaidFrame\ReadyCheck-Ready:14|t  Ready  •  click
+su isteyen grupta: trade  Open trade: Ali
+  entry	Ali	grouped	water	true	remote	nil	lockbox	nil
+  [chat] |cff69ccf0Portal Forever:|r |cff66ccff|Hplayer:Ali|h[Ali]|h|r: a portal to Orgrimmar (Fisilti)
+  bar title: Portal: Orgrimmar  (Ali) | status: |TInterface\RaidFrame\ReadyCheck-Ready:14|t  Ready  •  click
+portal isteyen grupta: spell  Portal: Orgrimmar  (Ali)
+  bar title: Open trade for the tip: Ali | status: |TInterface\RaidFrame\ReadyCheck-Ready:14|t  Ready  •  click
+portal açıldı, tip yok: trade  Open trade for the tip: Ali
+  [chat] |cff69ccf0Portal Forever:|r |cff66ccff|Hplayer:Ali|h[Ali]|h|r: a portal to Orgrimmar (Fisilti)
+  bar title: Open trade for the tip: Ali | status: |TInterface\RaidFrame\ReadyCheck-Ready:14|t  Ready  •  click
+önce tip, portal isteyen grupta: trade  Open trade for the tip: Ali
+  [chat] |cff69ccf0Portal Forever:|r |cff66ccff|Hplayer:Ali|h[Ali]|h|r: a portal (Fisilti)
+  bar title: Waiting for the customer to join... | status: |TInterface\RaidFrame\ReadyCheck-Waiting:14|t  1 in queue
+sadece inv: idle  Waiting for the customer to join...
+  [chat] |cff69ccf0Portal Forever:|r |cff66ccff|Hplayer:Ali|h[Ali]|h|r: water (Fisilti)
+  bar title: Waiting to come close for the trade: Ali | status: |TInterface\RaidFrame\ReadyCheck-Waiting:14|t  1 in queue
+su isteyen uzakta: idle  Waiting to come close for the trade: Ali
+  bar title: Open trade: Ali | status: |TInterface\RaidFrame\ReadyCheck-Ready:14|t  Ready  •  click
+su isteyen yanimizda: trade  Open trade: Ali
+  pin WHISPER Ali: I'm here: |cffffff00|Hworldmap:1458:6612:4401|h[Map Pin Location]|h|r - look for the star over my head!
+  sent PARTY nil: Portal to Orgrimmar is up, click it! Safe travels :)
+  sent WHISPER Ali: Portal price: Free, tips welcome. Please open trade and tip first, then I will open your portal.
+  sent WHISPER Ali: I'm here: |cffffff00|Hworldmap:1458:6612:4401|h[Map Pin Location]|h|r - look for the star over my head!
+  [chat] |cff69ccf0Portal Forever:|r |cff66ccff|Hplayer:Ali|h[Ali]|h|r: a portal to Orgrimmar (Whisper)
+  bar title: Portal: Orgrimmar  (Ali)  + mark (Star) | status: |TInterface\RaidFrame\ReadyCheck-Ready:14|t  Ready  •  click
+isaretsiz, portal isteyen grupta (isaret portalla birlikte): spell  Portal: Orgrimmar  (Ali)  + mark (Star)
+  macrotext: /tm [@player] 1 | /cast Spell11417  type: macro
+  key SW: nil nil  (Portal: Stormwind)
+  key IF: nil nil  (Portal: Ironforge)
+  key DN: nil nil  (Portal: Darnassus)
+  key OG: spell Spell11417  (Portal: Orgrimmar)
+  key UC: nil nil  (Portal: Undercity)
+  key TB: spell Spell11420  (Portal: Thunder Bluff)
+  [chat] |cff69ccf0Portal Forever:|r The game blocked this call: UNKNOWN() (send a screenshot of these lines). Just before:
+  [chat] |cff69ccf0Portal Forever:|r   16:00:11 Chat WHISPER Ali: I'm here: [Map Pin Location] - look for the star over my hea
+  [chat] |cff69ccf0Portal Forever:|r   16:00:11 Group: none
+  [chat] |cff69ccf0Portal Forever:|r   16:00:11 Key set: macro /tm [@player] 1
+  [chat] |cff69ccf0Portal Forever:|r   16:00:11 Key set: macro /tm [@player] 1 / /cast Spell11417
+  log lines: 28
+  [chat] |cff69ccf0Portal Forever:|r Last 6 / 28 lines (all: SavedVariables\PortalForever.lua, after /reload):
+  [chat] |cff69ccf0Portal Forever:|r   16:00:11 Chat WHISPER Ali: Portal price: Free, tips welcome. Please open trade and tip 
+  [chat] |cff69ccf0Portal Forever:|r   16:00:11 Chat WHISPER Ali: I'm here: [Map Pin Location] - look for the star over my hea
+  [chat] |cff69ccf0Portal Forever:|r   16:00:11 Group: none
+  [chat] |cff69ccf0Portal Forever:|r   16:00:11 Key set: macro /tm [@player] 1
+  [chat] |cff69ccf0Portal Forever:|r   16:00:11 Key set: macro /tm [@player] 1 / /cast Spell11417
+  [chat] |cff69ccf0Portal Forever:|r   16:00:11 BLOCKED (BLOCKED): UNKNOWN()
+  [chat] |cff69ccf0Portal Forever:|r AFK: no new requests taken, nobody is invited. Goes on when you move.
+  afk queue: 0
+  bar title: Mark yourself: Star (so customers find you) | status: |TInterface\RaidFrame\ReadyCheck-Ready:14|t  Ready  •  click
+afk, bos: mark  Mark yourself: Star (so customers find you)
+  [chat] |cff69ccf0Portal Forever:|r Welcome back: listening for requests again.
+  [chat] |cff69ccf0Portal Forever:|r |cff66ccff|Hplayer:Veli|h[Veli]|h|r: a portal to Orgrimmar (Whisper)
+  [chat] |cff69ccf0Portal Forever:|r Invite could not be sent: Veli
+  back queue: 1
+  [chat] |cff69ccf0Portal Forever:|r |cff66ccff|Hplayer:Ali|h[Ali]|h|r: a portal to Orgrimmar (Whisper)
+  kicked by the timer: nil
+  bar title: Open trade for the tip: Ali  + mark (Star) | status: |TInterface\RaidFrame\ReadyCheck-Ready:14|t  Ready  •  click
+cikarma zamani: trade  Open trade for the tip: Ali  + mark (Star)
+  kicked with the tip trade click: nil
+  bar title: Remove from group: Ali | status: |TInterface\RaidFrame\ReadyCheck-Ready:14|t  Ready  •  click
+tip trade acildi, sonra: kick  Remove from group: Ali
+  kicked by the next click: Ali
+  [chat] |cff69ccf0Portal Forever:|r |cffff4040Rune of Portals running low: 2 left.|r
+  [chat] |cff69ccf0Portal Forever:|r |cffff4040Rune of Portals running low: 1 left.|r
+  [chat] |cff69ccf0Portal Forever:|r |cffff4040Out of Rune of Portals! Portal requests are not taken, no advert is sent.|r
+  queue without runes: 0
+  [chat] |cff69ccf0Portal Forever:|r |cff66ccff|Hplayer:Can|h[Can]|h|r: water (Whisper)
+  [chat] |cff69ccf0Portal Forever:|r Invite could not be sent: Can
+  water still taken: 1 portal=false
+  [chat] |cff69ccf0Portal Forever:|r |cffff4040Out of Rune of Portals: advert not sent (it sells portals). Buy runes or turn Portal off in Settings.|r
+  mini: full shown=false icon shown=true saved=true
+  icon click: full shown=true icon shown=false saved=nil
+  [chat] |cff69ccf0Portal Forever:|r The bar cannot change in combat; try again after combat.
+  in combat: full shown=true saved=nil
+  price answers: 1  queue: 0
+  sent: WHISPER Buhaj: Hi Buhaj! Free, tips welcome. Portals to Org / TB + lvl 55 water & food. /w me 'inv' :)
+  conj 10140,28612                        -> " + lvl 55 water & food"
+  conj 10139,28612                        -> " + lvl 45 water & lvl 55 food"
+  conj 10140,28612                        -> " + lvl 55 water"
+  conj 6127                               -> " + lvl 25 water"
+  conj 10140,28612                        -> ""
+  conj                                    -> ""
+  ad: WTS Org / TB + lvl 55 water & food! Free, tips welcome. /w me 'inv' :)
+  [chat] |cff69ccf0Portal Forever:|r |cff66ccff|Hplayer:Ali|h[Ali]|h|r: a portal to Orgrimmar (Whisper)
+  [chat] |cff69ccf0Portal Forever:|r |cffff4040Ali left without a tip. To blacklist them: /pf black Ali|r
+  left without a tip, blacklisted: false  popups: 1  (PORTALFOREVER_BLACKLIST Ali)
+  [chat] |cff69ccf0Portal Forever:|r Ali is blacklisted. (/pf unblack Ali)
+  after Blacklist: true
+  blacklist answers: 1  queue: 0
+  sent: WHISPER Ali: Sorry Ali, you left without a tip last time, so no service. A tip in a trade clears it.
+  [chat] |cff69ccf0Portal Forever:|r |cff66ccff|Hplayer:Veli|h[Veli]|h|r: water (Whisper)
+  [chat] |cff69ccf0Portal Forever:|r Invite could not be sent: Veli
+  tipped and left, blacklisted: false  popups: 1
+  [chat] |cff69ccf0Portal Forever:|r Ali tipped: off the blacklist.
+  [chat] |cff69ccf0Portal Forever:|r Ali tipped 50s
+  after the tip, blacklisted: false
+  unlisted member got water, queue: 1  Demon
+  [chat] |cff69ccf0Portal Forever:|r |cffff4040Demon left without a tip. To blacklist them: /pf black Demon|r
+  left: popups 1 (Demon)
+  [chat] |cff69ccf0Portal Forever:|r Demon Skull is blacklisted. (/pf unblack Demon Skull)
+  [chat] |cff69ccf0Portal Forever:|r Buhaj is blacklisted. (/pf unblack Buhaj)
+  window blacklist: Buhaj, Demon Skull  button: Last tips
+  [chat] |cff69ccf0Portal Forever:|r Buhaj is off the blacklist.
+  after Remove: Demon Skull

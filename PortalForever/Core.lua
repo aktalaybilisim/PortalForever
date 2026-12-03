@@ -656,6 +656,23 @@ local function unblacklist(key, paid)
 	return true
 end
 
+-- For the window: { key, name, at } newest first, and taking one off the list.
+function Core.blacklistList()
+	local list = {}
+	for key, v in pairs(db.blacklist or {}) do
+		local item = type(v) == "table" and v or {}
+		list[#list + 1] = { key = key, name = item.name or key, at = tonumber(item.at) or 0 }
+	end
+	table.sort(list, function(a, b) if a.at ~= b.at then return a.at > b.at end return a.name < b.name end)
+	return list
+end
+
+function Core.unblacklist(key)
+	local ok = unblacklist(key)
+	Core.changed()
+	return ok
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- Stats
 
@@ -1992,9 +2009,9 @@ SlashCmdList.PORTALFOREVER = function(input)
 			Core.addBlacklist(keyOf(rest) or rest:lower(), rest)
 		else
 			local names = {}
-			for k, v in pairs(db.blacklist) do names[#names + 1] = (v.name or k) end
-			table.sort(names)
+			for _, b in ipairs(Core.blacklistList()) do names[#names + 1] = b.name end
 			Print(L("Kara liste: ", "Blacklist: ") .. (#names > 0 and table.concat(names, ", ") or L("boş", "empty")))
+			if ns.UI and ns.UI.showBlacklist then ns.UI.showBlacklist() end
 		end
 		changed()
 	elseif (cmd == "unblack" or cmd == "unblacklist") and rest ~= "" then

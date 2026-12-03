@@ -209,7 +209,7 @@ Kara listedekinin genel kanaldaki istekleri atlanır. Fısıltıyla istek
 yaparsa ya da fiyat sorarsa 10 dakikada bir **Kara listedeki fısıldayınca** mesajını alır: "Sorry Ali, you left
 without a tip last time, so no service. A tip in a trade clears it." Trade'de tip verirse listeden çıkar. Soru Ayarlar
 sekmesindeki **Tip vermeden gideni sor: kara listeye alayım mı?** ile kapatılır; `/pf black <isim>` elle ekler,
-`/pf black` listeyi gösterir, `/pf unblack <isim>` birini affeder.
+`/pf black` (ya da Satış sekmesindeki **Kara liste**) listeyi gösterir, `/pf unblack <isim>` birini affeder.
 
 ---
 
@@ -330,7 +330,7 @@ Resimlerdeki oyuncu isimleri bulanıklaştırılmıştır.
 
 | Sekme | İçinde |
 |---|---|
-| **Satış** | **Servis** düğmeli kazanç bandı, sıradaki iş, sıra (oyuncu, istek, durum, tip, Davet / Trade / X butonları) ve son 5 tip. Bir satıra sağ tıklayınca oyuncuya fısıldarsınız; X'e Shift ile tıklarsanız gruptan da çıkarılır. |
+| **Satış** | **Servis** düğmeli kazanç bandı, sıradaki iş, sıra (oyuncu, istek, durum, tip, Davet / Trade / X butonları) ve son 5 tip; **Kara liste (N)** butonu orada kara listeyi gösterir, her ismin yanında **Çıkar** butonuyla. Bir satıra sağ tıklayınca oyuncuya fısıldarsınız; X'e Shift ile tıklarsanız gruptan da çıkarılır. |
 | **Portallar** | Etiketli portal butonları; rune, su, yemek ve scroll sayıları; portal seçenekleri; su ve yemek miktarları; hazır tutulacak stok; büyük tipe hediye. |
 | **Reklam** | Canlı önizlemeli ve karakter sayaçlı reklam metni, fiyat, kanal, hatırlatma dakikası, gönder butonu; fiyatı ve seçenekleriyle mahsur oyuncu reklamı. |
 | **Geçmiş** | Son 14 gün (müşteri, portal, su, yemek, kazanç), son 18 tip ve sıfırlama butonu. |

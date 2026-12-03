@@ -1124,9 +1124,24 @@ local function buildSalesPage(p)
 		"Queue is empty. Turn the service on, wait in a city or advertise."))
 
 	local tipsTop = queueTop - ROWS * 24 - 14
-	label(p, L("Son tipler", "Last tips"), 0, tipsTop, F_GOLD)
+	-- the bottom block shows the last tips, or the blacklist (its button switches between them)
+	main.tipsTitle = label(p, L("Son tipler", "Last tips"), 0, tipsTop, F_GOLD)
 	local all = button(p, L("Tüm geçmiş", "All history"), 100, 20, function() selectTab(4) end)
 	at(all, p, PAGE_W - 100, tipsTop + 3)
+	main.blackBtn = button(p, "", 120, 20, function()
+		main.showBlack = not main.showBlack
+		UI.refresh()
+	end)
+	at(main.blackBtn, p, PAGE_W - 228, tipsTop + 3)
+	main.blackBtn:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		tipLine(L("Kara liste", "Blacklist"))
+		tipLine(L("Tip vermeden gidenler. İstekleri alınmaz; fısıldarlarsa nedeni söylenir. Trade'de tip verince listeden çıkarlar.",
+			"Players who left without a tip. Their requests are not taken; when they whisper, they are told why. A tip in a trade takes them off."), 0.8, 0.8, 0.8)
+		tipLine(L("Elle ekle: /pf black <isim>", "Add by hand: /pf black <name>"), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	main.blackBtn:SetScript("OnLeave", hideTip)
 	main.tips = {}
 	for i = 1, TIP_ROWS do
 		local y = tipsTop - 18 - (i - 1) * 17
@@ -1135,6 +1150,12 @@ local function buildSalesPage(p)
 		line.name = at(text(p, F_WHITE), p, 50, y); line.name:SetWidth(170); line.name:SetWordWrap(false)
 		line.money = at(text(p, F_WHITE), p, 226, y); line.money:SetWidth(130); line.money:SetWordWrap(false)
 		line.what = at(text(p, F_SMALL), p, 362, y); line.what:SetWidth(280); line.what:SetWordWrap(false)
+		-- in the blacklist view: takes this player off the list
+		line.remove = button(p, L("Çıkar", "Remove"), 60, 16, function(self)
+			if self.key then Core.unblacklist(self.key) end
+		end)
+		at(line.remove, p, PAGE_W - 60, y + 1)
+		line.remove:Hide()
 		main.tips[i] = line
 	end
 	main.noTips = at(text(p, F_GRAY), p, 4, tipsTop - 18)
@@ -1180,6 +1201,27 @@ local function refreshSales()
 		or L("Sırada kimse yok. Servisi aç, şehirde bekle ya da reklam yap.",
 			"Queue is empty. Turn the service on, wait in a city or advertise."))
 
+	local black = Core.blacklistList()
+	main.blackBtn:SetText(main.showBlack and L("Son tipler", "Last tips")
+		or (L("Kara liste", "Blacklist") .. (#black > 0 and (" (" .. #black .. ")") or "")))
+	if main.showBlack then
+		main.tipsTitle:SetText(L("Kara liste", "Blacklist") .. (#black > TIP_ROWS
+			and string.format(L("  (+%d kişi daha: /pf black)", "  (+%d more: /pf black)"), #black - TIP_ROWS) or ""))
+		for i = 1, TIP_ROWS do
+			local line, b = main.tips[i], black[i]
+			line.at:SetText(b and b.at > 0 and date and date("%d.%m", b.at) or "")
+			line.name:SetText(b and b.name or "")
+			line.money:SetText("")
+			line.what:SetText(b and L("tip vermeden gitti", "left without a tip") or "")
+			line.remove.key = b and b.key or nil
+			line.remove:SetShown(b ~= nil)
+		end
+		main.noTips:SetText(L("Kara liste boş. Tip vermeden gideni sorar; /pf black <isim> ile elle eklenir.",
+			"The blacklist is empty. You are asked about who leaves without a tip; /pf black <name> adds by hand."))
+		main.noTips:SetShown(#black == 0)
+		return
+	end
+	main.tipsTitle:SetText(L("Son tipler", "Last tips"))
 	local log = Core.tipLog()
 	for i = 1, TIP_ROWS do
 		local line, t = main.tips[i], log[i]
@@ -1187,7 +1229,10 @@ local function refreshSales()
 		line.name:SetText(t and t.name or "")
 		line.money:SetText(t and Core.moneyIcons(t.copper) or "")
 		line.what:SetText(t and t.what or "")
+		line.remove.key = nil
+		line.remove:Hide()
 	end
+	main.noTips:SetText(L("Henüz tip yok.", "No tips yet."))
 	main.noTips:SetShown(#log == 0)
 end
 
@@ -1795,6 +1840,21 @@ function UI.showSettings()
 	if not main then return end
 	main:Show()
 	selectTab(5)
+end
+
+-- The Sales tab with the blacklist in its bottom block (/pf black). Returns the shown rows' names, for the tests.
+function UI.showBlacklist()
+	if not main then return end
+	main:Show()
+	selectTab(1)
+	main.showBlack = true
+	UI.refresh()
+	local names = {}
+	for i = 1, TIP_ROWS do
+		local t = main.tips[i] and main.tips[i].name and main.tips[i].name:GetText()
+		if t and t ~= "" then names[#names + 1] = t end
+	end
+	return names, main.blackBtn and main.blackBtn:GetText()
 end
 
 -- A page in the game's Options > AddOns list: the logo, a few words and buttons into our own window (all the settings
