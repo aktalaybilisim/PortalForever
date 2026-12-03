@@ -384,3 +384,29 @@ do
 	print("  /pf minimap: icon shown=" .. tostring(mb._shown))
 	if not mb._shown or db.ui.minimapHidden then error("minimap: /pf minimap should bring the icon back") end
 end
+-- moving the bar: the game blocks StopMovingOrSizing on it in combat, so a drag that ends in combat waits for the end
+-- of combat, and a drag that never started (begun in combat) stops nothing
+do
+	local bar = _G.PortalForeverBar
+	local stops = {}
+	bar.StartMoving = function() stops[#stops + 1] = "start" end
+	bar.StopMovingOrSizing = function()
+		if InCombatLockdown() then error("bar: StopMovingOrSizing called in combat (the game blocks it)") end
+		stops[#stops + 1] = "stop"
+	end
+	local panelDrag = bar.mini
+	InCombatLockdown = function() return true end
+	panelDrag._OnDragStart(panelDrag); panelDrag._OnDragStop(panelDrag)
+	print("  drag in combat: " .. table.concat(stops, ","))
+	if #stops ~= 0 then error("bar: a drag in combat should do nothing") end
+	InCombatLockdown = function() return false end
+	panelDrag._OnDragStart(panelDrag)
+	InCombatLockdown = function() return true end
+	panelDrag._OnDragStop(panelDrag)
+	print("  drag into combat: " .. table.concat(stops, ","))
+	InCombatLockdown = function() return false end
+	ns.UI.refresh() -- PLAYER_REGEN_ENABLED
+	print("  after combat: " .. table.concat(stops, ","))
+	if table.concat(stops, ",") ~= "start,stop" then error("bar: the drag should stop after combat") end
+	bar.StartMoving, bar.StopMovingOrSizing = nil, nil
+end

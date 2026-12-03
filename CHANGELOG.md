@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed "BLOCKED: PortalForeverBar:StopMovingOrSizing()": a drag of the bar or the main window that ends in combat
+  now finishes after the fight, and no drag starts in combat. The window does not open or close in combat (it holds
+  secure portal buttons); a chat line says so.
 - **Minimap icon:** left click opens or closes the window, right click opens Settings, Ctrl + left click hides it,
   drag moves it. **Minimap icon** on the Settings tab or `/pf minimap` brings it back.
 - **Reagent Economy (WoW Forever Legacy talent):** with 0 Runes of Portals the addon now checks whether the portal

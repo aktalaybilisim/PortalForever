@@ -673,6 +673,31 @@ end
 -- countdown), and the portal / water / food / advert buttons in a row under it.
 local PANEL_W, PANEL_H = 430, 100
 
+-- Moving a window. The bar and the main window hold secure spell buttons, so the game blocks StartMoving and
+-- StopMovingOrSizing on them in combat: a drag is not started in combat, and one still going when combat began is
+-- stopped only after combat (UI.refresh runs on PLAYER_REGEN_ENABLED). Returns the start and stop handlers.
+local movers = {}
+local function mover(getFrame, key, after)
+	local m = {}
+	function m.start()
+		if InCombatLockdown() or m.moving then return end
+		m.moving = true
+		getFrame():StartMoving()
+	end
+	function m.stop()
+		if not m.moving then return end
+		if InCombatLockdown() then m.pending = true return end
+		m.moving, m.pending = nil, nil
+		local f = getFrame()
+		f:StopMovingOrSizing()
+		if after then after(f) end
+		savePosition(f, key)
+	end
+	movers[#movers + 1] = m
+	return m.start, m.stop
+end
+local startBarMove, stopBarMove = mover(function() return bar end, "bar")
+
 local function buildBar()
 	bar = CreateFrame("Frame", "PortalForeverBar", UIParent)
 	bar:SetFrameStrata("MEDIUM")
@@ -699,8 +724,8 @@ local function buildBar()
 	goldFrame(panel, 16, { shadow = 6 })
 	panel:EnableMouse(true)
 	panel:RegisterForDrag("LeftButton")
-	panel:SetScript("OnDragStart", function() if not InCombatLockdown() then bar:StartMoving() end end)
-	panel:SetScript("OnDragStop", function() bar:StopMovingOrSizing(); savePosition(bar, "bar") end)
+	panel:SetScript("OnDragStart", startBarMove)
+	panel:SetScript("OnDragStop", stopBarMove)
 	panel:SetScript("OnMouseUp", function(_, mouse) if mouse == "RightButton" then UI.toggle() end end)
 	panel:SetScript("OnEnter", actionTooltip)
 	panel:SetScript("OnLeave", hideTip)
@@ -794,8 +819,8 @@ local function buildBar()
 	mini.icon:SetTexture(ns.ICON_IDLE)
 	mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	mini:RegisterForDrag("LeftButton")
-	mini:SetScript("OnDragStart", function() if not InCombatLockdown() then bar:StartMoving() end end)
-	mini:SetScript("OnDragStop", function() bar:StopMovingOrSizing(); savePosition(bar, "bar") end)
+	mini:SetScript("OnDragStart", startBarMove)
+	mini:SetScript("OnDragStop", stopBarMove)
 	mini:SetScript("OnClick", function(_, mouse)
 		if mouse == "RightButton" then UI.toggle() else UI.setMini(false) end
 	end)
@@ -1764,12 +1789,11 @@ local function buildMain()
 	drag:SetFrameLevel(content:GetFrameLevel() + 5)
 	drag:EnableMouse(true)
 	drag:RegisterForDrag("LeftButton")
-	drag:SetScript("OnDragStart", function() main:StartMoving() end)
-	drag:SetScript("OnDragStop", function()
-		main:StopMovingOrSizing()
-		if main.SetUserPlaced then main:SetUserPlaced(false) end
-		savePosition(main, "main")
+	local startMove, stopMove = mover(function() return main end, "main", function(f)
+		if f.SetUserPlaced then f:SetUserPlaced(false) end
 	end)
+	drag:SetScript("OnDragStart", startMove)
+	drag:SetScript("OnDragStop", stopMove)
 
 	-- the service switch in the title bar, left of the close button (the six tabs fill the row below); on a raised
 	-- frame, since the portrait frame's children cover the rest
@@ -1836,6 +1860,9 @@ end
 
 function UI.refresh()
 	if not db then return end
+	if not InCombatLockdown() then
+		for _, m in ipairs(movers) do if m.pending then m.stop() end end
+	end
 	UI.applyAction()
 	refreshMain()
 end
@@ -1848,6 +1875,11 @@ end
 
 function UI.toggle()
 	if not main then return end
+	-- the window holds secure portal buttons: the game blocks showing or hiding it in combat
+	if InCombatLockdown() then
+		ns.Print(L("Savaşta pencere açılıp kapanamaz; savaştan sonra deneyin.", "The window cannot open or close in combat; try after the fight."))
+		return
+	end
 	if main:IsShown() then main:Hide() else main:Show() end
 end
 
