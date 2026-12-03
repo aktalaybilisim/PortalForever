@@ -1,6 +1,6 @@
 # Portal Forever
 
-**Sell portals, water and food as a mage, with one key.**
+**Sell portals, water and food as a mage, with one key.** For WoW Forever and WoW Classic Era.
 
 Portal Forever watches city chat and whispers for players who want a portal, conjured water or food, or a
 lockbox opened. It invites them, whispers them, fills the trade window, counts their tips and tells you what to
@@ -42,3 +42,49 @@ press. Portal Forever never does those by itself, and it never sends public chat
 
 Bugs and ideas: https://github.com/aktalaybilisim/PortalForever/issues. If the game shows "Interface action
 failed because of an AddOn", chat names the blocked call and the last actions before it; `/pf log` shows more.
+
+---
+
+## Türkçe
+
+**Büyücüyle portal, su ve yemek satışı, tek tuşla.** WoW Forever ve WoW Classic Era için.
+
+Portal Forever şehir sohbetini ve fısıltıları izler; portal, su, yemek isteyen ya da kilitli kutusunu açtırmak
+isteyen oyuncuları yakalar. Onları davet eder, fısıldar, takas penceresini doldurur, bahşişlerini sayar ve sıradaki
+tuşu söyler. Oyunun kuralı gereği her büyü ve her takas yine sizin tuşunuzla olur.
+
+### Neler yapar
+
+- **İstekleri yakalar**: Trade, General, hizmet kanalları, Say / Yell, fısıltı ve grup sohbetinde ("wtb port to
+  org", "LF mage water", "inv sw pls", "40 water"). Reklamlar ve grup aramaları atlanır.
+- **Davet eder ve fısıldar**: şehir söylenmediyse sorar, grup dolunca haber verir.
+- **Tek tuş sıradaki işi yapar**: gruptakilere portal açar, gerekeni üretir, takası açar, su ve yemek yığınlarını
+  koyar, kilitli kutu açar, takılan oyuncuya Scroll of Liminal Passage ile gider. Esc > Key Bindings > Portal
+  Forever altından **Sıradaki işlem**'e tuş atayın ya da `/click PortalForeverActionButton` kullanın. Her şehrin
+  portalına ayrı tuş da atanabilir.
+- **Bahşiş**: takastan sayılır, fısıltıyla teşekkür edilir, gün gün tutulur. Büyük bahşişe aynı takasta hediye su
+  ve yemek verilebilir.
+- **Sizi bulmaları için**: başınızın üstünde raid işareti, yanınızda olmayan müşterilere fısıltıyla harita iğnesi.
+- **Düzen**: hizmeti biten oyuncu sonraki tuşunuzla gruptan çıkarılır, sessiz fısıltı sekmeleri kapanır, AFK iken
+  hizmet durur, Rune of Portals azalınca uyarılırsınız.
+- **Reklam**: tıklanabilir portal bağlantılı hazır reklam, sıradaki reklamın vakti gelince hatırlatma ve takılan
+  oyuncular için ikinci bir reklam.
+
+### Neleri yapmaz
+
+Oyun büyü yapmaya, takas açmaya, işaret koymaya ve gruptan çıkarmaya yalnızca sizin tıklamanız ya da tuşunuzla izin
+verir. Portal Forever bunları kendiliğinden yapmaz ve tıklamanız olmadan genel sohbete yazmaz.
+
+### Başlarken
+
+1. Kurun, büyücünüzle girin ve `/pf on` yazın (ya da Satış sekmesinde **Servis**'e tıklayın).
+2. Esc > Key Bindings > Portal Forever altından **Sıradaki işlem**'e tuş atayın.
+3. Bir başkentte durun, reklam için çubuğun altındaki boruya tıklayın, çubuk söyleyince tuşunuza basın.
+
+`/pf` pencereyi açar, `/pf help` komutları listeler. Arayüz Türkçe ve İngilizcedir (`/pf lang tr`, `/pf lang en`).
+Oyunculara giden bütün fısıltılar Mesajlar sekmesinden değiştirilebilen şablonlardır.
+
+### Geri bildirim
+
+Hata ve öneriler: https://github.com/aktalaybilisim/PortalForever/issues. Oyun "Interface action failed because of
+an AddOn" derse sohbet, engellenen çağrıyı ve ondan önceki son işlemleri yazar; `/pf log` daha fazlasını gösterir.

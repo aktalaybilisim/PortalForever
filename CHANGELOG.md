@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- Runs on WoW Classic Era (1.15.9) too: the TOC lists interface 11509 next to 16001. The Scroll of Liminal
+  Passage step is a WoW Forever item and does not show on Classic Era.
+
 ## 0.4.0
 
 - English interface. A new install is in English; settings saved by an earlier version keep Turkish. Switch on the

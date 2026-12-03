@@ -4,12 +4,12 @@
 
 [English](README.md) | **Türkçe**
 
-**WoW Forever** (istemci 1.60, arayüz 16001) için büyücü dükkânı. Portal Forever şehir sohbetinde portal, su, yemek
+**WoW Forever** (istemci 1.60, arayüz 16001) ve **WoW Classic Era** (1.15, arayüz 11509) için büyücü dükkânı. Portal Forever şehir sohbetinde portal, su, yemek
 ya da kutu açma isteyenleri yakalar. Onları davet eder, fısıldar ve trade penceresini doldurur. Her tipi kaydeder.
 Tek bir buton (ya da tek bir tuş) her zaman sıradaki işi yapar: doğru portalı açar, büyüyle su ve yemek yapar,
 trade açar ya da scroll kullanır.
 
-Sürüm 0.4.0. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.4.1. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -449,7 +449,7 @@ Bunlar addonun değil, oyunun kurallarıdır:
 
 ```
 PortalForever/              addon (bu klasör Interface\AddOns içine gider)
-  PortalForever.toc         arayüz 16001, kayıtlı değişken PortalForeverDB
+  PortalForever.toc         arayüz 16001 ve 11509, kayıtlı değişken PortalForeverDB
   Bindings.xml              tuş atamaları
   Data.lua                  şehirler, büyü ve eşya ID'leri, varsayılanlar, yazı yardımcısı (ns.T)
   Parser.lua                sohbet satırı -> istek (oyun çağrısı yok; oyun dışında test edilir)

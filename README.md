@@ -4,12 +4,13 @@
 
 **English** | [Türkçe](README.tr.md)
 
-A mage's shop for **WoW Forever** (client 1.60, interface 16001). Portal Forever watches city chat for people who
+A mage's shop for **WoW Forever** (client 1.60, interface 16001) and **WoW Classic Era** (1.15, interface 11509).
+Portal Forever watches city chat for people who
 want a portal, water, food or a lockbox opened. It invites them, whispers them and fills the trade window. It keeps
 track of every tip. One button (or one key) always does the next thing: open the right portal, conjure, open the
 trade or use a scroll.
 
-Version 0.4.0. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.4.1. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -456,7 +457,7 @@ These are rules of the game, not of the addon:
 
 ```
 PortalForever/              the addon (this folder goes into Interface\AddOns)
-  PortalForever.toc         interface 16001, saved variable PortalForeverDB
+  PortalForever.toc         interface 16001 and 11509, saved variable PortalForeverDB
   Bindings.xml              key bindings
   Data.lua                  cities, spell and item IDs, defaults, text helpers (ns.T)
   Parser.lua                chat line -> request (no game calls; tested outside the game)
