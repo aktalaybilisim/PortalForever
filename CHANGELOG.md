@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.5
 
 - The Sales tab has a **Blacklist (N)** button: the bottom block then lists the blacklisted players, newest first,
   each with a **Remove** button. `/pf black` opens this view too.

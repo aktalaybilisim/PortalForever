@@ -9,7 +9,7 @@ ya da kutu açma isteyenleri yakalar. Onları davet eder, fısıldar ve trade pe
 Tek bir buton (ya da tek bir tuş) her zaman sıradaki işi yapar: doğru portalı açar, büyüyle su ve yemek yapar,
 trade açar ya da scroll kullanır.
 
-Sürüm 0.4.4. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.4.5. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
