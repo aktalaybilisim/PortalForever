@@ -1713,34 +1713,43 @@ end
 
 -- (a function: the language is known only at login)
 local function messageList()
+	-- { key, short label, explanation (tooltip, optional) }
 	return {
-		{ "invite", L("Davet mesajı (fısıltı)", "Invite message (whisper)") },
-		{ "whereTo", L("Davet, hedef belli değilse", "Invite, when the city is not known") },
+		{ "invite", L("Davet", "Invite"), L("Davet edilen oyuncuya fısıltı.", "Whisper to the invited player.") },
+		{ "whereTo", L("Davet, şehir belirsiz", "Invite, no city"), L("Davet, oyuncu nereye gideceğini söylemediyse.", "Invite, when the player did not say where to.") },
 		{ "full", L("Grup dolu", "Group full") },
-		{ "tipFirst", L("Önce tip iste (Portallar sekmesinde açıksa)", "Tip first (when on in the Portals tab)") },
-		{ "priceAnswer", L("Fiyat sorana (\"50s?\", \"how much?\"; boş = cevap yok)", "To a price question (\"50s?\", \"how much?\"; empty = no answer)") },
-		{ "blacklisted", L("Kara listedeki fısıldayınca (boş = cevap yok)", "To a blacklisted player who whispers (empty = no answer)") },
-		{ "trade", L("Trade açılırken", "When opening the trade") },
-		{ "thanks", L("Tip için teşekkür", "Thanks for the tip") },
-		{ "remoteInvite", L("Mahsur oyuncuya davet ({dests} = bütün portalların)", "Invite to a stuck player ({dests} = all your portals)") },
-		{ "remoteHere", L("Mahsur oyuncunun yanına varınca", "On arrival at a stuck player") },
-		{ "lockbox", L("Kutu açma isteyene", "To a lockbox request") },
-		{ "mapPin", L("Gruba girene yerin: {pin} harita pini, {mark} başındaki işaret (boş = gönderme)",
-			"Your spot, to who joins: {pin} map pin, {mark} your head mark (empty = don't send)") },
+		{ "tipFirst", L("Önce tip", "Tip first"), L("Portallar sekmesinde açıksa, portaldan önce.", "When on in the Portals tab, before the portal.") },
+		{ "priceAnswer", L("Fiyat sorana", "Price question"), L("\"50s?\", \"how much?\" gibi fısıltılara. Boş = cevap yok.", "To whispers like \"50s?\" or \"how much?\". Empty = no answer.") },
+		{ "blacklisted", L("Kara listedeki", "Blacklisted player"), L("Kara listedeki oyuncu fısıldayınca. Boş = cevap yok.", "When a blacklisted player whispers. Empty = no answer.") },
+		{ "trade", L("Trade açılırken", "Opening the trade") },
+		{ "thanks", L("Tip teşekkürü", "Thanks for the tip") },
+		{ "remoteInvite", L("Mahsur oyuncuya", "To a stuck player"), L("Hearthstone'u olmayan oyuncuya davet. {dests} = bütün portalların.", "Invite to a player without a hearthstone. {dests} = all your portals.") },
+		{ "remoteHere", L("Mahsur, varınca", "Stuck, on arrival"), L("Mahsur oyuncunun yanına varınca.", "On arrival at a stuck player.") },
+		{ "lockbox", L("Kutu açma", "Lockbox request"), L("Kutu açma isteyene.", "To a lockbox request.") },
+		{ "mapPin", L("Gruba girene yerin", "Your spot, on join"), L("Gruba girene: {pin} harita pini, {mark} başındaki işaret. Boş = gönderme.", "To who joins: {pin} map pin, {mark} your head mark. Empty = don't send.") },
 	}
 end
 
 local function buildMessagesPage(p)
 	local MESSAGES = messageList()
-	label(p, L("Oyunculara giden fısıltılar (portal ve reklam mesajı kendi sekmelerinde)",
-		"Whispers to players (the portal and advert messages are on their own tabs)"), 0, -2, F_SMALL)
+	label(p, L("Fısıltılar (portal ve reklam kendi sekmesinde). Açıklama: kutunun üzerine gelin.",
+		"Whispers (portal and advert messages: their own tabs). Hover a box for details."), 0, -2, F_SMALL)
+	-- one row per message: the short label on the left, the box on its right (twelve rows of 28 px in the 380 px page)
+	local LABEL_W = 150
 	for i, item in ipairs(MESSAGES) do
-		local key = item[1]
-		-- twelve rows in the 380 px page: 30 px each, the edit boxes 18 px high
-		local y = -18 - (i - 1) * 30
-		label(p, item[2], 0, y, F_GOLD)
-		local e = edit(p, PAGE_W - 12, 6, y - 12, function() return db.msg[key] end, function(v) db.msg[key] = v end)
-		e:SetHeight(18)
+		local key, name, hint = item[1], item[2], item[3]
+		local y = -26 - (i - 1) * 28
+		local l = label(p, name, 0, y - 3, F_GOLD)
+		l:SetWidth(LABEL_W)
+		l:SetJustifyH("LEFT")
+		local e = edit(p, PAGE_W - LABEL_W - 12, LABEL_W + 8, y, function() return db.msg[key] end, function(v) db.msg[key] = v end)
+		e:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			tipLine(name)
+			if hint then GameTooltip:AddLine(T(hint), 0.8, 0.8, 0.8, true) end
+			GameTooltip:Show()
+		end)
+		e:SetScript("OnLeave", hideTip)
 	end
 	-- the header line: the {tokens} list as a tooltip, and the reset (twelve messages leave no room below)
 	local tokens = button(p, "{ }", 44, 20, function() end)

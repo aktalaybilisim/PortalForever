@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Messages tab: the labels no longer overlap the boxes. Each label now sits left of its box, and the longer
+  explanation shows when you hover the box.
+
 ## 0.4.6
 
 - **Hidden in combat:** the bar and the main window hide while you are in combat and come back after it (the
