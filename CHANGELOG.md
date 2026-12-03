@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Hidden in combat:** the bar and the main window hide while you are in combat and come back after it (the
+  game's secure state driver does it, so nothing is blocked). The one-key binding still works. Turn it off on the
+  Settings tab: "Hide the bar and window in combat".
 - Fixed "BLOCKED: PortalForeverBar:StopMovingOrSizing()": a drag of the bar or the main window that ends in combat
   now finishes after the fight, and no drag starts in combat. The window does not open or close in combat (it holds
   secure portal buttons); a chat line says so.

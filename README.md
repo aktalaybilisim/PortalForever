@@ -428,6 +428,7 @@ All settings are saved per account in `PortalForeverDB`. The main defaults:
 | Lockboxes / level | on / 125 | Settings |
 | Ask about who leaves without a tip (blacklist?) | on | Settings |
 | On-screen alerts | on | Settings |
+| Hide the bar and window in combat (your key still works) | on | Settings |
 | Mark myself (in a group, while the service is on) | on, star | Settings |
 | Close quiet whisper tabs after | 45 s, while the service is on | Settings |
 | Price `{price}` | "Free, tips welcome" | Advert |

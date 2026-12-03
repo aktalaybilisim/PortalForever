@@ -29,9 +29,12 @@ local runes = 21
 GetItemCount = function(id) if id == 17032 then return runes end return 0 end
 time = os.time
 date = os.date
-CreateFrame = function(_, name) local f = frameStub(); if not handlers.frame then handlers.frame = f end; if name then _G[name] = f end; return f end
+CreateFrame = function(_, name, parent) local f = frameStub(); f._parent = parent; if not handlers.frame then handlers.frame = f end; if name then _G[name] = f end; return f end
 CreateFont = function() return frameStub() end
 UIParent = frameStub()
+local drivers = {}
+RegisterStateDriver = function(f, kind, cond) drivers[#drivers + 1] = { f = f, kind = kind, cond = cond } end
+UnregisterStateDriver = function(f, kind) drivers[#drivers + 1] = { f = f, kind = kind, cond = false } end
 Minimap = frameStub()
 local ctrlDown = false
 IsControlKeyDown = function() return ctrlDown end
@@ -409,4 +412,27 @@ do
 	print("  after combat: " .. table.concat(stops, ","))
 	if table.concat(stops, ",") ~= "start,stop" then error("bar: the drag should stop after combat") end
 	bar.StartMoving, bar.StopMovingOrSizing = nil, nil
+end
+-- hidden in combat: the bar and the window sit in a holder that the game's state driver hides in combat
+do
+	local holder = _G.PortalForeverCombatHolder
+	local last = drivers[#drivers]
+	print("  combat driver: " .. tostring(last and last.kind) .. " " .. tostring(last and last.cond))
+	if not (last and last.f == holder and last.kind == "visibility" and last.cond == "[combat] hide; show") then
+		error("combat hide: the holder should get the visibility driver at login")
+	end
+	if _G.PortalForeverBar._parent ~= holder or _G.PortalForeverMain._parent ~= holder then
+		error("combat hide: the bar and the window should sit in the holder")
+	end
+	local n = #drivers
+	InCombatLockdown = function() return true end
+	db.hideInCombat = false; ns.UI.refresh()
+	if #drivers ~= n then error("combat hide: the driver cannot change in combat") end
+	InCombatLockdown = function() return false end
+	ns.UI.refresh()
+	last = drivers[#drivers]
+	print("  setting off: " .. tostring(last.cond) .. " holder shown=" .. tostring(holder._shown))
+	if last.cond ~= false or not holder._shown then error("combat hide: turning it off should remove the driver") end
+	db.hideInCombat = true; ns.UI.refresh()
+	if drivers[#drivers].cond ~= "[combat] hide; show" then error("combat hide: turning it on again should set the driver") end
 end

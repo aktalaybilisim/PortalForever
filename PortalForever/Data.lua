@@ -167,6 +167,7 @@ ns.DEFAULTS = {
 	adRemind = 5,           -- minutes after the last advert before the advert button asks for a new one (0 = never)
 	price = "Free, tips welcome", -- shown in messages as {price}
 	ignore = {},
+	hideInCombat = true,    -- the bar and the window hide in combat (the game's secure state driver)
 	blacklistAsk = true,    -- a customer who got something and left without a tip: say it, and ask whether to blacklist
 	blacklist = {},         -- lower-case name -> { name, at }
 	ui = {},

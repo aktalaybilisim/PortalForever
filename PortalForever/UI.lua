@@ -698,8 +698,32 @@ local function mover(getFrame, key, after)
 end
 local startBarMove, stopBarMove = mover(function() return bar end, "bar")
 
+-- Hidden in combat (setting hideInCombat). The bar and the window hold secure buttons, so only the game's secure state
+-- driver may hide them in combat: both sit in this full-screen holder, which the driver hides while in combat. The
+-- driver can be set only out of combat; UI.refresh sets it when the setting and the driver differ.
+local combatHolder, combatHideSet
+local function getCombatHolder()
+	if not combatHolder then
+		combatHolder = CreateFrame("Frame", "PortalForeverCombatHolder", UIParent)
+		combatHolder:SetAllPoints(UIParent)
+	end
+	return combatHolder
+end
+local function applyCombatHide()
+	local want = db.hideInCombat and true or false
+	if not combatHolder or combatHideSet == want or InCombatLockdown() then return end
+	if not (RegisterStateDriver and UnregisterStateDriver) then return end
+	if want then
+		RegisterStateDriver(combatHolder, "visibility", "[combat] hide; show")
+	else
+		UnregisterStateDriver(combatHolder, "visibility")
+		combatHolder:Show()
+	end
+	combatHideSet = want
+end
+
 local function buildBar()
-	bar = CreateFrame("Frame", "PortalForeverBar", UIParent)
+	bar = CreateFrame("Frame", "PortalForeverBar", getCombatHolder())
 	bar:SetFrameStrata("MEDIUM")
 	bar:SetClampedToScreen(true)
 	bar:SetMovable(true)
@@ -1585,6 +1609,7 @@ local function buildSettingsPage(p)
 		GameTooltip:Show()
 	end)
 	letters:SetScript("OnLeave", hideTip)
+	check(p, L("Savaşta çubuğu ve pencereyi gizle", "Hide the bar and window in combat"), 0, -342, "hideInCombat")
 	-- the minimap icon, under the language button (Ctrl+left click on the icon hides it too)
 	check(p, L("Minimap simgesi", "Minimap icon"), 206, -318, nil,
 		function() return not db.ui.minimapHidden end, function(v) UI.setMinimapShown(v) end)
@@ -1680,10 +1705,10 @@ local function buildSettingsPage(p)
 		checks[#checks + 1] = b -- refreshed with the check boxes
 	end
 
-	local note = at(text(p, F_SMALL), p, 0, -358)
+	local note = at(text(p, F_SMALL), p, 0, -366)
 	note:SetWidth(PAGE_W)
-	note:SetText(L("Portal ve büyüler oyun kuralı gereği senin tıklamanla (ya da tuşunla) yapılır. Davet, fısıltı, trade'e eşya koyma ve tip takibi otomatiktir.",
-		"By game rule, portals and spells need your click (or key). Invites, whispers, filling the trade and tip tracking are automatic."))
+	note:SetText(L("Portal ve büyüler oyun kuralı gereği senin tıklamanla (ya da tuşunla) yapılır; davet, fısıltı, trade ve tip otomatiktir.",
+		"By game rule, portals and spells need your click (or key); invites, whispers, the trade and tips are automatic."))
 end
 
 -- (a function: the language is known only at login)
@@ -1770,7 +1795,7 @@ local function raiseTitleButtons()
 end
 
 local function buildMain()
-	main = CreateFrame("Frame", "PortalForeverMain", UIParent)
+	main = CreateFrame("Frame", "PortalForeverMain", getCombatHolder())
 	main:SetSize(WIDTH, HEIGHT)
 	main:SetToplevel(true)
 	main:EnableMouse(true)
@@ -1862,6 +1887,7 @@ function UI.refresh()
 	if not db then return end
 	if not InCombatLockdown() then
 		for _, m in ipairs(movers) do if m.pending then m.stop() end end
+		applyCombatHide()
 	end
 	UI.applyAction()
 	refreshMain()
@@ -2060,6 +2086,7 @@ function UI.init(savedDb)
 	buildMain()
 	buildOptionsPanel()
 	buildMinimapButton()
+	applyCombatHide()
 	UI.applyAction()
 end
 

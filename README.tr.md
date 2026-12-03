@@ -418,6 +418,7 @@ Bütün ayarlar hesap bazında `PortalForeverDB` içinde saklanır. Başlıca va
 | Kutu açma / seviye | açık / 125 | Ayarlar |
 | Tip vermeden gideni sor (kara liste?) | açık | Ayarlar |
 | Ekran uyarısı | açık | Ayarlar |
+| Savaşta çubuğu ve pencereyi gizle (tuşunuz yine çalışır) | açık | Ayarlar |
 | Kendimi işaretle (gruptayken, servis açıkken) | açık, yıldız | Ayarlar |
 | Sessiz fısıltı sekmesini kapat | 45 sn, servis açıkken | Ayarlar |
 | Fiyat `{price}` | "Free, tips welcome" | Reklam |
