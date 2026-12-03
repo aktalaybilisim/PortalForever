@@ -24,6 +24,9 @@ local cases = {
 	{ "I will report you", false, nil },
 	{ "Selling water 5g", false, nil },
 	{ "wtb [Portal: Stormwind] pls", false, "Portal Stormwind" },
+	{ "WTB SW protal 50s", false, "Portal Stormwind" },        -- typos of "portal"
+	{ "need potal to darn", false, "Portal Darnassus" },
+	{ "any prot warrior in SW?", false, nil },                 -- "prot" is a tank, not a portal
 	{ "inv", true, "?" },
 	{ "inv pls sw", true, "Portal Stormwind" },
 	{ "if", true, "Portal Ironforge" },
@@ -57,6 +60,18 @@ for _, c in ipairs(cases) do
 	if not ok then bad = bad + 1 end
 	print(string.format("%s %-7s %-45s -> %s%s", ok and "ok  " or "FAIL", c[2] and "direct" or "public", c[1], tostring(got),
 		ok and "" or ("   (expected " .. tostring(c[3]) .. ")")))
+end
+-- price questions (answered with the price message), and lines that are not one
+local priceCases = {
+	{ "50s?", true }, { "50s", true }, { "1g?", true }, { "how much?", true }, { "price pls", true },
+	{ "is it free?", true }, { "tip?", true }, { "ne kadar", true }, { "50 silver?", true },
+	{ "ty", false }, { "ok", false }, { "omw", false }, { "where are you?", false }, { "i gave you 50s thx", false },
+}
+for _, c in ipairs(priceCases) do
+	local got = P.askingPrice(c[1])
+	local ok = got == c[2]
+	if not ok then bad = bad + 1 end
+	print(string.format("%s price   %-45s -> %s", ok and "ok  " or "FAIL", c[1], tostring(got)))
 end
 local tr = ns.T("Tıkla ya da atadığın tuşa bas, İŞĞ çöü")
 print("T(): " .. tr)

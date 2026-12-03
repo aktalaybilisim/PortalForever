@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- A whisper that only asks the price ("50s?", "how much?", "is it free?") gets an answer: the new "To a price
+  question" message on the Messages tab (empty turns it off). Once a minute per player, not while AFK.
+- Common typos of "portal" are understood ("protal", "potal", "portl" and others).
+- The Messages tab shows the token help in the tooltip of a "{ }" button, so the extra message fits.
+
 ## 0.4.2
 
 - A language change asks in a popup to reload the interface instead of asking you to type `/reload`.

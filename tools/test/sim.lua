@@ -208,3 +208,12 @@ InCombatLockdown = function() return true end
 ns.UI.setMini(true)
 print("  in combat: full shown=" .. tostring(bar.full._shown) .. " saved=" .. tostring(db.ui.barMini))
 InCombatLockdown = function() return false end
+-- a whisper that only asks the price gets the price message, once a minute
+Core.clear()
+local before = #sent
+handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "50s?", "Buhaj")
+handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "how much?", "Buhaj")
+for _, f in ipairs(timers) do pcall(f) end
+print("  price answers: " .. (#sent - before) .. "  queue: " .. #Core.queue)
+for i = before + 1, #sent do print("  sent: " .. sent[i]) end
+

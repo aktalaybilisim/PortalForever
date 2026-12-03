@@ -174,6 +174,8 @@ ns.DEFAULTS = {
 		thanks = "Thank you for the {gold} tip, {name}! Have fun :)",
 		full = "Group is full right now, I will invite you in a moment!",
 		tipFirst = "Portal price: {price}. Please open trade and tip first, then I will open your portal.",
+		-- the answer to a whisper that only asks the price ("50s?", "how much?"); empty: no answer
+		priceAnswer = "Hi {name}! {price}. Portals to {dests}, conjured water & food too. /w me 'inv' :)",
 		-- {dests} in the advert: "[Portal: Orgrimmar] [Portal: Undercity]" as links, or "portals to Org / UC" as text
 		-- {lockbox}: " + lockbox opening (up to 125)" while lockboxes are on sale, nothing otherwise
 		ad = "WTS {dests} + conjured water & food{lockbox}! {price}. /w me 'inv' :)",

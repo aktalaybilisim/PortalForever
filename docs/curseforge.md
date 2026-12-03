@@ -10,7 +10,7 @@ press next. Every spell and every trade is still your own key press, as the game
 
 - **Spots requests** in Trade, General, the service channels, Say / Yell, whispers and group chat ("wtb port to
   org", "LF mage water", "inv sw pls", "40 water"). Adverts and group searches are skipped.
-- **Invites and whispers** the player, asks for the city when they did not say it, and tells them when the group is
+- **Invites and whispers** the player, asks for the city when they did not say it, answers price questions ("50s?"), and tells them when the group is
   full.
 - **One key does the next thing**: open the portal for the players in the group, conjure what they need, open the
   trade, put the water and food stacks into it, open a lockbox, go to a stuck player with a Scroll of Liminal
@@ -20,7 +20,7 @@ press next. Every spell and every trade is still your own key press, as the game
   the same trade.
 - **Finding you**: a raid target icon over your head and a map pin whispered to customers who are not next to you.
 - **Housekeeping**: served players are removed from the group with your next key press, quiet whisper tabs are
-  closed, the service pauses while you are AFK, and you are warned when your Runes of Portals run low.
+  closed, the service pauses while you are AFK, and you are warned when your Runes of Portals run low (at 2 and at 1, in the middle of the screen with a sound).
 - **Adverts**: a ready advert with clickable portal links, a reminder when it is time for the next one, and a
   second advert for stuck players.
 
@@ -57,7 +57,7 @@ tuşu söyler. Oyunun kuralı gereği her büyü ve her takas yine sizin tuşunu
 
 - **İstekleri yakalar**: Trade, General, hizmet kanalları, Say / Yell, fısıltı ve grup sohbetinde ("wtb port to
   org", "LF mage water", "inv sw pls", "40 water"). Reklamlar ve grup aramaları atlanır.
-- **Davet eder ve fısıldar**: şehir söylenmediyse sorar, grup dolunca haber verir.
+- **Davet eder ve fısıldar**: şehir söylenmediyse sorar, fiyat sorana ("50s?") cevap yazar, grup dolunca haber verir.
 - **Tek tuş sıradaki işi yapar**: gruptakilere portal açar, gerekeni üretir, takası açar, su ve yemek yığınlarını
   koyar, kilitli kutu açar, takılan oyuncuya Scroll of Liminal Passage ile gider. Esc > Key Bindings > Portal
   Forever altından **Sıradaki işlem**'e tuş atayın ya da `/click PortalForeverActionButton` kullanın. Her şehrin
@@ -66,7 +66,7 @@ tuşu söyler. Oyunun kuralı gereği her büyü ve her takas yine sizin tuşunu
   ve yemek verilebilir.
 - **Sizi bulmaları için**: başınızın üstünde raid işareti, yanınızda olmayan müşterilere fısıltıyla harita iğnesi.
 - **Düzen**: hizmeti biten oyuncu sonraki tuşunuzla gruptan çıkarılır, sessiz fısıltı sekmeleri kapanır, AFK iken
-  hizmet durur, Rune of Portals azalınca uyarılırsınız.
+  hizmet durur, Rune of Portals azalınca (2 ve 1 kaldığında) ekranın ortasında sesli uyarı çıkar.
 - **Reklam**: tıklanabilir portal bağlantılı hazır reklam, sıradaki reklamın vakti gelince hatırlatma ve takılan
   oyuncular için ikinci bir reklam.
 

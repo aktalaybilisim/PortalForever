@@ -39,7 +39,8 @@ Version 0.4.2. Everything runs inside the game. There is no desktop program and 
   "WTB port to Org", "LF mage water", "need a portal to UC?", "stuck no hs", "LF lockpick"…
   It ignores adverts, group searches and warlock summons. It ignores cities you cannot open, such as an Alliance
   city when you are a Horde mage.
-- **Auto invite** with a whisper. If the player did not say a city, the whisper asks where they want to go.
+- **Auto invite** with a whisper. If the player did not say a city, the whisper asks where they want to go. A
+  whisper that only asks the price ("50s?", "how much?") gets the price message.
 - **One-key button**: the portal for the players in your group, conjuring when stock is low, opening the trade, or
   using a scroll. You bind it to a key, for example Space.
 - **Portal, water and food buttons.** The portal to the city you are standing in is disabled, so you cannot open it
@@ -222,6 +223,8 @@ is greyed out and the one-key button skips it. The window shows how many Runes o
   sent, since it sells portals.
 - Turning the service on with 2 runes or fewer warns you too. Buy runes, or turn **Portal** off on the Settings tab
   to sell only water and food.
+
+<p align="center"><img src="media/shot_rune_warning.png" alt="The rune warning in the middle of the screen: Rune of Portals: 2 left"></p>
 
 ### Water and food
 The default is 2 stacks of water and 1 stack of food per customer; a customer who asks for an amount gets that. The

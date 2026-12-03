@@ -39,6 +39,7 @@ Sürüm 0.4.2. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
   Reklamları, grup aramalarını ve warlock summon isteklerini atlar. Açamadığınız şehirleri de atlar; örneğin Horde
   büyücüsüyseniz Alliance şehirlerini.
 - **Otomatik davet ve fısıltı.** Oyuncu şehir söylemediyse fısıltı nereye gitmek istediğini sorar.
+  Sadece fiyat soran fısıltıya ("50s?", "how much?") fiyat mesajı gider.
 - **Tek tuş butonu.** Gruptakilerin portalını açar, stok azsa büyüyle su ve yemek yapar, trade açar ya da scroll
   kullanır. Bir tuşa atarsınız, örneğin Space.
 - **Portal, su ve yemek butonları.** Bulunduğunuz şehrin portalı pasiftir, yanlışlıkla açılmaz. Butonlar asla
@@ -217,6 +218,8 @@ onu atlar. Pencere üzerinizdeki Rune of Portals sayısını gösterir.
   tuş "Rune of Portals bitti! Portal açılamaz: Ali" der; reklam portal sattığı için gönderilmez.
 - Servisi 2 ya da daha az rune ile açınca da uyarı çıkar. Rune alın ya da sadece su ve yemek satmak için Ayarlar
   sekmesinde **Portal**'ı kapatın.
+
+<p align="center"><img src="media/shot_rune_warning.png" alt="Ekranın ortasında rune uyarısı: Rune of Portals: 2 kaldı"></p>
 
 ### Su ve yemek
 Varsayılan olarak müşteri başına 2 stack su ve 1 stack yemek verilir; miktar söyleyen müşteri söylediğini alır.

@@ -1578,6 +1578,7 @@ local function messageList()
 		{ "whereTo", L("Davet, hedef belli değilse", "Invite, when the city is not known") },
 		{ "full", L("Grup dolu", "Group full") },
 		{ "tipFirst", L("Önce tip iste (Portallar sekmesinde açıksa)", "Tip first (when on in the Portals tab)") },
+		{ "priceAnswer", L("Fiyat sorana (\"50s?\", \"how much?\"; boş = cevap yok)", "To a price question (\"50s?\", \"how much?\"; empty = no answer)") },
 		{ "trade", L("Trade açılırken", "When opening the trade") },
 		{ "thanks", L("Tip için teşekkür", "Thanks for the tip") },
 		{ "remoteInvite", L("Mahsur oyuncuya davet ({dests} = bütün portalların)", "Invite to a stuck player ({dests} = all your portals)") },
@@ -1594,18 +1595,25 @@ local function buildMessagesPage(p)
 		"Whispers to players (the portal and advert messages are on their own tabs)"), 0, -2, F_SMALL)
 	for i, item in ipairs(MESSAGES) do
 		local key = item[1]
-		local y = -18 - (i - 1) * 33
+		local y = -20 - (i - 1) * 32
 		label(p, item[2], 0, y, F_GOLD)
-		edit(p, PAGE_W - 12, 6, y - 14, function() return db.msg[key] end, function(v) db.msg[key] = v end)
+		edit(p, PAGE_W - 12, 6, y - 13, function() return db.msg[key] end, function(v) db.msg[key] = v end)
 	end
-	local tokens = at(text(p, F_SMALL), p, 0, -356)
-	tokens:SetWidth(PAGE_W - 140)
-	tokens:SetText(ns.tokensHelp())
-	local reset = button(p, L("Varsayılana dön", "Reset to default"), 124, 22, function()
+	-- the header line: the {tokens} list as a tooltip, and the reset (eleven messages leave no room below)
+	local tokens = button(p, "{ }", 44, 20, function() end)
+	at(tokens, p, PAGE_W - 176, 1)
+	tokens:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+		tipLine(L("Etiketler", "Tokens"))
+		GameTooltip:AddLine(T(ns.tokensHelp()), 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	tokens:SetScript("OnLeave", hideTip)
+	local reset = button(p, L("Varsayılana dön", "Reset to default"), 124, 20, function()
 		for _, item in ipairs(MESSAGES) do db.msg[item[1]] = ns.DEFAULTS.msg[item[1]] end
 		UI.loadSettings()
 	end)
-	at(reset, p, PAGE_W - 124, -354)
+	at(reset, p, PAGE_W - 124, 1)
 end
 
 local function refreshSettings()

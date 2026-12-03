@@ -17,7 +17,9 @@ local REJECT_WORDS = {
 	"healers", "heals", "dps", "guild", "recruit", "recruiting", "whisper", "tips", "summon", "summons", "warlock",
 }
 -- "lock" (a warlock) rejects the line too, unless it is about a lock box ("lock box", "pick lock").
-local PORT_WORDS = { "port", "ports", "portal", "portals", "porta", "prt", "tp", "teleport", "porting" }
+local PORT_WORDS = { "port", "ports", "portal", "portals", "porta", "prt", "tp", "teleport", "porting",
+	-- common typos seen in chat ("WTB UC protal"); "prot" is left out, it is a protection tank in group searches
+	"protal", "protals", "portl", "portla", "potal", "potals", "poral", "porals", "portall", "pportal", "prtl" }
 local MAGE_WORDS = { "mage", "mages", "conjured", "conj", "magefood", "magewater" }
 local WATER_WORDS = { "water", "waters", "watter", "wather", "drink", "drinks", "mana water" }
 local FOOD_WORDS = { "food", "foods", "bread", "breads", "conjured food", "mage food", "magefood" }
@@ -102,6 +104,22 @@ function P.stacks(t)
 	end
 	if not n or n < 1 then return nil end
 	return math.min(n, 6)
+end
+
+-- A question about the price, not a request: "50s?", "1g?", "how much", "price?", "is it free?". Only for whispers
+-- and group chat (Core answers with the price message).
+local PRICE_WORDS = { "how much", "how many gold", "price", "prices", "cost", "costs", "fee", "charge", "ne kadar",
+	"kac para", "fiyat", "ucret" }
+local PRICE_HINTS = { "free", "tip", "tips", "gold", "silver" }
+function P.askingPrice(message)
+	local raw = tostring(message or "")
+	local t = P.normalize(raw)
+	if hasAny(t, PRICE_WORDS) then return true end
+	local amount = t:match(" %d+ ?[gsc] ") or t:match(" %d+ ?gold ") or t:match(" %d+ ?silver ")
+	local words = select(2, t:gsub("%S+", ""))
+	-- an amount or "free?" with a question mark, or a bare amount as almost the whole whisper ("50s")
+	if raw:find("?", 1, true) and (amount or hasAny(t, PRICE_HINTS)) then return true end
+	return amount ~= nil and words <= 2
 end
 
 -- Reads one chat line. direct = a whisper to us, or a line in our group's chat (looser rules).

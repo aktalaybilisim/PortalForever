@@ -1593,10 +1593,28 @@ local function closeQuietWhispers()
 	end
 end
 
+-- "50s?", "how much?": the price message, once a minute per player at most, never while AFK.
+local priceAnswered = {} -- lower-case player name -> GetTime() of our last price answer
+local function answerPrice(sender)
+	if not db.autoWhisper or Core.isAfk() then return end
+	local key = keyOf(sender)
+	if not key or isMe(sender) or db.ignore[key] then return end
+	if priceAnswered[key] and now() - priceAnswered[key] < 60 then return end
+	local template = db.msg.priceAnswer
+	if type(template) ~= "string" or template == "" then return end
+	priceAnswered[key] = now()
+	log(L("Fiyat sorusu, cevap: ", "Price question, answered: ") .. tostring(sender))
+	queueChat(Core.fill(template, { short = firstOf(plain(sender)) }), "WHISPER", sender)
+end
+
 local function onDirect(text, sender, source)
 	if not db.enabled then return end
 	local req = P.parse(text, true, parseKnown())
-	if req then Core.handleRequest(sender, req, source, true) end
+	if req then
+		Core.handleRequest(sender, req, source, true)
+	elseif P.askingPrice(text) then
+		answerPrice(sender)
+	end
 end
 
 -- ---------------------------------------------------------------------------------------------
