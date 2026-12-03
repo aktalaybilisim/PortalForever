@@ -290,7 +290,7 @@ ayarlanır.
  [Org] [UC] [TB] [Su] [Yemek] [Boru]
 ```
 
-<p align="center"><img src="media/shot_bar.png" alt="Oyundaki çubuk ve tek tuşun açıklaması"></p>
+<p align="center"><img src="media/shot_bar.png" alt="Oyundaki çubuk ve altında portal, su ve yemek butonları"></p>
 
 - **Büyük ikon:** sıradaki iş. Yapacak iş yokken logo görünür. Tıklayınca işi yapar.
 - **Başlık ve durum:** sıradaki iş. Yeşil ✓ hazır, gri ⏳ bekliyor demektir ("Sırada 2 kişi").
@@ -320,10 +320,11 @@ servisi açıp kapatan bir buton var.
 
 <p align="center"><img src="media/shot_minimap.png" alt="Harita yanındaki addon menüsünde Portal Forever"></p>
 
-Resimlerdeki oyuncu isimleri bulanıklaştırılmıştır.
+Resimler İngilizce arayüzden (Türkçe arayüzün düzeni aynı); oyuncu isimleri bulanıklaştırılmıştır.
 
 **Satış**
 <p align="center"><img src="media/shot_sales.png" width="640" alt="Satış sekmesi: kazanç, sıradaki iş, sıra ve son tipler"></p>
+<p align="center"><img src="media/shot_blacklist.png" width="640" alt="Kara liste butonuna basılmış Satış sekmesi: kara listedekiler, her birinin yanında Çıkar butonu"></p>
 
 **Portallar**
 <p align="center"><img src="media/shot_portals.png" width="640" alt="Portallar sekmesi: portal butonları, portal seçenekleri, su ve yemek, büyük tipe hediye"></p>

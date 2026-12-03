@@ -298,7 +298,7 @@ Lockbox requests, and the lockbox part of the advert, are left out when the scro
  [Org] [UC] [TB] [Water] [Food] [Horn]
 ```
 
-<p align="center"><img src="media/shot_bar.png" alt="The bar in the game, with the one-key button's tooltip"></p>
+<p align="center"><img src="media/shot_bar.png" alt="The bar in the game with the portal, water and food buttons under it"></p>
 
 - **Big icon**: the next action. When there is nothing to do it shows the logo. A click does the action.
 - **Title and status**: what comes next. A green ✓ means it is ready; a grey ⏳ means it is waiting
@@ -330,10 +330,11 @@ Messages) and a button that turns the service on or off.
 
 <p align="center"><img src="media/shot_minimap.png" alt="Portal Forever in the addon menu next to the minimap"></p>
 
-The pictures show the Turkish interface (the English one has the same layout); player names are blurred.
+The pictures show the English interface (the Turkish one has the same layout); player names are blurred.
 
 **Sales**
 <p align="center"><img src="media/shot_sales.png" width="640" alt="Sales tab: earnings, the next action, the queue and the last tips"></p>
+<p align="center"><img src="media/shot_blacklist.png" width="640" alt="Sales tab with the Blacklist button pressed: the blacklisted players, each with a Remove button"></p>
 
 **Portals**
 <p align="center"><img src="media/shot_portals.png" width="640" alt="Portals tab: portal buttons, portal options, water and food, the big-tip gift"></p>
