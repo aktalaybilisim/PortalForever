@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.2
+
+- A language change asks in a popup to reload the interface instead of asking you to type `/reload`.
+- A minimize button (-) next to the bar's X: only the big icon stays, a click on it brings the bar back. The key
+  binding keeps working.
+- `/pf bar` while the service is off says the bar shows after `/pf on`, instead of hiding it.
+
 ## 0.4.1
 
 - Runs on WoW Classic Era (1.15.9) too: the TOC lists interface 11509 next to 16001. The Scroll of Liminal

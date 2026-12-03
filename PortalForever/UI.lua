@@ -676,8 +676,12 @@ local function buildBar()
 	bar:SetClampedToScreen(true)
 	bar:SetMovable(true)
 	restorePosition(bar, "bar", { "CENTER", UIParent, "CENTER", 0, -180 })
+	-- everything of the full bar sits in one frame, so the small bar (only the icon) can hide it at once
+	local full = CreateFrame("Frame", nil, bar)
+	full:SetAllPoints(bar)
+	bar.full = full
 
-	local panel = CreateFrame("Frame", nil, bar, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	local panel = CreateFrame("Frame", nil, full, BackdropTemplateMixin and "BackdropTemplate" or nil)
 	panel:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
 	panel:SetSize(PANEL_W, PANEL_H)
 	if panel.SetBackdrop then
@@ -712,7 +716,7 @@ local function buildBar()
 	bar.status:SetWordWrap(false)
 
 	bar.money = text(panel, F_WHITE, "RIGHT")
-	bar.money:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -38, -13)
+	bar.money:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -62, -13)
 
 	local close = CreateFrame("Button", nil, panel)
 	close:SetSize(20, 20)
@@ -735,6 +739,23 @@ local function buildBar()
 	end)
 	close:SetScript("OnLeave", hideTip)
 
+	-- minimize, left of the X: only the big icon stays, a click on it brings the bar back
+	local shrink = CreateFrame("Button", nil, panel)
+	shrink:SetSize(20, 20)
+	shrink:SetPoint("RIGHT", close, "LEFT", -4, 0)
+	local shrinkSkin = goldFrame(shrink, 10, { fill = { 0.06, 0.12, 0.2, 0.95 }, hairAlpha = 0 })
+	local dash = text(shrinkSkin, F_GOLD, "CENTER")
+	dash:SetPoint("CENTER", shrink, "CENTER", 0, 1)
+	dash:SetText("-")
+	shrink:SetScript("OnClick", function() UI.setMini(true) end)
+	shrink:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		tipLine(L("Küçült: sadece simge kalır", "Minimize: only the icon stays"))
+		tipLine(L("Simgeye tıkla: çubuk geri açılır", "Click the icon: the bar comes back"), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	shrink:SetScript("OnLeave", hideTip)
+
 	bar.key = buildKeyButton(panel, "PortalForeverKeyButton", 108, 30)
 	bar.key:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -38)
 
@@ -756,10 +777,63 @@ local function buildBar()
 	-- portal / water / food buttons, then the advert button
 	local SIZE, GAP = 40, 8
 	local rowY = -(PANEL_H + 8)
-	local n = buildSpellRow(bar, 3, rowY, SIZE, GAP, false)
-	buildAdButton(bar, 3 + n * (SIZE + GAP), rowY, SIZE)
-	bar:SetSize(math.max(PANEL_W, 6 + (n + 1) * (SIZE + GAP) - GAP), PANEL_H + 8 + SIZE + 3)
+	local n = buildSpellRow(full, 3, rowY, SIZE, GAP, false)
+	buildAdButton(full, 3 + n * (SIZE + GAP), rowY, SIZE)
+	bar.fullW, bar.fullH = math.max(PANEL_W, 6 + (n + 1) * (SIZE + GAP) - GAP), PANEL_H + 8 + SIZE + 3
+	bar:SetSize(bar.fullW, bar.fullH)
+
+	-- the small bar: the action icon alone, where the big icon is. It is not the secure button (a click on that
+	-- would cast): a click opens the bar again, and the key binding keeps working on the hidden one-key button.
+	local mini = CreateFrame("Button", nil, bar)
+	mini:SetSize(54, 54)
+	at(mini, bar, 13, -13)
+	iconFrame(mini)
+	mini.icon:SetTexture(ns.ICON_IDLE)
+	mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	mini:RegisterForDrag("LeftButton")
+	mini:SetScript("OnDragStart", function() if not InCombatLockdown() then bar:StartMoving() end end)
+	mini:SetScript("OnDragStop", function() bar:StopMovingOrSizing(); savePosition(bar, "bar") end)
+	mini:SetScript("OnClick", function(_, mouse)
+		if mouse == "RightButton" then UI.toggle() else UI.setMini(false) end
+	end)
+	mini:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		tipLine("Portal Forever")
+		tipLine(currentAction and currentAction.text or "", 1, 1, 1)
+		tipLine(" ")
+		tipLine(L("Tıkla: çubuğu aç   Sağ tık: ana pencere", "Click: open the bar   Right click: main window"), 0.8, 0.8, 0.8)
+		tipLine(L("Atadığın tuş sıradaki işi yapmaya devam eder.", "Your bound key still does the next action."), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	mini:SetScript("OnLeave", hideTip)
+	mini:Hide()
+	bar.mini = mini
+	if db.ui.barMini then UI.setMini(true, true) end
 	bar:Hide()
+end
+
+-- Minimize the bar to its icon (true) or bring the whole bar back (false). The full bar holds secure buttons, which
+-- cannot be shown or hidden in combat: then it waits for the end of combat.
+function UI.setMini(on, quiet)
+	if not bar then return end
+	if InCombatLockdown() then
+		ns.Print(L("Savaşta çubuk değiştirilemez, savaştan sonra tekrar dene.", "The bar cannot change in combat; try again after combat."))
+		return
+	end
+	db.ui.barMini = on and true or nil
+	bar.full:SetShown(not on)
+	bar.mini:SetShown(on and true or false)
+	-- the frame shrinks with it, so the small icon can go right to the screen edge. Pinned by its top left corner
+	-- first: a resize around a centre point would move the icon.
+	local left, top = bar:GetLeft(), bar:GetTop()
+	if left and top then
+		bar:ClearAllPoints()
+		bar:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+		savePosition(bar, "bar")
+	end
+	if on then bar:SetSize(80, 80) else bar:SetSize(bar.fullW, bar.fullH) end
+	if not quiet then Core.log(on and L("Çubuk küçültüldü", "Bar minimized") or L("Çubuk açıldı", "Bar opened")) end
+	hideTip()
 end
 
 -- Sets the one-key buttons to the next action. Attributes cannot change in combat: then it is done after combat
@@ -793,6 +867,12 @@ function UI.applyAction()
 			-- the logo is drawn edge to edge, a game icon has a border to crop
 			if icon == ns.LOGO then b.icon:SetTexCoord(0, 1, 0, 1) else b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 		end
+	end
+	if bar.mini then -- the small bar shows the same icon: in colour when a press would do something
+		local icon = a.icon or ns.ICON_IDLE
+		bar.mini.icon:SetTexture(icon)
+		bar.mini.icon:SetDesaturated(not ready and icon ~= ns.LOGO)
+		if icon == ns.LOGO then bar.mini.icon:SetTexCoord(0, 1, 0, 1) else bar.mini.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 	end
 	refreshSpells()
 	refreshAdButtons()
@@ -1344,6 +1424,29 @@ local function refreshHistory()
 		Core.moneyIcons(s.gold), s.customers, s.portals, s.water, s.food))
 end
 
+-- After a language change: the windows are built once, so the new language shows only after a reload. A popup in the
+-- new language offers it; its Yes is the player's click, which ReloadUI needs. Without the popup (or on No) chat says
+-- how to do it by hand.
+function UI.askReload(lang)
+	local tr = lang == "tr"
+	if not (StaticPopupDialogs and StaticPopup_Show and ReloadUI) then
+		ns.Print(tr and T("Arayüz dili: Türkçe. Uygulamak için /reload yaz.") or "Interface language: English. Type /reload to apply.")
+		return
+	end
+	StaticPopupDialogs.PORTALFOREVER_RELOAD = {
+		text = tr and T("Portal Forever: arayüz dili Türkçe olacak. Arayüz şimdi yeniden yüklensin mi?")
+			or "Portal Forever: the interface language will be English. Reload the interface now?",
+		button1 = tr and T("Yeniden yükle") or "Reload",
+		button2 = tr and T("Sonra") or "Later",
+		OnAccept = function() ReloadUI() end,
+		OnCancel = function()
+			ns.Print(tr and T("Dil değişikliği bir sonraki /reload ile uygulanır.") or "The language changes at the next /reload.")
+		end,
+		timeout = 0, whileDead = true, hideOnEscape = true,
+	}
+	StaticPopup_Show("PORTALFOREVER_RELOAD")
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- Settings and Messages pages
 
@@ -1381,15 +1484,14 @@ local function buildSettingsPage(p)
 	local lang = button(p, "", 124, 22, function(self)
 		db.lang = db.lang == "tr" and "en" or "tr"
 		self.load()
-		ns.Print(db.lang == "tr" and "Arayüz dili: Türkçe. Uygulamak için /reload yaz."
-			or "Interface language: English. Type /reload to apply.")
+		UI.askReload(db.lang)
 	end)
 	at(lang, p, 206, -293)
 	lang.load = function() lang:SetText(db.lang == "tr" and "Dil: Türkçe" or "Language: English") end
 	lang:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		tipLine(L("Arayüz dili (Türkçe / English)", "Interface language (English / Türkçe)"))
-		tipLine(L("Tıkla: değiştir. /reload sonrası geçerli.", "Click: switch. Applies after /reload."), 0.8, 0.8, 0.8)
+		tipLine(L("Tıkla: değiştir, arayüz yeniden yüklenir.", "Click: switch, then the interface reloads."), 0.8, 0.8, 0.8)
 		GameTooltip:Show()
 	end)
 	lang:SetScript("OnLeave", hideTip)

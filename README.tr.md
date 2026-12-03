@@ -9,7 +9,7 @@ ya da kutu açma isteyenleri yakalar. Onları davet eder, fısıldar ve trade pe
 Tek bir buton (ya da tek bir tuş) her zaman sıradaki işi yapar: doğru portalı açar, büyüyle su ve yemek yapar,
 trade açar ya da scroll kullanır.
 
-Sürüm 0.4.1. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.4.2. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -59,7 +59,7 @@ Sürüm 0.4.1. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
 - **Ekran uyarısı.** Her yeni istek ve sonradan söylenen şehir ekranın ortasında büyük yazıyla çıkar.
 - **Ev işleri.** İşi biten oyuncu 45 saniye sonra, tek tuşa bir sonraki basışınızla gruptan çıkarılır; sessiz kalan fısıltı sekmeleri kapanır.
 - **Türkçe ve İngilizce arayüz.** Yeni kurulum İngilizce açılır; Ayarlar sekmesinden ya da `/pf lang tr` ile Türkçeye
-  geçip `/reload` yapın (eski sürümden gelen ayarlar Türkçe kalır). Oyun yazı tiplerinde olmayan ş ğ ı harfleri s g i
+  geçin, çıkan pencere arayüzü yeniden yüklemeyi sorar (eski sürümden gelen ayarlar Türkçe kalır). Oyun yazı tiplerinde olmayan ş ğ ı harfleri s g i
   olarak yazılır; `/pf harf` ile geri açılır.
 
 ## Kurulum
@@ -275,6 +275,8 @@ ayarlanır.
 - **Başlık ve durum:** sıradaki iş. Yeşil ✓ hazır, gri ⏳ bekliyor demektir ("Sırada 2 kişi").
 - **Sağ üst:** bugünkü kazanç ve çubuğu sadece bu oturum için gizleyen **X**. Sonraki girişte çubuk yine açılır;
   `/pf bar` hemen geri getirir.
+- **-** (X'in solunda): çubuğu büyük simgesine küçültür. Simgeye tıklayınca çubuk geri açılır; atadığınız tuş bu
+  arada da sıradaki işi yapar. Seçim sonraki girişte de kalır.
 - **Tuş butonu:** atadığınız tuşu ("Space") ya da "Tıkla" yazar; o da işi yapar.
 - **İlerleme çizgisi:** reklam geri sayımı. Sayarken altın, reklamdan hemen sonra mavi, zamanı gelince kırmızıdır.
 - **Çubuğun altındaki butonlar:** her portal için bir buton, sonra su, yemek ve boru.
@@ -359,7 +361,7 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 | `/pf clear` | Sırayı boşaltır |
 | `/pf harf` | ş ğ ı harflerini olduğu gibi ya da s g i olarak gösterir |
 | `/pf test <mesaj>` | Bir sohbet satırının nasıl anlaşılacağını gösterir |
-| `/pf lang tr`, `/pf lang en` | Arayüz dili (Türkçe ya da İngilizce); `/reload` sonrası geçerli olur |
+| `/pf lang tr`, `/pf lang en` | Arayüz dili (Türkçe ya da İngilizce); gereken yeniden yüklemeyi bir pencere sorar |
 | `/pf log [sayı]`, `/pf log clear` | Addonun son yaptıkları (davet, gruptan çıkarma, trade, fısıltı, harita pini, fısıltı sekmeleri, tuşa basma), saatiyle. Varsayılan 20 satır |
 
 Tuş atamaları (Esc > Key Bindings > Portal Forever): **Sıradaki işlem**, **Pencereyi aç / kapat** ve her

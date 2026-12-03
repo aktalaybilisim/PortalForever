@@ -1816,7 +1816,7 @@ local function helpLines()
 		L("/pf clear  sırayı temizle", "/pf clear  clear the queue"),
 		L("/pf harf  ş ğ ı harflerini aç/kapat (kutucuk görünüyorsa kapalı kalsın)",
 			"/pf harf  turn the Turkish letters ş ğ ı on/off (leave off if you see boxes)"),
-		L("/pf lang en | tr  arayüz dili (İngilizce / Türkçe), /reload sonrası", "/pf lang en | tr  interface language (English / Turkish), after /reload"),
+		L("/pf lang en | tr  arayüz dili (İngilizce / Türkçe), yeniden yüklemeyi sorar", "/pf lang en | tr  interface language (English / Turkish), asks to reload"),
 		L("/pf test <mesaj>  bir mesajın nasıl algılanacağını dene", "/pf test <message>  try how a message is understood"),
 		L("/pf log [sayı | clear]  addonun son yaptıkları (davet, trade, tuş...); oyun bir işlemi engellerse buraya bak",
 			"/pf log [count | clear]  what the addon did last (invite, trade, key...); look here when the game blocks a call"),
@@ -1842,6 +1842,11 @@ SlashCmdList.PORTALFOREVER = function(input)
 	elseif cmd == "ad2" then
 		Core.advertise(true)
 	elseif cmd == "bar" then
+		-- with the service off the bar is not on screen anyway: hiding it then would only confuse
+		if not db.enabled and not db.ui.barHidden then
+			Print(L("Çubuk servis açıkken görünür (/pf on).", "The bar shows while the service is on (/pf on)."))
+			return
+		end
 		db.ui.barHidden = not db.ui.barHidden
 		if db.ui.barHidden then
 			Print(L("Çubuk bu oturum için gizlendi.", "Bar hidden for this session."))
@@ -1885,9 +1890,13 @@ SlashCmdList.PORTALFOREVER = function(input)
 		local want = rest:lower()
 		if want == "en" or want == "tr" then
 			db.lang = want
-			-- said in the new language (ns.lang itself changes only after /reload)
-			Print(want == "tr" and "Arayüz dili: Türkçe. Uygulamak için /reload yaz."
-				or "Interface language: English. Type /reload to apply.")
+			-- asked in the new language (ns.lang itself changes only after the reload)
+			if ns.UI and ns.UI.askReload then
+				ns.UI.askReload(want)
+			else
+				Print(want == "tr" and "Arayüz dili: Türkçe. Uygulamak için /reload yaz."
+					or "Interface language: English. Type /reload to apply.")
+			end
 		else
 			Print(L("Arayüz dili: ", "Interface language: ") .. ((db.lang == "tr") and L("Türkçe", "Turkish") or L("İngilizce", "English"))
 				.. L(". Değiştirmek için: /pf lang en | tr", ". To change it: /pf lang en | tr"))

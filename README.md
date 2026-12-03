@@ -10,7 +10,7 @@ want a portal, water, food or a lockbox opened. It invites them, whispers them a
 track of every tip. One button (or one key) always does the next thing: open the right portal, conjure, open the
 trade or use a scroll.
 
-Version 0.4.1. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.4.2. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -60,8 +60,8 @@ Version 0.4.1. Everything runs inside the game. There is no desktop program and 
   the list.
 - **On-screen alert** in big letters for every new request, and when a player names their city later.
 - **Housekeeping**: served players are removed from the group with your next key press after 45 seconds, and quiet whisper tabs are closed.
-- **English and Turkish interface**: a new install is in English. Switch on the Settings tab or with `/pf lang tr`,
-  then `/reload`. In Turkish, the letters the game fonts lack (ş ğ ı) are written as s g i; `/pf harf` switches them
+- **English and Turkish interface**: a new install is in English. Switch on the Settings tab or with `/pf lang tr`;
+  a popup offers to reload the interface. In Turkish, the letters the game fonts lack (ş ğ ı) are written as s g i; `/pf harf` switches them
   back on.
 
 ## Installation
@@ -284,6 +284,8 @@ Lockbox requests, and the lockbox part of the advert, are left out when the scro
   ("2 players in the queue").
 - **Top right**: what you earned today, and **X**, which hides the bar for this session only: it is back at the next login, and `/pf bar` brings it
   back at once.
+- **-** (left of X): minimizes the bar to its big icon. A click on the icon brings the bar back; your bound key
+  keeps doing the next action meanwhile. The choice is kept between logins.
 - **Key cap**: shows the key you bound ("Space") or "Click", and does the action too.
 - **Progress line**: the advert countdown. It is gold while counting down, blue right after an advert and red when
   it is time.
@@ -369,7 +371,7 @@ There are two adverts:
 | `/pf clear` | Empty the queue |
 | `/pf harf` | Show ş ğ ı as they are, or as s g i |
 | `/pf test <message>` | Show how a chat line would be understood |
-| `/pf lang en`, `/pf lang tr` | Interface language (English or Turkish); applies after `/reload` |
+| `/pf lang en`, `/pf lang tr` | Interface language (English or Turkish); a popup offers the reload it needs |
 | `/pf log [n]`, `/pf log clear` | The last things the addon did (invites, removals, trades, whispers, map pin, chat tabs, key presses), with the time. Default 20 lines |
 
 Key bindings (Esc > Key Bindings > Portal Forever): **Next action**, **Open / close the window**, and one

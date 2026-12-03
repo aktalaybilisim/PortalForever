@@ -17,6 +17,7 @@ local function frameStub()
 		if k == "IsShown" then return function(self) return self._shown end end
 		if k == "Show" then return function(self) self._shown = true end end
 		if k == "Hide" then return function(self) self._shown = false end end
+		if k == "SetShown" then return function(self, v) self._shown = v and true or false end end
 		if not k:match("^%u") then return nil end
 		return function() end
 	end })
@@ -197,3 +198,13 @@ Core.handleRequest("Can", P.parse("water and port to og pls", true, Core.knownDe
 print("  water still taken: " .. #Core.queue .. " portal=" .. tostring(Core.queue[1] and Core.queue[1].portal))
 Core.advertise()
 runes = 21; Core.checkRunes()
+-- the small bar: minimize leaves only the icon, a click on it brings the bar back, not in combat
+local bar = _G.PortalForeverBar
+ns.UI.setMini(true)
+print("  mini: full shown=" .. tostring(bar.full._shown) .. " icon shown=" .. tostring(bar.mini._shown) .. " saved=" .. tostring(db.ui.barMini))
+bar.mini._OnClick(bar.mini, "LeftButton")
+print("  icon click: full shown=" .. tostring(bar.full._shown) .. " icon shown=" .. tostring(bar.mini._shown) .. " saved=" .. tostring(db.ui.barMini))
+InCombatLockdown = function() return true end
+ns.UI.setMini(true)
+print("  in combat: full shown=" .. tostring(bar.full._shown) .. " saved=" .. tostring(db.ui.barMini))
+InCombatLockdown = function() return false end
