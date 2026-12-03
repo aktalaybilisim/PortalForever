@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The advert and the price answer say the level of your water and food ("WTS ... + lvl 55 water & food"), from the
+  highest Conjure Water / Food rank you know, through the new `{conj}` token. An advert left at the old default text
+  is updated by itself.
 - A whisper that only asks the price ("50s?", "how much?", "is it free?") gets an answer: the new "To a price
   question" message on the Messages tab (empty turns it off). Once a minute per player, not while AFK.
 - Common typos of "portal" are understood ("protal", "potal", "portl" and others).

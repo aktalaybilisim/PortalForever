@@ -252,9 +252,24 @@ end
 -- The highest known rank of a conjure spell, or nil.
 function Core.knownRank(list)
 	for i = #list, 1, -1 do
-		if spellKnown(list[i]) then return list[i] end
+		if spellKnown(list[i]) then return list[i], i end
 	end
 	return nil
+end
+
+-- {conj}: " + lvl 55 water & food" from the highest conjure ranks known, only for what we sell ("" for neither).
+function Core.conjText()
+	local _, wi = Core.knownRank(ns.CONJURE_WATER)
+	local _, fi = Core.knownRank(ns.CONJURE_FOOD)
+	local w = db.sellWater and wi and ns.CONJURE_LEVELS[wi]
+	local f = db.sellFood and fi and ns.CONJURE_LEVELS[fi]
+	if w and f then
+		if w == f then return string.format(" + lvl %d water & food", w) end
+		return string.format(" + lvl %d water & lvl %d food", w, f)
+	end
+	if w then return string.format(" + lvl %d water", w) end
+	if f then return string.format(" + lvl %d food", f) end
+	return ""
 end
 
 -- Destinations whose portal we know: set and ordered list.
@@ -571,6 +586,7 @@ function Core.fill(template, e, extra)
 		service = e and P.describe(e, true) or "",
 		price = db.price or "",
 		rprice = db.remotePrice or "",
+		conj = Core.conjText(),
 		lockbox = Core.lockboxOn() and string.format(" + lockbox opening (up to %d)", tonumber(db.lockboxSkill) or 125) or "",
 		gold = extra and extra.gold or "",
 		pin = extra and extra.pin or "",
@@ -1679,6 +1695,9 @@ local function start()
 	copyDefaults(db, ns.DEFAULTS)
 	for _, old in ipairs(ns.OLD_DEFAULTS.ad) do
 		if db.msg.ad == old then db.msg.ad = ns.DEFAULTS.msg.ad end
+	end
+	for _, old in ipairs(ns.OLD_DEFAULTS.priceAnswer) do
+		if db.msg.priceAnswer == old then db.msg.priceAnswer = ns.DEFAULTS.msg.priceAnswer end
 	end
 	for _, old in ipairs(ns.OLD_DEFAULTS.price) do
 		if db.price == old then db.price = ns.DEFAULTS.price end

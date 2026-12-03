@@ -217,3 +217,24 @@ for _, f in ipairs(timers) do pcall(f) end
 print("  price answers: " .. (#sent - before) .. "  queue: " .. #Core.queue)
 for i = before + 1, #sent do print("  sent: " .. sent[i]) end
 
+-- {conj}: the water and food level from the highest ranks known, only what we sell
+local conjCases = {
+	{ { 10140, 28612 }, true, true, " + lvl 55 water & food" },
+	{ { 10139, 28612 }, true, true, " + lvl 45 water & lvl 55 food" },
+	{ { 10140, 28612 }, true, false, " + lvl 55 water" },
+	{ { 6127 }, true, true, " + lvl 25 water" },
+	{ { 10140, 28612 }, false, false, "" },
+	{ {}, true, true, "" },
+}
+local knownBefore, sw, sf = IsSpellKnown, db.sellWater, db.sellFood
+for _, c in ipairs(conjCases) do
+	local set = {}
+	for _, id in ipairs(c[1]) do set[id] = true end
+	IsSpellKnown = function(id) return set[id] or false end
+	db.sellWater, db.sellFood = c[2], c[3]
+	local got = Core.fill("{conj}")
+	print(string.format("  conj %-34s -> %q", table.concat(c[1], ","), got))
+	if got ~= c[4] then error("conj: expected " .. c[4] .. ", got " .. got) end
+end
+IsSpellKnown, db.sellWater, db.sellFood = knownBefore, sw, sf
+print("  ad: " .. Core.fill(db.msg.ad))

@@ -78,6 +78,8 @@ end
 -- Conjure spells: every rank, lowest first. The button casts the spell by name, which casts the highest rank known.
 ns.CONJURE_WATER = { 5504, 5505, 5506, 6127, 10138, 10139, 10140 }
 ns.CONJURE_FOOD = { 587, 597, 990, 6129, 10144, 10145, 28612 }
+-- The level a player needs to eat or drink what each rank conjures (Conjured Water 1 ... Crystal Water 55), for {conj}.
+ns.CONJURE_LEVELS = { 1, 5, 15, 25, 35, 45, 55 }
 
 -- Conjured items, best first (Crystal Water ... Conjured Water, Cinnamon Roll ... Muffin).
 ns.WATER_ITEMS = { 8079, 8078, 8077, 3772, 2136, 2288, 5350 }
@@ -175,10 +177,10 @@ ns.DEFAULTS = {
 		full = "Group is full right now, I will invite you in a moment!",
 		tipFirst = "Portal price: {price}. Please open trade and tip first, then I will open your portal.",
 		-- the answer to a whisper that only asks the price ("50s?", "how much?"); empty: no answer
-		priceAnswer = "Hi {name}! {price}. Portals to {dests}, conjured water & food too. /w me 'inv' :)",
+		priceAnswer = "Hi {name}! {price}. Portals to {dests}{conj}. /w me 'inv' :)",
 		-- {dests} in the advert: "[Portal: Orgrimmar] [Portal: Undercity]" as links, or "portals to Org / UC" as text
 		-- {lockbox}: " + lockbox opening (up to 125)" while lockboxes are on sale, nothing otherwise
-		ad = "WTS {dests} + conjured water & food{lockbox}! {price}. /w me 'inv' :)",
+		ad = "WTS {dests}{conj}{lockbox}! {price}. /w me 'inv' :)",
 		lockbox = "Hi {name}! Open trade and put your lockbox in the bottom slot ('Will not be traded'), I open it for you. {price}",
 		-- a stuck player: {dests} here is every portal we know, written out
 		remoteAd = "Stuck somewhere without hearthstone? Wait in an inn, I come to you and open a portal to {dests}. {rprice}. /w me 'come' :)",
@@ -197,12 +199,14 @@ ns.OLD_DEFAULTS = {
 		"[Portals] Mage portals to {dests} + conjured water & food! /w me 'inv' - tips welcome :)",
 		"WTS portals to {dests} + conjured water & food! Price: {price}. /w me 'inv' :)",
 		"WTS {dests} + conjured water & food! {price}. /w me 'inv' :)",
+		"WTS {dests} + conjured water & food{lockbox}! {price}. /w me 'inv' :)",
 	},
+	priceAnswer = { "Hi {name}! {price}. Portals to {dests}, conjured water & food too. /w me 'inv' :)" },
 	price = { "tips", "free, tips welcome" },
 }
 
 -- What the message tokens mean, shown in the settings window.
 function ns.tokensHelp()
-	return ns.L("{name} oyuncu  {dest} şehir  {dests} açabildiğin şehirler  {service} istek  {price} fiyat  {rprice} yanına gitme fiyatı  {lockbox} kutu açma notu  {gold} gelen tip  {pin} harita pinin  {mark} başındaki işaret",
-		"{name} player  {dest} city  {dests} cities you can open  {service} request  {price} price  {rprice} price to come to them  {lockbox} lockbox note  {gold} tip received  {pin} your map pin  {mark} the icon over your head")
+	return ns.L("{name} oyuncu  {dest} şehir  {dests} açabildiğin şehirler  {service} istek  {price} fiyat  {rprice} yanına gitme fiyatı  {conj} su/yemek seviyesi  {lockbox} kutu açma notu  {gold} gelen tip  {pin} harita pinin  {mark} başındaki işaret",
+		"{name} player  {dest} city  {dests} cities you can open  {service} request  {price} price  {rprice} price to come to them  {conj} water/food level  {lockbox} lockbox note  {gold} tip received  {pin} your map pin  {mark} the icon over your head")
 end

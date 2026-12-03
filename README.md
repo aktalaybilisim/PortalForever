@@ -219,12 +219,14 @@ is greyed out and the one-key button skips it. The window shows how many Runes o
 - At 2 runes and again at 1, chat and the middle of the screen say "Rune of Portals: 2 left", with a sound.
   The rune counts on the portal buttons under the bar turn red.
 - At 0, portal requests are no longer taken (water, food and lockbox requests still are). The one-key button says
-  "Rune of Portals ran out! Cannot open a portal: Ali" for players already in the group, and the advert is not
-  sent, since it sells portals.
+  "Rune of Portals ran out! Cannot open a portal: Ali" for players already in the group. The advert is not sent,
+  since it sells portals: a click on the horn prints "Out of Rune of Portals: advert not sent" in red. The portal
+  buttons show 0, and the one-key button keeps conjuring water and food.
 - Turning the service on with 2 runes or fewer warns you too. Buy runes, or turn **Portal** off on the Settings tab
   to sell only water and food.
 
 <p align="center"><img src="media/shot_rune_warning.png" alt="The rune warning in the middle of the screen: Rune of Portals: 2 left"></p>
+<p align="center"><img src="media/shot_runes_out.png" alt="Out of runes: 0 on the portal buttons, the advert not sent, the one-key button conjures water"></p>
 
 ### Water and food
 The default is 2 stacks of water and 1 stack of food per customer; a customer who asks for an amount gets that. The
@@ -354,7 +356,7 @@ There are two adverts:
 
 | Advert | Default text | Send it with |
 |---|---|---|
-| Normal | `WTS {dests} + conjured water & food{lockbox}! {price}. /w me 'inv' :)` | horn left click, **Send to channel**, `/pf ad` |
+| Normal | `WTS {dests}{conj}{lockbox}! {price}. /w me 'inv' :)` | horn left click, **Send to channel**, `/pf ad` |
 | Stuck player | `Stuck somewhere without hearthstone? Wait in an inn, I come to you and open a portal to {dests}. {rprice}. /w me 'come' :)` | horn right click, **Send**, `/pf ad2` |
 
 ## Commands
@@ -418,6 +420,7 @@ Every whisper can be changed on the Messages tab, and **Back to default** restor
 | `{service}` | what they asked for, in English ("a portal to Undercity and water") |
 | `{price}` | your price |
 | `{rprice}` | the stuck-player price |
+| `{conj}` | " + lvl 55 water & food": the level of what your highest Conjure Water / Food rank makes, only for what you sell; nothing when neither |
 | `{lockbox}` | " + lockbox opening (up to 125)", or nothing |
 | `{gold}` | the tip they gave |
 | `{pin}` | a map pin link to where you stand |

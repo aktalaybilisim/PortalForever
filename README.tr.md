@@ -215,11 +215,14 @@ onu atlar. Pencere üzerinizdeki Rune of Portals sayısını gösterir.
 - 2 rune kaldığında ve 1 kaldığında sohbette ve ekranın ortasında, sesle birlikte "Rune of Portals: 2 kaldı" yazar.
   Çubuğun altındaki portal butonlarında rune sayısı kırmızı olur.
 - 0'da portal istekleri artık alınmaz (su, yemek ve kutu açma istekleri alınır). Grupta bekleyen oyuncular için tek
-  tuş "Rune of Portals bitti! Portal açılamaz: Ali" der; reklam portal sattığı için gönderilmez.
+  tuş "Rune of Portals bitti! Portal açılamaz: Ali" der. Reklam portal sattığı için gönderilmez; borazana basınca
+  sohbette kırmızı "Rune of Portals bitti: reklam gönderilmedi" yazar. Portal butonlarında 0 görünür, tek tuş
+  bu arada su ve yemek yapmaya devam eder.
 - Servisi 2 ya da daha az rune ile açınca da uyarı çıkar. Rune alın ya da sadece su ve yemek satmak için Ayarlar
   sekmesinde **Portal**'ı kapatın.
 
 <p align="center"><img src="media/shot_rune_warning.png" alt="Ekranın ortasında rune uyarısı: Rune of Portals: 2 kaldı"></p>
+<p align="center"><img src="media/shot_runes_out.png" alt="Rune bitince: portal butonlarında 0, reklam gönderilmedi uyarısı, tek tuş su yapıyor"></p>
 
 ### Su ve yemek
 Varsayılan olarak müşteri başına 2 stack su ve 1 stack yemek verilir; miktar söyleyen müşteri söylediğini alır.
@@ -344,7 +347,7 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 
 | Reklam | Varsayılan metin | Gönderme |
 |---|---|---|
-| Normal | `WTS {dests} + conjured water & food{lockbox}! {price}. /w me 'inv' :)` | boruya sol tık, **Kanala gönder**, `/pf ad` |
+| Normal | `WTS {dests}{conj}{lockbox}! {price}. /w me 'inv' :)` | boruya sol tık, **Kanala gönder**, `/pf ad` |
 | Mahsur oyuncu | `Stuck somewhere without hearthstone? Wait in an inn, I come to you and open a portal to {dests}. {rprice}. /w me 'come' :)` | boruya sağ tık, **Gönder**, `/pf ad2` |
 
 ## Komutlar
@@ -408,6 +411,7 @@ Her fısıltı Mesajlar sekmesinden değiştirilebilir; **Varsayılana dön** es
 | `{service}` | istediği şey, İngilizce ("a portal to Undercity and water") |
 | `{price}` | fiyatınız |
 | `{rprice}` | mahsur oyuncu fiyatı |
+| `{conj}` | " + lvl 55 water & food": en yüksek Conjure Water / Food rankınızın yaptığı su ve yemeğin seviyesi, sadece sattıklarınız; ikisi de yoksa boş |
 | `{lockbox}` | " + lockbox opening (up to 125)" ya da boş |
 | `{gold}` | verdiği tip |
 | `{pin}` | durduğunuz yere harita pini linki |
