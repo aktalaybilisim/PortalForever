@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.3
 
 - Blacklist: when a player who got a portal, water, food or a lockbox opened leaves the group without a tip, chat
   says so and a popup asks whether to blacklist them (never by itself). Public requests from a blacklisted player

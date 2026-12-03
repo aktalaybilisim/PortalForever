@@ -10,7 +10,7 @@ want a portal, water, food or a lockbox opened. It invites them, whispers them a
 track of every tip. One button (or one key) always does the next thing: open the right portal, conjure, open the
 trade or use a scroll.
 
-Version 0.4.2. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.4.3. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
