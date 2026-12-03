@@ -1175,7 +1175,9 @@ local function buildSalesPage(p)
 	main.empty:SetText(L("Sırada kimse yok. Servisi aç, şehirde bekle ya da reklam yap.",
 		"Queue is empty. Turn the service on, wait in a city or advertise."))
 
-	local tipsTop = queueTop - ROWS * 24 - 14
+	-- the header (title and buttons) a little higher, the rows a little lower: room between the header buttons and the
+	-- Remove buttons of the first row
+	local tipsTop = queueTop - ROWS * 24 - 10
 	-- the bottom block shows the last tips, or the blacklist (its button switches between them)
 	main.tipsTitle = label(p, L("Son tipler", "Last tips"), 0, tipsTop, F_GOLD)
 	local all = button(p, L("Tüm geçmiş", "All history"), 100, 20, function() selectTab(4) end)
@@ -1196,7 +1198,7 @@ local function buildSalesPage(p)
 	main.blackBtn:SetScript("OnLeave", hideTip)
 	main.tips = {}
 	for i = 1, TIP_ROWS do
-		local y = tipsTop - 18 - (i - 1) * 17
+		local y = tipsTop - 22 - (i - 1) * 17
 		local line = {}
 		line.at = at(text(p, F_SMALL), p, 4, y); line.at:SetWidth(40)
 		line.name = at(text(p, F_WHITE), p, 50, y); line.name:SetWidth(170); line.name:SetWordWrap(false)
@@ -1210,7 +1212,7 @@ local function buildSalesPage(p)
 		line.remove:Hide()
 		main.tips[i] = line
 	end
-	main.noTips = at(text(p, F_GRAY), p, 4, tipsTop - 18)
+	main.noTips = at(text(p, F_GRAY), p, 4, tipsTop - 22)
 	main.noTips:SetText(L("Henüz tip yok.", "No tips yet."))
 end
 
