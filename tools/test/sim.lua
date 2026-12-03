@@ -286,3 +286,24 @@ for _, f in ipairs(timers) do pcall(f) end
 UnitName = unitName
 print("  after the tip, blacklisted: " .. tostring(Core.isBlacklisted("ali")))
 if Core.isBlacklisted("ali") then error("blacklist: a tip should clear it") end
+-- a group member with no row (they invited us) takes water in a trade without a tip, then leaves: we are asked
+Core.clear()
+db.blacklist = {}
+popups = {}
+money = 0
+UnitName = function(u) if u == "NPC" or u == "party1" then return "Demon" end return unitName(u) end
+handlers.frame._OnEvent(nil, "TRADE_SHOW")
+GetTradePlayerItemLink = function(i) if i == 1 then return "|Hitem:8079::|h[Crystal Water]|h" end end
+GetTradePlayerItemInfo = function(i) return "Crystal Water", nil, 20 end
+TradeFrame = { IsShown = function() return true end }
+handlers.frame._OnEvent(nil, "TRADE_ACCEPT_UPDATE")
+handlers.frame._OnEvent(nil, "UI_INFO_MESSAGE", 0, "Trade complete.")
+for _, f in ipairs(timers) do pcall(f) end
+print("  unlisted member got water, queue: " .. #Core.queue .. "  " .. tostring(Core.queue[1] and Core.queue[1].short))
+UnitExists = function() return false end
+Core.onRoster()
+UnitExists = unitExists
+UnitName = unitName
+GetTradePlayerItemLink, TradeFrame = nil, nil
+print("  left: popups " .. #popups .. (popups[1] and (" (" .. tostring(popups[1].name) .. ")") or ""))
+if #popups ~= 1 then error("blacklist: an unlisted member who took water without a tip should be asked about") end

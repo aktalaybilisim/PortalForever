@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A group member with no row in the queue (a player who invited you, or asked in words that were not caught) who
+  takes water or food in a trade without a tip now gets a row, so leaving without a tip is reported and asked about.
+
 ## 0.4.3
 
 - Blacklist: when a player who got a portal, water, food or a lockbox opened leaves the group without a tip, chat

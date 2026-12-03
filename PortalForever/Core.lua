@@ -1277,6 +1277,18 @@ local function finishTrade(t)
 	if trade == t then trade = nil end
 	local money = gained > 0 and gained or (t.completed and t.money or 0)
 	local e = t.entry or (t.name and Core.findByName(t.name)) or nil
+	-- a group member with no row (they invited us, or asked in words we did not catch) took water or food without a
+	-- tip: they get a row now, so leaving without a tip is reported like any customer's
+	if not e and t.member and t.name and money <= 0 and (t.water > 0 or t.food > 0) then
+		local key = keyOf(t.name)
+		if key then
+			e = { key = key, first = firstOf(key), name = t.name, short = plain(t.name) or t.name, state = "grouped",
+				dest = nil, portal = false, water = false, food = false, at = GetTime(), joinedAt = GetTime(), tip = 0, source = "Trade" }
+			e.unit = Core.unitFor(e)
+			queue[#queue + 1] = e
+			log(L("Satırı olmayan grup üyesi tip vermeden su/yemek aldı: ", "A group member with no row took water/food without a tip: ") .. e.short)
+		end
+	end
 	if e or t.member or db.enabled then
 		if money > 0 then addStat("gold", money) end
 		if t.water > 0 then addStat("water", t.water) end
