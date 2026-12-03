@@ -1,0 +1,25 @@
+# Changelog
+
+## 0.4.0
+
+- English interface. A new install is in English; settings saved by an earlier version keep Turkish. Switch on the
+  Settings tab or with `/pf lang en` / `/pf lang tr`, then `/reload`.
+- MIT license, first public release.
+
+## 0.3.2
+
+- Your raid target icon goes on with your next one-key press (portal, conjure, trade), not a press of its own.
+- Served customers are removed from the group with your next one-key press: the game blocks the removal from a
+  timer.
+- A key binding for each city's portal (Esc > Key Bindings > Portal Forever).
+- AFK pause: no new requests and no invites while you are AFK.
+- Rune of Portals warnings at 2 and 1 left; at 0 no portal requests are taken and the advert is not sent.
+- Action log (`/pf log`): when the game blocks a call, chat shows what the addon did just before.
+
+## 0.3.1
+
+- No automatic trades or icons: the game allows them only from a click, so the one-key button offers them.
+- Map pin whisper to a customer who joins the group away from you.
+- The big-tip gift threshold in gold, silver and copper boxes.
+- Options page under Esc > Options > AddOns.
+- New logo.

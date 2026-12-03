@@ -21,10 +21,16 @@ local WIDTH, HEIGHT = 700, 500
 local INSET_X, INSET_TOP, INSET_BOTTOM, PAGE_PAD = 12, 86, 14, 10
 local PAGE_W = WIDTH - 2 * INSET_X - 2 * PAGE_PAD
 local WINDOW_ICON = ns.LOGO
-local TAB_TITLES = { "Satış", "Portallar", "Reklam", "Geçmiş", "Ayarlar", "Mesajlar" }
 
 local FONT = "Fonts\\ARIALN.TTF"
 local T = ns.T
+local L = ns.L
+
+-- built when the window is built (the language is known only at login, after this file loads)
+local function tabTitles()
+	return { L("Satış", "Sales"), L("Portallar", "Portals"), L("Reklam", "Advert"), L("Geçmiş", "History"),
+		L("Ayarlar", "Settings"), L("Mesajlar", "Messages") }
+end
 
 -- Every SetText of our own texts and buttons goes through ns.T (see Data.lua).
 local function translit(widget)
@@ -320,7 +326,7 @@ end
 
 local function slotName(slot)
 	if slot.kind == "portal" then return ns.DEST[slot.code].name end
-	return slot.kind == "water" and "Su" or "Yemek"
+	return slot.kind == "water" and L("Su", "Water") or L("Yemek", "Food")
 end
 
 local function spellTooltip(self)
@@ -330,18 +336,19 @@ local function spellTooltip(self)
 		local d = ns.DEST[s.code]
 		tipLine(d.name)
 		if self.here then
-			tipLine("Şu an bu şehirdesin: buton pasif.", 1, 0.5, 0.3)
+			tipLine(L("Şu an bu şehirdesin: buton pasif.", "You are in this city: button off."), 1, 0.5, 0.3)
 			GameTooltip:Show()
 			return
 		end
-		tipLine(Core.spellKnown(d.portal) and "Tıkla: Portal (grup için)" or "Portal büyüsü bilinmiyor", 1, 1, 1)
+		tipLine(Core.spellKnown(d.portal) and L("Tıkla: Portal (grup için)", "Click: Portal (for the group)")
+			or L("Portal büyüsü bilinmiyor", "Portal spell not known"), 1, 1, 1)
 		tipLine(string.format("Rune of Portals: %d", itemCount(RUNE_PORTALS)), 0.8, 0.8, 0.8)
 	else
 		local water = s.kind == "water"
 		local id = Core.knownRank(water and ns.CONJURE_WATER or ns.CONJURE_FOOD)
-		tipLine(water and "Su yap" or "Yemek yap")
-		tipLine(id and ((Core.spellName(id) or "") .. " (en yüksek rank)") or "Büyü bilinmiyor", 1, 1, 1)
-		tipLine("Çantada: " .. Core.countItems(water and ns.WATER_ITEMS or ns.FOOD_ITEMS), 0.8, 0.8, 0.8)
+		tipLine(water and L("Su yap", "Conjure water") or L("Yemek yap", "Conjure food"))
+		tipLine(id and ((Core.spellName(id) or "") .. L(" (en yüksek rank)", " (highest rank)")) or L("Büyü bilinmiyor", "Spell not known"), 1, 1, 1)
+		tipLine(L("Çantada: ", "In bags: ") .. Core.countItems(water and ns.WATER_ITEMS or ns.FOOD_ITEMS), 0.8, 0.8, 0.8)
 	end
 	GameTooltip:Show()
 end
@@ -420,7 +427,7 @@ local function refreshSpells()
 		local sig = tostring(left) .. ":" .. tostring(right)
 		if not combat and b.sig ~= sig then
 			local leftName, rightName = left and Core.spellName(left), right and Core.spellName(right)
-			Core.log("Büyü butonu ayarı: " .. tostring(s.code or s.kind) .. " -> " .. tostring(leftName or "-"))
+			Core.log(L("Büyü butonu ayarı: ", "Spell button set: ") .. tostring(s.code or s.kind) .. " -> " .. tostring(leftName or "-"))
 			b:SetAttribute("type1", leftName and "spell" or nil)
 			b:SetAttribute("spell1", leftName)
 			b:SetAttribute("type2", rightName and "spell" or nil)
@@ -433,7 +440,7 @@ local function refreshSpells()
 		local d = ns.DEST[code]
 		local name = code ~= here and Core.spellKnown(d.portal) and Core.spellName(d.portal) or nil
 		if not combat and b:GetAttribute("spell") ~= name then
-			Core.log("Şehir tuşu ayarı: " .. code .. " -> " .. tostring(name or "-"))
+			Core.log(L("Şehir tuşu ayarı: ", "City key set: ") .. code .. " -> " .. tostring(name or "-"))
 			b:SetAttribute("type", name and "spell" or nil)
 			b:SetAttribute("spell", name)
 		end
@@ -485,16 +492,18 @@ end
 
 local function adTooltip(self)
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
-	tipLine("Reklam yap")
-	tipLine("Kanal: " .. tostring(db.adChannel or "trade"), 1, 1, 1)
-	tipLine("Sol tık: normal reklam   Sağ tık: mahsur oyuncu reklamı", 1, 1, 1)
+	tipLine(L("Reklam yap", "Advertise"))
+	tipLine(L("Kanal: ", "Channel: ") .. tostring(db.adChannel or "trade"), 1, 1, 1)
+	tipLine(L("Sol tık: normal reklam   Sağ tık: mahsur oyuncu reklamı", "Left click: advert   Right click: stuck player advert"), 1, 1, 1)
 	local ago = Core.lastAdAgo()
-	tipLine(ago and string.format("Son reklam: %s önce", clock(ago)) or "Bu oturumda reklam yapılmadı", 0.8, 0.8, 0.8)
+	tipLine(ago and string.format(L("Son reklam: %s önce", "Last advert: %s ago"), clock(ago))
+		or L("Bu oturumda reklam yapılmadı", "No advert this session"), 0.8, 0.8, 0.8)
 	local state, secs = adState()
-	if state == "wait" then tipLine(string.format("Tekrar gönderebilmek için: %d sn", math.ceil(secs)), 0.8, 0.8, 0.8)
-	elseif state == "next" then tipLine("Sonraki reklama: " .. clock(secs), 0.8, 0.8, 0.8)
-	elseif state == "due" then tipLine("Reklam zamanı!", 1, 0.3, 0.3)
-	elseif (tonumber(db.adRemind) or 0) <= 0 then tipLine("Hatırlatma kapalı (Reklam sekmesinden açılır).", 0.8, 0.8, 0.8)
+	if state == "wait" then tipLine(string.format(L("Tekrar gönderebilmek için: %d sn", "Can send again in: %d s"), math.ceil(secs)), 0.8, 0.8, 0.8)
+	elseif state == "next" then tipLine(L("Sonraki reklama: ", "Next advert in: ") .. clock(secs), 0.8, 0.8, 0.8)
+	elseif state == "due" then tipLine(L("Reklam zamanı!", "Advert time!"), 1, 0.3, 0.3)
+	elseif (tonumber(db.adRemind) or 0) <= 0 then
+		tipLine(L("Hatırlatma kapalı (Reklam sekmesinden açılır).", "Reminder off (turn it on in the Advert tab)."), 0.8, 0.8, 0.8)
 	end
 	GameTooltip:Show()
 end
@@ -536,16 +545,16 @@ local function refreshAdButtons()
 
 	-- the bar's progress line: the advert countdown
 	if not (bar and bar.progress) then return end
-	local value, label, r, g, b = 0, "Bu oturumda reklam yapılmadı", 0.5, 0.5, 0.5
+	local value, label, r, g, b = 0, L("Bu oturumda reklam yapılmadı", "No advert this session"), 0.5, 0.5, 0.5
 	local every = (tonumber(db.adRemind) or 0) * 60
 	if state == "wait" then
-		value, label, r, g, b = 1 - secs / AD_WAIT, string.format("Reklam gönderildi  •  %d sn", math.ceil(secs)), 0.45, 0.6, 0.75
+		value, label, r, g, b = 1 - secs / AD_WAIT, string.format(L("Reklam gönderildi  •  %d sn", "Advert sent  •  %d s"), math.ceil(secs)), 0.45, 0.6, 0.75
 	elseif state == "next" then
-		value, label, r, g, b = 1 - secs / every, "Sonraki reklam  " .. clock(secs), 0.86, 0.66, 0.24
+		value, label, r, g, b = 1 - secs / every, L("Sonraki reklam  ", "Next advert  ") .. clock(secs), 0.86, 0.66, 0.24
 	elseif state == "due" then
-		value, label, r, g, b = 1, "Reklam zamanı!  Borazana tıkla", 0.9, 0.22, 0.18
+		value, label, r, g, b = 1, L("Reklam zamanı!  Borazana tıkla", "Advert time!  Click the horn"), 0.9, 0.22, 0.18
 	elseif state == "ago" then
-		label = "Son reklam " .. clock(secs) .. " önce"
+		label = L("Son reklam ", "Last advert ") .. clock(secs) .. L(" önce", " ago")
 	end
 	bar.progress:SetValue(math.max(0, math.min(1, value)))
 	bar.progress:SetStatusBarColor(r, g, b)
@@ -560,11 +569,11 @@ local function actionTooltip(self)
 	tipLine("Portal Forever")
 	tipLine(currentAction and currentAction.text or "", 1, 1, 1)
 	tipLine(" ")
-	tipLine("Tıkla ya da atadığın tuşa bas: sıradaki portalı açar,", 0.8, 0.8, 0.8)
-	tipLine("su/yemek yapar ya da trade açar.", 0.8, 0.8, 0.8)
-	tipLine("Tuş atama: Esc > Key Bindings > Portal Forever", 0.8, 0.8, 0.8)
-	tipLine("Makro: /click PortalForeverActionButton", 0.8, 0.8, 0.8)
-	if self == bar.panel then tipLine("Sürükle: taşı   Sağ tık: ana pencere", 0.8, 0.8, 0.8) end
+	tipLine(L("Tıkla ya da atadığın tuşa bas: sıradaki portalı açar,", "Click or press your bound key: opens the next portal,"), 0.8, 0.8, 0.8)
+	tipLine(L("su/yemek yapar ya da trade açar.", "conjures water/food or opens a trade."), 0.8, 0.8, 0.8)
+	tipLine(L("Tuş atama: Esc > Key Bindings > Portal Forever", "Key binding: Esc > Key Bindings > Portal Forever"), 0.8, 0.8, 0.8)
+	tipLine(L("Makro: /click PortalForeverActionButton", "Macro: /click PortalForeverActionButton"), 0.8, 0.8, 0.8)
+	if self == bar.panel then tipLine(L("Sürükle: taşı   Sağ tık: ana pencere", "Drag: move   Right click: main window"), 0.8, 0.8, 0.8) end
 	GameTooltip:Show()
 end
 
@@ -586,7 +595,7 @@ local lastMarkClick, lastKickClick = 0, 0
 local function afterClick(_, _, down)
 	local a = currentAction
 	if not a then return end
-	Core.log("Tuşa basıldı (" .. (down and "aşağı" or "yukarı") .. "): " .. tostring(a.kind) .. " - " .. tostring(a.text))
+	Core.log(L("Tuşa basıldı (", "Key pressed (") .. (down and L("aşağı", "down") or L("yukarı", "up")) .. "): " .. tostring(a.kind) .. " - " .. tostring(a.text))
 	if (a.kind == "mark" or a.markWith) and GetTime() - lastMarkClick > 0.5 then
 		lastMarkClick = GetTime()
 		Core.markClicked()
@@ -608,7 +617,7 @@ local function beforeClick(b)
 	local m = b:GetAttribute("type") == "macro" and b:GetAttribute("macrotext")
 	if not m or InCombatLockdown() or GetTime() - lastMarkClick > 0.5 then return end
 	local rest = m:match("^/tm[^\n]*\n(.*)$")
-	Core.log("İkinci basış: /tm satırı çıkarıldı")
+	Core.log(L("İkinci basış: /tm satırı çıkarıldı", "Second press: /tm line removed"))
 	if rest then
 		b:SetAttribute("macrotext", rest)
 	elseif m:match("^/tm") then
@@ -713,14 +722,15 @@ local function buildBar()
 	x:SetPoint("CENTER", close, "CENTER", 0, 0)
 	x:SetText("X")
 	close:SetScript("OnClick", function()
-		Core.log("Çubuğun X'ine tıklandı")
+		Core.log(L("Çubuğun X'ine tıklandı", "Bar X clicked"))
 		db.ui.barHidden = true
 		UI.applyAction()
-		ns.Print("Çubuk bu oturum için gizlendi, sonraki girişte yine açılır. Hemen geri açmak için /pf bar.")
+		ns.Print(L("Çubuk bu oturum için gizlendi, sonraki girişte yine açılır. Hemen geri açmak için /pf bar.",
+			"Bar hidden for this session; it is back at the next login. /pf bar brings it back now."))
 	end)
 	close:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		tipLine("Çubuğu gizle (/pf bar ile geri gelir)")
+		tipLine(L("Çubuğu gizle (/pf bar ile geri gelir)", "Hide the bar (/pf bar brings it back)"))
 		GameTooltip:Show()
 	end)
 	close:SetScript("OnLeave", hideTip)
@@ -765,13 +775,15 @@ function UI.applyAction()
 	bar.title:SetText(a.text or "")
 	bar.status:SetFontObject(ready and F_BAR_OK or F_BAR_WAIT)
 	if ready then
-		bar.status:SetText("|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t  Hazır  •  " .. (key and (key .. " tuşuna bas") or "tıkla"))
+		bar.status:SetText("|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t  " .. L("Hazır", "Ready") .. "  •  "
+			.. (key and string.format(L("%s tuşuna bas", "press %s"), key) or L("tıkla", "click")))
 	else
 		bar.status:SetText("|TInterface\\RaidFrame\\ReadyCheck-Waiting:14|t  "
-			.. (queued > 0 and string.format("Sırada %d kişi", queued) or "Servis açık  •  kanallar dinleniyor"))
+			.. (queued > 0 and string.format(L("Sırada %d kişi", "%d in queue"), queued)
+				or L("Servis açık  •  kanallar dinleniyor", "Service on  •  listening to channels")))
 	end
 	bar.money:SetText(Core.moneyIcons(Core.stats().today.gold))
-	bar.key.label:SetText(key or "Tıkla")
+	bar.key.label:SetText(key or L("Tıkla", "Click"))
 	for _, b in ipairs(actionButtons) do
 		if b.icon then
 			local icon = a.icon or ns.ICON_IDLE
@@ -806,7 +818,7 @@ function UI.applyAction()
 			or b:GetAttribute("unit") ~= unit or b:GetAttribute("macrotext") ~= macro then
 			if not logged then -- one line for both buttons (the big icon and the key cap)
 				logged = true
-				Core.log("Tuş ayarı: " .. tostring(kind) .. " "
+				Core.log(L("Tuş ayarı: ", "Key set: ") .. tostring(kind) .. " "
 					.. tostring(spell or item or (macro and macro:gsub("\n", " | ")) or "-") .. (unit and (" @" .. unit) or ""))
 			end
 			b:SetAttribute("type", kind)
@@ -818,10 +830,10 @@ function UI.applyAction()
 	end
 	local show = db.enabled and not db.ui.barHidden
 	if show and not bar:IsShown() then
-		Core.log("Çubuk göster")
+		Core.log(L("Çubuk göster", "Show bar"))
 		bar:Show()
 	elseif not show and bar:IsShown() then
-		Core.log("Çubuk gizle")
+		Core.log(L("Çubuk gizle", "Hide bar"))
 		bar:Hide()
 	end
 end
@@ -909,21 +921,24 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Sales page: earnings, next action, queue, last tips
 
-local STATE_TEXT = {
-	new = "|cffaaaaaaYeni|r",
-	invited = "|cffffff00Davet edildi|r",
-	waiting = "|cffff8800Sırada (grup dolu)|r",
-	grouped = "|cff00ff00Grupta|r",
-}
+-- (a function: the language is known only at login)
+local function stateTexts()
+	return {
+		new = "|cffaaaaaa" .. L("Yeni", "New") .. "|r",
+		invited = "|cffffff00" .. L("Davet edildi", "Invited") .. "|r",
+		waiting = "|cffff8800" .. L("Sırada (grup dolu)", "Waiting (full)") .. "|r",
+		grouped = "|cff00ff00" .. L("Grupta", "In group") .. "|r",
+	}
+end
 
 local function stateText(e)
-	if e.kickAt then return "|cff888888Çıkarılacak|r" end
-	if e.ported and not (e.water or e.food) then return "|cff66ccffPortal açıldı|r" end
+	if e.kickAt then return "|cff888888" .. L("Çıkarılacak", "To kick") .. "|r" end
+	if e.ported and not (e.water or e.food) then return "|cff66ccff" .. L("Portal açıldı", "Portal opened") .. "|r" end
 	if e.remote and e.state == "grouped" then
-		if e.arrived then return "|cff00ff00Yanındasın|r" end
-		return "|cffff8800Uzakta: " .. (Core.zoneOf(e.unit) or "?") .. "|r"
+		if e.arrived then return "|cff00ff00" .. L("Yanındasın", "With them") .. "|r" end
+		return "|cffff8800" .. L("Uzakta: ", "Away: ") .. (Core.zoneOf(e.unit) or "?") .. "|r"
 	end
-	return STATE_TEXT[e.state] or e.state
+	return stateTexts()[e.state] or e.state
 end
 
 -- queue columns; the buttons sit at the right edge of the page
@@ -951,7 +966,7 @@ local function buildRow(page, i, top)
 	row.req = cell(F_GOLD, COLS.req, 184)
 	row.state = cell(F_WHITE, COLS.state, COLS.tip - COLS.state - 6)
 	row.tip = cell(F_WHITE, COLS.tip, 64)
-	row.inv = button(row, "Davet", 50, 20, function(self) local e = self:GetParent().entry; if e then Core.invite(e); Core.changed() end end)
+	row.inv = button(row, L("Davet", "Invite"), 50, 20, function(self) local e = self:GetParent().entry; if e then Core.invite(e); Core.changed() end end)
 	row.inv:SetPoint("LEFT", row, "LEFT", COLS.inv, 0)
 	row.trade = button(row, "Trade", 50, 20, function(self) Core.openTrade(self:GetParent().entry) end)
 	row.trade:SetPoint("LEFT", row, "LEFT", COLS.trade, 0)
@@ -964,8 +979,8 @@ local function buildRow(page, i, top)
 	row.del:SetPoint("LEFT", row, "LEFT", COLS.del, 0)
 	row.del:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		tipLine("Sıradan sil")
-		tipLine("Shift+tıkla: gruptan da çıkar", 0.8, 0.8, 0.8)
+		tipLine(L("Sıradan sil", "Remove from queue"))
+		tipLine(L("Shift+tıkla: gruptan da çıkar", "Shift+click: also kick from group"), 0.8, 0.8, 0.8)
 		GameTooltip:Show()
 	end)
 	row.del:SetScript("OnLeave", hideTip)
@@ -978,10 +993,10 @@ local function buildRow(page, i, top)
 		if not e then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		tipLine(e.short)
-		tipLine("İstek: " .. ns.Parser.describe(e, false), 1, 1, 1)
-		tipLine("Nereden: " .. tostring(e.source or "?"), 0.8, 0.8, 0.8)
-		tipLine(string.format("%d sn önce", math.floor(GetTime() - (e.at or GetTime()))), 0.8, 0.8, 0.8)
-		tipLine("Sağ tık: fısılda", 0.8, 0.8, 0.8)
+		tipLine(L("İstek: ", "Request: ") .. ns.Parser.describe(e, not ns.isTr()), 1, 1, 1)
+		tipLine(L("Nereden: ", "From: ") .. tostring(e.source or "?"), 0.8, 0.8, 0.8)
+		tipLine(string.format(L("%d sn önce", "%d s ago"), math.floor(GetTime() - (e.at or GetTime()))), 0.8, 0.8, 0.8)
+		tipLine(L("Sağ tık: fısılda", "Right click: whisper"), 0.8, 0.8, 0.8)
 		GameTooltip:Show()
 	end)
 	row:SetScript("OnLeave", hideTip)
@@ -1010,13 +1025,14 @@ local function buildSalesPage(p)
 	main.next = at(text(p, F_WHITE), p, 44, -76)
 	main.next:SetWidth(380)
 	main.next:SetWordWrap(false)
-	local ad = button(p, "Reklam Yap", 104, 24, function() Core.advertise() end)
+	local ad = button(p, L("Reklam Yap", "Advertise"), 104, 24, function() Core.advertise() end)
 	at(ad, p, PAGE_W - 214, -62)
-	local clear = button(p, "Sırayı temizle", 104, 24, function() Core.clear() end)
+	local clear = button(p, L("Sırayı temizle", "Clear queue"), 104, 24, function() Core.clear() end)
 	at(clear, p, PAGE_W - 104, -62)
 
 	local queueTop = -122
-	for _, h in ipairs({ { "Oyuncu", COLS.name }, { "İstek", COLS.req }, { "Durum", COLS.state }, { "Tip", COLS.tip } }) do
+	for _, h in ipairs({ { L("Oyuncu", "Player"), COLS.name }, { L("İstek", "Request"), COLS.req },
+		{ L("Durum", "Status"), COLS.state }, { L("Tip", "Tip"), COLS.tip } }) do
 		label(p, h[1], h[2], queueTop + 18, F_GOLD)
 	end
 	main.more = text(p, F_SMALL, "RIGHT")
@@ -1024,11 +1040,12 @@ local function buildSalesPage(p)
 	for i = 1, ROWS do rows[i] = buildRow(p, i, queueTop) end
 	main.empty = text(p, F_GRAY, "CENTER")
 	main.empty:SetPoint("TOP", p, "TOP", 0, queueTop - 50)
-	main.empty:SetText("Sırada kimse yok. Servisi aç, şehirde bekle ya da reklam yap.")
+	main.empty:SetText(L("Sırada kimse yok. Servisi aç, şehirde bekle ya da reklam yap.",
+		"Queue is empty. Turn the service on, wait in a city or advertise."))
 
 	local tipsTop = queueTop - ROWS * 24 - 14
-	label(p, "Son tipler", 0, tipsTop, F_GOLD)
-	local all = button(p, "Tüm geçmiş", 100, 20, function() selectTab(4) end)
+	label(p, L("Son tipler", "Last tips"), 0, tipsTop, F_GOLD)
+	local all = button(p, L("Tüm geçmiş", "All history"), 100, 20, function() selectTab(4) end)
 	at(all, p, PAGE_W - 100, tipsTop + 3)
 	main.tips = {}
 	for i = 1, TIP_ROWS do
@@ -1041,22 +1058,23 @@ local function buildSalesPage(p)
 		main.tips[i] = line
 	end
 	main.noTips = at(text(p, F_GRAY), p, 4, tipsTop - 18)
-	main.noTips:SetText("Henüz tip yok.")
+	main.noTips:SetText(L("Henüz tip yok.", "No tips yet."))
 end
 
 local function refreshSales()
 	local s = Core.stats()
-	main.earn:SetText(string.format("Bugün: %s      Bu oturum: %s      Toplam: %s",
+	main.earn:SetText(string.format(L("Bugün: %s      Bu oturum: %s      Toplam: %s", "Today: %s      Session: %s      Total: %s"),
 		Core.moneyIcons(s.today.gold), Core.moneyIcons(Core.session.gold), Core.moneyIcons(s.gold)))
-	main.earnSub:SetText(string.format("Bugün %d müşteri, %d portal, %d su, %d yemek   |   Toplam %d müşteri, %d portal",
+	main.earnSub:SetText(string.format(L("Bugün %d müşteri, %d portal, %d su, %d yemek   |   Toplam %d müşteri, %d portal",
+		"Today %d customers, %d portals, %d water, %d food   |   Total %d customers, %d portals"),
 		s.today.customers, s.today.portals, s.today.water, s.today.food, s.customers, s.portals))
 
 	local zone = (GetRealZoneText and GetRealZoneText()) or "?"
 	local ago = Core.lastAdAgo()
-	main.status:SetText(string.format("%s (%s)   |   Son reklam: %s", zone,
-		Core.inCity() and "|cff00ff00ana şehir|r" or "|cffff8800şehir dışı|r",
-		ago and (math.floor(ago / 60) .. " dk önce") or "yok"))
-	main.next:SetText("Sıradaki: " .. (currentAction and currentAction.text or "-"))
+	main.status:SetText(string.format(L("%s (%s)   |   Son reklam: %s", "%s (%s)   |   Last advert: %s"), zone,
+		Core.inCity() and ("|cff00ff00" .. L("ana şehir", "capital") .. "|r") or ("|cffff8800" .. L("şehir dışı", "out of city") .. "|r"),
+		ago and (math.floor(ago / 60) .. L(" dk önce", " min ago")) or L("yok", "none")))
+	main.next:SetText(L("Sıradaki: ", "Next: ") .. (currentAction and currentAction.text or "-"))
 
 	local queue = Core.queue
 	for i = 1, ROWS do
@@ -1064,7 +1082,7 @@ local function refreshSales()
 		if e then
 			row.entry = e
 			row.name:SetText(e.short)
-			row.req:SetText(ns.Parser.describe(e, false))
+			row.req:SetText(ns.Parser.describe(e, not ns.isTr()))
 			row.state:SetText(stateText(e))
 			row.tip:SetText((e.tip or 0) > 0 and Core.money(e.tip) or "-")
 			setEnabled(row.inv, e.state ~= "grouped" and e.state ~= "invited")
@@ -1075,10 +1093,12 @@ local function refreshSales()
 			row:Hide()
 		end
 	end
-	main.more:SetText(#queue > ROWS and string.format("+%d kişi daha", #queue - ROWS) or "")
+	main.more:SetText(#queue > ROWS and string.format(L("+%d kişi daha", "+%d more"), #queue - ROWS) or "")
 	main.empty:SetShown(#queue == 0)
-	main.empty:SetText(db.enabled and "Sırada kimse yok. İstekler dinleniyor: reklam yap ya da bekle."
-		or "Sırada kimse yok. Servisi aç, şehirde bekle ya da reklam yap.")
+	main.empty:SetText(db.enabled and L("Sırada kimse yok. İstekler dinleniyor: reklam yap ya da bekle.",
+			"Queue is empty. Listening for requests: advertise or wait.")
+		or L("Sırada kimse yok. Servisi aç, şehirde bekle ya da reklam yap.",
+			"Queue is empty. Turn the service on, wait in a city or advertise."))
 
 	local log = Core.tipLog()
 	for i = 1, TIP_ROWS do
@@ -1095,24 +1115,25 @@ end
 -- Portals page
 
 local function buildPortalsPage(p)
-	label(p, "Tıkla: grup için portal açar (teleport yok, yanlışlıkla gitmezsin).  Gri olanlar öğrenilmemiş.", 0, -2, F_SMALL)
+	label(p, L("Tıkla: grup için portal açar (teleport yok, yanlışlıkla gitmezsin).  Gri olanlar öğrenilmemiş.",
+		"Click: opens a group portal (no teleport, so you never leave by mistake).  Grey: not learned."), 0, -2, F_SMALL)
 	buildSpellRow(p, 10, -26, 48, 40, true)
 	main.runes = label(p, "", 0, -104, F_SMALL)
 
 	label(p, "Portal", 0, -132, F_HEAD)
-	check(p, "Portal açılınca grup sohbetine yaz:", 0, -150, "partyAnnounce")
-	check(p, "Portal müşterisine tip için trade aç", 300, -150, "tipTrade")
+	check(p, L("Portal açılınca grup sohbetine yaz:", "On portal, say in group chat:"), 0, -150, "partyAnnounce")
+	check(p, L("Portal müşterisine tip için trade aç", "Open a tip trade after the portal"), 300, -150, "tipTrade")
 	edit(p, 600, 30, -176, function() return db.msg.portalUp end, function(v) db.msg.portalUp = v end)
-	check(p, "Portaldan önce tip iste", 0, -200, "tipFirst")
-	check(p, "İşi biten müşteriyi gruptan çıkar", 300, -200, "autoKick")
+	check(p, L("Portaldan önce tip iste", "Ask for a tip before the portal"), 0, -200, "tipFirst")
+	check(p, L("İşi biten müşteriyi gruptan çıkar", "Kick served customers from group"), 300, -200, "autoKick")
 
-	label(p, "Su ve yemek", 0, -238, F_HEAD)
-	numberSetting(p, "Müşteri başına su (stack)", "waterStacks", 0, -260, 1, 6, 200)
-	numberSetting(p, "Müşteri başına yemek (stack)", "foodStacks", 0, -286, 0, 6, 200)
-	numberSetting(p, "Hazırda tut: su (stack)", "keepWater", 320, -260, 0, 20, 200)
-	numberSetting(p, "Hazırda tut: yemek (stack)", "keepFood", 320, -286, 0, 20, 200)
+	label(p, L("Su ve yemek", "Water and food"), 0, -238, F_HEAD)
+	numberSetting(p, L("Müşteri başına su (stack)", "Water per customer (stacks)"), "waterStacks", 0, -260, 1, 6, 200)
+	numberSetting(p, L("Müşteri başına yemek (stack)", "Food per customer (stacks)"), "foodStacks", 0, -286, 0, 6, 200)
+	numberSetting(p, L("Hazırda tut: su (stack)", "Keep ready: water (stacks)"), "keepWater", 320, -260, 0, 20, 200)
+	numberSetting(p, L("Hazırda tut: yemek (stack)", "Keep ready: food (stacks)"), "keepFood", 320, -286, 0, 20, 200)
 	-- (no "open trade by itself": the client allows a trade only from a click; the one-key button offers it)
-	check(p, "Su/yemeği trade penceresine kendisi koysun", 0, -316, "autoFillTrade")
+	check(p, L("Su/yemeği trade penceresine kendisi koysun", "Put water/food in the trade window by itself"), 0, -316, "autoFillTrade")
 
 	-- gift for a big tip: [x] En az [50] gümüş tip koyana [1] stack su + [1] stack yemek hediye
 	local function num(key, min, max)
@@ -1124,8 +1145,9 @@ local function buildPortalsPage(p)
 	local bonus = check(p, "", 0, -346, "bonusOn")
 	bonus:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(ns.T("Hediye su ve yemek"))
-		GameTooltip:AddLine(ns.T("Trade'e bu kadar ya da daha fazla para koyan oyuncuya, almadığı su ve yemek aynı pencereye eklenir. Sen sadece kabul edersin."), 1, 1, 1, true)
+		GameTooltip:SetText(ns.T(L("Hediye su ve yemek", "Gift water and food")))
+		GameTooltip:AddLine(ns.T(L("Trade'e bu kadar ya da daha fazla para koyan oyuncuya, almadığı su ve yemek aynı pencereye eklenir. Sen sadece kabul edersin.",
+			"A player who puts this much money or more in the trade gets the water and food they did not take added to the same window. You only accept.")), 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	bonus:SetScript("OnLeave", hideTip)
@@ -1134,7 +1156,7 @@ local function buildPortalsPage(p)
 		edit(p, w, x, -346, get, set, true)
 	end
 	-- the smallest tip in gold, silver and copper, kept as copper (bonusMinCopper)
-	label(p, "En az", 28, -349)
+	label(p, L("En az", "Min"), 28, -349)
 	local COIN = { 10000, 100, 1 }
 	local COIN_MAX = { 9999, 99, 99 }
 	local COIN_ICON = { "Interface\\MoneyFrame\\UI-GoldIcon", "Interface\\MoneyFrame\\UI-SilverIcon", "Interface\\MoneyFrame\\UI-CopperIcon" }
@@ -1153,15 +1175,16 @@ local function buildPortalsPage(p)
 		label(p, "|T" .. COIN_ICON[i] .. ":13:13|t", cx + w + 3, -349)
 		cx = cx + w + 22
 	end
-	label(p, "tip koyana", cx, -349)
+	label(p, L("tip koyana", "tip gets"), cx, -349)
 	box(30, cx + 66, "bonusWater", 0, 6)
-	label(p, "stack su +", cx + 102, -349)
+	label(p, L("stack su +", "water +"), cx + 102, -349)
 	box(30, cx + 168, "bonusFood", 0, 6)
-	label(p, "stack yemek hediye", cx + 204, -349)
+	label(p, L("stack yemek hediye", "food stacks as a gift"), cx + 204, -349)
 end
 
 local function refreshPortals()
-	main.runes:SetText(string.format("Rune of Portals: %d     Su: %d     Yemek: %d     Liminal Passage scroll: %d",
+	main.runes:SetText(string.format(L("Rune of Portals: %d     Su: %d     Yemek: %d     Liminal Passage scroll: %d",
+		"Rune of Portals: %d     Water: %d     Food: %d     Liminal Passage scroll: %d"),
 		itemCount(RUNE_PORTALS), Core.countItems(ns.WATER_ITEMS), Core.countItems(ns.FOOD_ITEMS), Core.scrollCount()))
 end
 
@@ -1169,59 +1192,62 @@ end
 -- Advert page
 
 local function buildAdvertPage(p)
-	label(p, "Reklam mesajın", 0, -2, F_HEAD)
+	label(p, L("Reklam mesajın", "Your advert"), 0, -2, F_HEAD)
 	edit(p, 520, 6, -22, function() return db.msg.ad end, function(v) db.msg.ad = v end, false,
 		function(v) db.msg.ad = v; UI.refreshAdvert() end)
-	local fillBtn = button(p, "Otomatik doldur", 116, 22, function()
+	local fillBtn = button(p, L("Otomatik doldur", "Auto-fill"), 116, 22, function()
 		db.msg.ad = ns.DEFAULTS.msg.ad
 		UI.loadSettings()
 		UI.refreshAdvert()
 	end)
 	at(fillBtn, p, 540, -21)
 	main.adCount = label(p, "", 6, -48, F_SMALL)
-	label(p, "{dests} açabildiğin şehirler, {price} fiyat. Satır 255 karakteri geçemez.", 80, -48, F_SMALL)
+	label(p, L("{dests} açabildiğin şehirler, {price} fiyat. Satır 255 karakteri geçemez.",
+		"{dests} cities you can open, {price} the price. A line takes max 255 characters."), 80, -48, F_SMALL)
 
-	check(p, "Şehir adlarını tıklanabilir portal linki yap ({dests})", 0, -70, "adLinks")
+	check(p, L("Şehir adlarını tıklanabilir portal linki yap ({dests})", "Make city names clickable portal links ({dests})"), 0, -70, "adLinks")
 
-	label(p, "Fiyat ({price})", 4, -106)
+	label(p, L("Fiyat ({price})", "Price ({price})"), 4, -106)
 	edit(p, 220, 130, -102, function() return db.price end, function(v) db.price = v end, false,
 		function(v) db.price = v; UI.refreshAdvert() end)
-	label(p, "Kanal", 4, -138)
+	label(p, L("Kanal", "Channel"), 4, -138)
 	dropdown(p, 240, 126, -134, Core.channelOptions, function() return db.adChannel end, function(v) db.adChannel = v end)
-	label(p, "Hatırlatma (dakika, 0 = kapalı)", 4, -170)
+	label(p, L("Hatırlatma (dakika, 0 = kapalı)", "Reminder (minutes, 0 = off)"), 4, -170)
 	edit(p, 40, 210, -166, function() return db.adRemind end, function(v)
 		local n = tonumber(v)
 		if n then db.adRemind = math.max(0, math.min(120, math.floor(n))) end
 	end, true)
 
-	local send = button(p, "Kanala gönder", 160, 26, function() Core.advertise() end)
+	local send = button(p, L("Kanala gönder", "Send to channel"), 160, 26, function() Core.advertise() end)
 	at(send, p, 0, -196)
 	send:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		tipLine("Reklam yalnızca senin tıklamanla gönderilir (oyun kuralı).", 1, 1, 1)
-		tipLine("Çubuktaki borazan: sol tık bu reklam, sağ tık mahsur oyuncu reklamı.", 0.8, 0.8, 0.8)
+		tipLine(L("Reklam yalnızca senin tıklamanla gönderilir (oyun kuralı).", "The advert is sent only by your click (game rule)."), 1, 1, 1)
+		tipLine(L("Çubuktaki borazan: sol tık bu reklam, sağ tık mahsur oyuncu reklamı.",
+			"The horn on the bar: left click this advert, right click the stuck player advert."), 0.8, 0.8, 0.8)
 		GameTooltip:Show()
 	end)
 	send:SetScript("OnLeave", hideTip)
 	main.adLast = label(p, "", 172, -203, F_SMALL)
 
-	label(p, "Nasıl görünecek", 0, -232, F_HEAD)
+	label(p, L("Nasıl görünecek", "Preview"), 0, -232, F_HEAD)
 	main.adPreview = at(text(p, F_WHITE), p, 4, -250)
 	main.adPreview:SetWidth(PAGE_W - 8)
 	main.adPreview:SetJustifyV("TOP")
 
 	-- the advert for stuck players: Scroll of Liminal Passage takes the mage to them, the portal opens there
-	label(p, "Mahsur oyuncu reklamı (hearthstone'u yok: scroll ile yanına gidip portal açarsın)", 0, -288, F_HEAD)
+	label(p, L("Mahsur oyuncu reklamı (hearthstone'u yok: scroll ile yanına gidip portal açarsın)",
+		"Stuck player advert (no hearthstone: go to them with the scroll and open a portal)"), 0, -288, F_HEAD)
 	edit(p, 470, 6, -306, function() return db.msg.remoteAd end, function(v) db.msg.remoteAd = v end, false,
 		function(v) db.msg.remoteAd = v; UI.refreshAdvert() end)
-	local sendRemote = button(p, "Gönder", 80, 22, function() Core.advertise(true) end)
+	local sendRemote = button(p, L("Gönder", "Send"), 80, 22, function() Core.advertise(true) end)
 	at(sendRemote, p, 486, -305)
 	main.remoteCount = label(p, "", 574, -309, F_SMALL)
-	check(p, "Mahsur oyuncuya git", 0, -332, "remoteOn")
-	label(p, "Fiyat ({rprice})", 190, -336)
+	check(p, L("Mahsur oyuncuya git", "Go to stuck players"), 0, -332, "remoteOn")
+	label(p, L("Fiyat ({rprice})", "Price ({rprice})"), 190, -336)
 	edit(p, 110, 290, -332, function() return db.remotePrice end, function(v) db.remotePrice = v end, false,
 		function(v) db.remotePrice = v; UI.refreshAdvert() end)
-	check(p, "Yanına varınca portaldan önce tip iste", 414, -332, "remoteTipFirst")
+	check(p, L("Yanına varınca portaldan önce tip iste", "On arrival, tip before the portal"), 414, -332, "remoteTipFirst")
 	main.remotePreview = at(text(p, F_SMALL), p, 4, -360)
 	main.remotePreview:SetWidth(PAGE_W - 8)
 	main.remotePreview:SetWordWrap(false)
@@ -1238,18 +1264,20 @@ function UI.refreshAdvert()
 	main.remoteCount:SetText((remoteLength > 255 and "|cffff3333" or "|cff00ff00") .. remoteLength .. "/255|r")
 	local ago = Core.lastAdAgo()
 	local state, secs = adState()
-	local nextText = (state == "next" and ("   |   Sonraki reklama: " .. clock(secs)))
-		or (state == "due" and "   |   |cffff3333Reklam zamanı!|r")
-		or (state == "wait" and string.format("   |   %d sn bekle", math.ceil(secs))) or ""
-	main.adLast:SetText((ago and ("Son reklam: " .. clock(ago) .. " önce") or "Bu oturumda reklam yapılmadı") .. nextText)
+	local nextText = (state == "next" and ("   |   " .. L("Sonraki reklama: ", "Next advert in: ") .. clock(secs)))
+		or (state == "due" and ("   |   |cffff3333" .. L("Reklam zamanı!", "Advert time!") .. "|r"))
+		or (state == "wait" and string.format(L("   |   %d sn bekle", "   |   wait %d s"), math.ceil(secs))) or ""
+	main.adLast:SetText((ago and (L("Son reklam: ", "Last advert: ") .. clock(ago) .. L(" önce", " ago"))
+		or L("Bu oturumda reklam yapılmadı", "No advert this session")) .. nextText)
 end
 
 -- ---------------------------------------------------------------------------------------------
 -- History page: days on the left, tips on the right
 
 local function buildHistoryPage(p)
-	label(p, "Günlük", 0, -2, F_HEAD)
-	local dayCols = { { "Tarih", 0 }, { "Müşteri", 86 }, { "Portal", 146 }, { "Su", 196 }, { "Yemek", 236 }, { "Kazanç", 290 } }
+	label(p, L("Günlük", "Daily"), 0, -2, F_HEAD)
+	local dayCols = { { L("Tarih", "Date"), 0 }, { L("Müşteri", "Customers"), 86 }, { L("Portal", "Portals"), 146 },
+		{ L("Su", "Water"), 196 }, { L("Yemek", "Food"), 236 }, { L("Kazanç", "Earned"), 290, wide = true } }
 	for _, c in ipairs(dayCols) do label(p, c[1], c[2], -22, F_GOLD) end
 	main.days = {}
 	for i = 1, HIST_DAYS do
@@ -1257,7 +1285,7 @@ local function buildHistoryPage(p)
 		local line = {}
 		for _, c in ipairs(dayCols) do
 			local fs = at(text(p, F_WHITE), p, c[2], y)
-			fs:SetWidth(c[1] == "Kazanç" and 110 or 80)
+			fs:SetWidth(c.wide and 110 or 80)
 			fs:SetWordWrap(false)
 			line[#line + 1] = fs
 		end
@@ -1265,10 +1293,10 @@ local function buildHistoryPage(p)
 	end
 
 	local x = 420
-	label(p, "Tipler", x, -2, F_HEAD)
-	label(p, "Saat", x, -22, F_GOLD)
-	label(p, "Oyuncu", x + 44, -22, F_GOLD)
-	label(p, "Tip", x + 160, -22, F_GOLD)
+	label(p, L("Tipler", "Tips"), x, -2, F_HEAD)
+	label(p, L("Saat", "Time"), x, -22, F_GOLD)
+	label(p, L("Oyuncu", "Player"), x + 44, -22, F_GOLD)
+	label(p, L("Tip", "Tip"), x + 160, -22, F_GOLD)
 	main.histTips = {}
 	for i = 1, HIST_TIPS do
 		local y = -40 - (i - 1) * 16
@@ -1281,10 +1309,11 @@ local function buildHistoryPage(p)
 
 	main.histTotal = at(text(p, F_GOLD), p, 0, -344)
 	main.histTotal:SetWidth(500)
-	local reset = button(p, "Sıfırla", 90, 22, function()
+	local reset = button(p, L("Sıfırla", "Reset"), 90, 22, function()
 		if StaticPopupDialogs and StaticPopup_Show then
 			StaticPopupDialogs.PORTALFOREVER_RESET = StaticPopupDialogs.PORTALFOREVER_RESET or {
-				text = T("Portal Forever: tüm kazanç, portal sayıları ve tip geçmişi silinsin mi?"),
+				text = T(L("Portal Forever: tüm kazanç, portal sayıları ve tip geçmişi silinsin mi?",
+					"Portal Forever: delete all earnings, portal counts and tip history?")),
 				button1 = YES or "Yes", button2 = NO or "No",
 				OnAccept = function() Core.resetStats() end,
 				timeout = 0, whileDead = true, hideOnEscape = true,
@@ -1310,7 +1339,8 @@ local function refreshHistory()
 		line.money:SetText(t and Core.moneyIcons(t.copper) or "")
 	end
 	local s = Core.stats()
-	main.histTotal:SetText(string.format("Toplam: %s   |   %d müşteri, %d portal, %d su, %d yemek",
+	main.histTotal:SetText(string.format(L("Toplam: %s   |   %d müşteri, %d portal, %d su, %d yemek",
+		"Total: %s   |   %d customers, %d portals, %d water, %d food"),
 		Core.moneyIcons(s.gold), s.customers, s.portals, s.water, s.food))
 end
 
@@ -1318,58 +1348,81 @@ end
 -- Settings and Messages pages
 
 local function buildSettingsPage(p)
-	label(p, "Otomatik işler", 0, -2, F_HEAD)
+	label(p, L("Otomatik işler", "Automation"), 0, -2, F_HEAD)
 	local left = {
-		{ "autoInvite", "İstek görünce otomatik davet et" },
-		{ "autoWhisper", "Otomatik fısıltı gönder" },
-		{ "citiesOnly", "Genel kanalları sadece ana şehirde dinle" },
-		{ "autoRaid", "Grup dolunca raide çevir" },
-		{ "sound", "Yeni istekte ve tipte ses çal" },
+		{ "autoInvite", L("İstek görünce otomatik davet et", "Auto-invite on a request") },
+		{ "autoWhisper", L("Otomatik fısıltı gönder", "Send auto whispers") },
+		{ "citiesOnly", L("Genel kanalları sadece ana şehirde dinle", "Listen to public channels only in capitals") },
+		{ "autoRaid", L("Grup dolunca raide çevir", "Convert to raid when the group is full") },
+		{ "sound", L("Yeni istekte ve tipte ses çal", "Play a sound on new requests and tips") },
 	}
 	for i, item in ipairs(left) do check(p, item[2], 0, -22 - (i - 1) * 26, item[1]) end
-	numberSetting(p, "Gruptan çıkarma süresi (sn)", "kickDelay", 4, -158, 5, 600, 190)
+	numberSetting(p, L("Gruptan çıkarma süresi (sn)", "Kick delay (s)"), "kickDelay", 4, -158, 5, 600, 190)
 
-	label(p, "Ne satıyorsun", 0, -196, F_HEAD)
-	check(p, "Portal", 0, -216, "sellPortals")
-	check(p, "Su", 100, -216, "sellWater")
-	check(p, "Yemek", 180, -216, "sellFood")
-	check(p, "Kutu açma", 250, -216, "sellLockbox")
-	numberSetting(p, "Açabildiğin kutu seviyesi", "lockboxSkill", 4, -244, 1, 300, 190)
+	label(p, L("Ne satıyorsun", "What you sell"), 0, -196, F_HEAD)
+	check(p, L("Portal", "Portals"), 0, -216, "sellPortals")
+	check(p, L("Su", "Water"), 100, -216, "sellWater")
+	check(p, L("Yemek", "Food"), 180, -216, "sellFood")
+	check(p, L("Kutu açma", "Lockboxes"), 250, -216, "sellLockbox")
+	numberSetting(p, L("Açabildiğin kutu seviyesi", "Lockbox level you can open"), "lockboxSkill", 4, -244, 1, 300, 190)
 
-	label(p, "Görünüm", 0, -276, F_HEAD)
-	check(p, "Tek tuş çubuğunu göster", 0, -294, nil,
+	label(p, L("Görünüm", "Look"), 0, -276, F_HEAD)
+	check(p, L("Tek tuş çubuğunu göster", "Show the one-key bar"), 0, -294, nil,
 		function() return not db.ui.barHidden end, function(v) db.ui.barHidden = not v end)
-	check(p, "Türkçe harfler (ş ğ ı) - /reload gerekir", 0, -318, nil,
+	-- the font letters matter only for the Turkish texts: greyed out in English
+	local letters = check(p, L("Türkçe harfler (ş ğ ı) - /reload gerekir", "Turkish letters (ş ğ ı) - needs /reload"), 0, -318, nil,
 		function() return db.realLetters end, function(v) db.realLetters = v end)
+	if not ns.isTr() then
+		letters:Disable()
+		letters:SetAlpha(0.5)
+	end
+	-- interface language, right of the bar check box (the right column starts at 340): the saved choice in its own
+	-- language; the windows are built once, so it applies after /reload
+	local lang = button(p, "", 124, 22, function(self)
+		db.lang = db.lang == "tr" and "en" or "tr"
+		self.load()
+		ns.Print(db.lang == "tr" and "Arayüz dili: Türkçe. Uygulamak için /reload yaz."
+			or "Interface language: English. Type /reload to apply.")
+	end)
+	at(lang, p, 206, -293)
+	lang.load = function() lang:SetText(db.lang == "tr" and "Dil: Türkçe" or "Language: English") end
+	lang:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		tipLine(L("Arayüz dili (Türkçe / English)", "Interface language (English / Türkçe)"))
+		tipLine(L("Tıkla: değiştir. /reload sonrası geçerli.", "Click: switch. Applies after /reload."), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	lang:SetScript("OnLeave", hideTip)
+	checks[#checks + 1] = lang -- refreshed with the check boxes
 
 	local x = 340
-	label(p, "Dinlenen kanallar", x, -2, F_HEAD)
+	label(p, L("Dinlenen kanallar", "Channels to listen"), x, -2, F_HEAD)
 	local channels = {
 		{ "listenTrade", "Trade" },
 		{ "listenGeneral", "General" },
 		{ "listenOther", "Services / LFG / World" },
 		{ "listenSay", "Say / Yell" },
-		{ "listenWhisper", "Fısıltı (her yerde)" },
+		{ "listenWhisper", L("Fısıltı (her yerde)", "Whisper (anywhere)") },
 	}
 	for i, item in ipairs(channels) do check(p, item[2], x, -22 - (i - 1) * 26, item[1]) end
 
-	label(p, "Yok sayılanlar", x, -158, F_HEAD)
+	label(p, L("Yok sayılanlar", "Ignored"), x, -158, F_HEAD)
 	main.ignored = at(text(p, F_SMALL), p, x, -178)
 	main.ignored:SetWidth(PAGE_W - x)
 	main.ignored:SetJustifyV("TOP")
-	label(p, "Ekle/çıkar: /pf ignore <isim>, /pf unignore <isim>", x, -230, F_SMALL)
+	label(p, L("Ekle/çıkar: /pf ignore <isim>, /pf unignore <isim>", "Add/remove: /pf ignore <name>, /pf unignore <name>"), x, -230, F_SMALL)
 
-	check(p, "Yeni istek ve şehir ekranın ortasında yazsın", x, -302, "screenAlert")
+	check(p, L("Yeni istek ve şehir ekranın ortasında yazsın", "Show new requests and cities mid-screen"), x, -302, "screenAlert")
 
-	label(p, "Fısıltı sekmeleri", x, -256, F_HEAD)
-	check(p, "Servis açıkken sessiz kalanı kapat, sn:", x, -274, "closeWhispers")
+	label(p, L("Fısıltı sekmeleri", "Whisper tabs"), x, -256, F_HEAD)
+	check(p, L("Servis açıkken sessiz kalanı kapat, sn:", "Close idle tabs while on, after s:"), x, -274, "closeWhispers")
 	edit(p, 40, x + 250, -274, function() return db.closeWhisperDelay end, function(v)
 		local n = tonumber(v)
 		if n then db.closeWhisperDelay = math.max(10, math.min(600, math.floor(n))) end
 	end, true)
 
 	-- the mark over our head: [x] Kendimi işaretle  [star][circle]...[skull]  (the right column is 316 wide)
-	check(p, "Kendimi işaretle", x, -326, "selfMark", nil, function(v)
+	check(p, L("Kendimi işaretle", "Mark myself"), x, -326, "selfMark", nil, function(v)
 		db.selfMark = v
 		Core.changed()
 	end)
@@ -1395,8 +1448,9 @@ local function buildSettingsPage(p)
 		end)
 		b:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:SetText(ns.T(ns.MARKS[i]))
-			GameTooltip:AddLine(ns.T("Servis açıkken grupta bu işaret senin başında durur; müşteriler seni kalabalıkta bulur."), 1, 1, 1, true)
+			GameTooltip:SetText(ns.T(ns.markName(i)))
+			GameTooltip:AddLine(ns.T(L("Servis açıkken grupta bu işaret senin başında durur; müşteriler seni kalabalıkta bulur.",
+				"While the service is on, this mark stays over your head in the group; customers find you in a crowd.")), 1, 1, 1, true)
 			GameTooltip:Show()
 		end)
 		b:SetScript("OnLeave", hideTip)
@@ -1411,24 +1465,31 @@ local function buildSettingsPage(p)
 
 	local note = at(text(p, F_SMALL), p, 0, -358)
 	note:SetWidth(PAGE_W)
-	note:SetText("Portal ve büyüler oyun kuralı gereği senin tıklamanla (ya da tuşunla) yapılır. Davet, fısıltı, trade'e eşya koyma ve tip takibi otomatiktir.")
+	note:SetText(L("Portal ve büyüler oyun kuralı gereği senin tıklamanla (ya da tuşunla) yapılır. Davet, fısıltı, trade'e eşya koyma ve tip takibi otomatiktir.",
+		"By game rule, portals and spells need your click (or key). Invites, whispers, filling the trade and tip tracking are automatic."))
 end
 
-local MESSAGES = {
-	{ "invite", "Davet mesajı (fısıltı)" },
-	{ "whereTo", "Davet, hedef belli değilse" },
-	{ "full", "Grup dolu" },
-	{ "tipFirst", "Önce tip iste (Portallar sekmesinde açıksa)" },
-	{ "trade", "Trade açılırken" },
-	{ "thanks", "Tip için teşekkür" },
-	{ "remoteInvite", "Mahsur oyuncuya davet ({dests} = bütün portalların)" },
-	{ "remoteHere", "Mahsur oyuncunun yanına varınca" },
-	{ "lockbox", "Kutu açma isteyene" },
-	{ "mapPin", "Gruba girene yerin: {pin} harita pini, {mark} başındaki işaret (boş = gönderme)" },
-}
+-- (a function: the language is known only at login)
+local function messageList()
+	return {
+		{ "invite", L("Davet mesajı (fısıltı)", "Invite message (whisper)") },
+		{ "whereTo", L("Davet, hedef belli değilse", "Invite, when the city is not known") },
+		{ "full", L("Grup dolu", "Group full") },
+		{ "tipFirst", L("Önce tip iste (Portallar sekmesinde açıksa)", "Tip first (when on in the Portals tab)") },
+		{ "trade", L("Trade açılırken", "When opening the trade") },
+		{ "thanks", L("Tip için teşekkür", "Thanks for the tip") },
+		{ "remoteInvite", L("Mahsur oyuncuya davet ({dests} = bütün portalların)", "Invite to a stuck player ({dests} = all your portals)") },
+		{ "remoteHere", L("Mahsur oyuncunun yanına varınca", "On arrival at a stuck player") },
+		{ "lockbox", L("Kutu açma isteyene", "To a lockbox request") },
+		{ "mapPin", L("Gruba girene yerin: {pin} harita pini, {mark} başındaki işaret (boş = gönderme)",
+			"Your spot, to who joins: {pin} map pin, {mark} your head mark (empty = don't send)") },
+	}
+end
 
 local function buildMessagesPage(p)
-	label(p, "Oyunculara giden fısıltılar (portal ve reklam mesajı kendi sekmelerinde)", 0, -2, F_SMALL)
+	local MESSAGES = messageList()
+	label(p, L("Oyunculara giden fısıltılar (portal ve reklam mesajı kendi sekmelerinde)",
+		"Whispers to players (the portal and advert messages are on their own tabs)"), 0, -2, F_SMALL)
 	for i, item in ipairs(MESSAGES) do
 		local key = item[1]
 		local y = -18 - (i - 1) * 33
@@ -1437,8 +1498,8 @@ local function buildMessagesPage(p)
 	end
 	local tokens = at(text(p, F_SMALL), p, 0, -356)
 	tokens:SetWidth(PAGE_W - 140)
-	tokens:SetText(ns.TOKENS_HELP)
-	local reset = button(p, "Varsayılana dön", 124, 22, function()
+	tokens:SetText(ns.tokensHelp())
+	local reset = button(p, L("Varsayılana dön", "Reset to default"), 124, 22, function()
 		for _, item in ipairs(MESSAGES) do db.msg[item[1]] = ns.DEFAULTS.msg[item[1]] end
 		UI.loadSettings()
 	end)
@@ -1449,14 +1510,15 @@ local function refreshSettings()
 	local names = {}
 	for name in pairs(db.ignore or {}) do names[#names + 1] = name end
 	table.sort(names)
-	main.ignored:SetText(#names > 0 and table.concat(names, ", ") or "Kimse yok.")
+	main.ignored:SetText(#names > 0 and table.concat(names, ", ") or L("Kimse yok.", "Nobody."))
 end
 
 -- ---------------------------------------------------------------------------------------------
 -- Building the window
 
 local function serviceLabel()
-	return db.enabled and "Servis: |cff00ff00AÇIK|r" or "Servis: |cffff4444KAPALI|r"
+	return db.enabled and (L("Servis: ", "Service: ") .. "|cff00ff00" .. L("AÇIK", "ON") .. "|r")
+		or (L("Servis: ", "Service: ") .. "|cffff4444" .. L("KAPALI", "OFF") .. "|r")
 end
 
 -- The highest frame level under `frame` (itself included).
@@ -1522,8 +1584,9 @@ local function buildMain()
 	main.top, main.close, main.content = top, close, content
 
 	local inset = makeInset(content)
+	local titles = tabTitles()
 	local pages = {}
-	for i = 1, #TAB_TITLES do pages[i] = newPage(inset) end
+	for i = 1, #titles do pages[i] = newPage(inset) end
 	buildSalesPage(pages[1])
 	buildPortalsPage(pages[2])
 	buildAdvertPage(pages[3])
@@ -1533,7 +1596,7 @@ local function buildMain()
 	main.pages = pages
 
 	local defs = {}
-	for i, page in ipairs(pages) do defs[i] = { title = TAB_TITLES[i], page = page } end
+	for i, page in ipairs(pages) do defs[i] = { title = titles[i], page = page } end
 	local ok = TabSystemMixin and TabSystemOwnerMixin and Mixin and pcall(tabsFromTemplate, inset, defs)
 	if not ok then tabsFallback(inset, defs, top) end
 
@@ -1609,8 +1672,9 @@ local function buildOptionsPanel()
 	about:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
 	about:SetWidth(460)
 	about:SetJustifyH("LEFT")
-	about:SetText("Şehirde portal, su, yemek ve kutu açma satar: istekleri yakalar, davet eder, trade'i doldurur, tipleri sayar. "
-		.. "Bütün ayarlar addonun kendi penceresinde.")
+	about:SetText(L("Şehirde portal, su, yemek ve kutu açma satar: istekleri yakalar, davet eder, trade'i doldurur, tipleri sayar. ",
+			"Sells portals, water, food and lockbox opening in cities: catches requests, invites, fills the trade, counts tips. ")
+		.. L("Bütün ayarlar addonun kendi penceresinde.", "All settings are in the addon's own window."))
 
 	local function open(tab)
 		if SettingsPanel and SettingsPanel:IsShown() then pcall(HideUIPanel, SettingsPanel) end
@@ -1619,7 +1683,8 @@ local function buildOptionsPanel()
 		main:Show()
 		selectTab(tab)
 	end
-	local tabs = { { "Ayarlar", 5 }, { "Satış", 1 }, { "Portallar", 2 }, { "Reklam", 3 }, { "Mesajlar", 6 } }
+	local tabs = { { L("Ayarlar", "Settings"), 5 }, { L("Satış", "Sales"), 1 }, { L("Portallar", "Portals"), 2 },
+		{ L("Reklam", "Advert"), 3 }, { L("Mesajlar", "Messages"), 6 } }
 	for i, t in ipairs(tabs) do
 		local b = button(panel, t[1], 120, 24, function() open(t[2]) end)
 		b:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", (i - 1) % 3 * 130, -24 - math.floor((i - 1) / 3) * 32)
@@ -1631,7 +1696,8 @@ local function buildOptionsPanel()
 	end)
 	service:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -100)
 	local function refreshService()
-		service:SetText(ns.T(db.enabled and "Servis: AÇIK (kapatmak için tıkla)" or "Servis: KAPALI (açmak için tıkla)"))
+		service:SetText(ns.T(db.enabled and L("Servis: AÇIK (kapatmak için tıkla)", "Service: ON (click to turn off)")
+			or L("Servis: KAPALI (açmak için tıkla)", "Service: OFF (click to turn on)")))
 	end
 	panel:SetScript("OnShow", refreshService)
 	service:HookScript("OnClick", refreshService)
@@ -1640,8 +1706,9 @@ local function buildOptionsPanel()
 	help:SetPoint("TOPLEFT", service, "BOTTOMLEFT", 0, -16)
 	help:SetWidth(560)
 	help:SetJustifyH("LEFT")
-	help:SetText("Komutlar: /pf pencere, /pf on | off servis, /pf bar çubuk, /pf ad reklam, /pf help hepsi.\n"
-		.. "Tuş atama: Esc > Key Bindings > Portal Forever.")
+	help:SetText(L("Komutlar: /pf pencere, /pf on | off servis, /pf bar çubuk, /pf ad reklam, /pf help hepsi.\n",
+			"Commands: /pf window, /pf on | off service, /pf bar bar, /pf ad advert, /pf help all.\n")
+		.. L("Tuş atama: Esc > Key Bindings > Portal Forever.", "Key binding: Esc > Key Bindings > Portal Forever."))
 
 	if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
 		local ok, category = pcall(Settings.RegisterCanvasLayoutCategory, panel, "Portal Forever")

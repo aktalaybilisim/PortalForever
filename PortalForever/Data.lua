@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.3.2"
+ns.VERSION = "0.4.0"
 
 -- The game's fonts (Friz Quadrata in tooltips and buttons) have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text
 -- the addon shows goes through ns.T, which writes them as s, g, i (ç, ö, ü are in the fonts and stay).
@@ -15,10 +15,26 @@ function ns.T(s)
 	return (s:gsub("[\196\197][\128-\191]", LETTERS))
 end
 
--- Key binding labels (Esc > Key Bindings > Portal Forever). That window always uses Friz Quadrata.
+-- Interface language: "en" (the default) or "tr", from the saved settings (Settings tab, or /pf lang en|tr). Every
+-- text the addon shows is written in both at the place it is used: ns.L("Türkçe", "English") gives the one of the
+-- chosen language. The windows are built once, so a change needs a /reload. The whispers to players are English in
+-- both (they are templates the player can edit).
+ns.lang = "en"
+function ns.L(tr, en)
+	if ns.lang == "tr" or en == nil then return tr end
+	return en
+end
+function ns.isTr() return ns.lang == "tr" end
+
+-- Key binding labels (Esc > Key Bindings > Portal Forever). That window always uses Friz Quadrata. Set at login,
+-- once the language is known; the window reads them when it opens.
 BINDING_HEADER_PORTALFOREVER = "Portal Forever"
-_G["BINDING_NAME_CLICK PortalForeverActionButton:LeftButton"] = ns.T("Sıradaki işlem (portal / su / yemek / trade)")
-BINDING_NAME_PORTALFOREVER_TOGGLE = ns.T("Pencereyi aç / kapat")
+function ns.setBindingNames()
+	_G["BINDING_NAME_CLICK PortalForeverActionButton:LeftButton"] =
+		ns.T(ns.L("Sıradaki işlem (portal / su / yemek / trade)", "Next action (portal / water / food / trade)"))
+	BINDING_NAME_PORTALFOREVER_TOGGLE = ns.T(ns.L("Pencereyi aç / kapat", "Open / close the window"))
+end
+ns.setBindingNames()
 
 -- ---------------------------------------------------------------------------------------------
 -- Destinations. Spell IDs and map IDs are the Classic ones, the same ones Mage Taxi uses on WoW Forever.
@@ -79,6 +95,11 @@ ns.ICON_UNLOCK = "Interface\\Icons\\INV_Scroll_06"
 -- Raid target icons, for the mark over our head (index = the game's raid target number).
 ns.MARKS = { "Yıldız", "Daire", "Elmas", "Üçgen", "Ay", "Kare", "Çarpı", "Kurukafa" }
 ns.MARKS_EN = { "star", "circle", "diamond", "triangle", "moon", "square", "cross", "skull" } -- for {mark} in whispers
+-- the icon's name in the interface language ("Yıldız" / "Star")
+function ns.markName(i)
+	local en = ns.MARKS_EN[i] or ""
+	return ns.L(ns.MARKS[i], en:sub(1, 1):upper() .. en:sub(2))
+end
 ns.MARK_TEXTURE = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_"
 
 ns.ICON_WATER ="Interface\\Icons\\INV_Drink_18"
@@ -131,6 +152,7 @@ ns.DEFAULTS = {
 	sound = true,
 	screenAlert = true,     -- a new request (and the city named later) in big letters in the middle of the screen
 	realLetters = false,    -- true: show ş ğ ı as they are (/pf harf); false: s g i, which every game font has
+	-- lang: "en" or "tr", no default here: a new install gets "en", settings saved before 0.4.0 keep "tr" (Core start)
 	partyAnnounce = true,   -- one line in party chat when a portal is up
 	inviteCooldown = 120,   -- seconds before the same player can be invited again
 	listenTrade = true,
@@ -178,4 +200,7 @@ ns.OLD_DEFAULTS = {
 }
 
 -- What the message tokens mean, shown in the settings window.
-ns.TOKENS_HELP = "{name} oyuncu  {dest} şehir  {dests} açabildiğin şehirler  {service} istek  {price} fiyat  {rprice} yanına gitme fiyatı  {lockbox} kutu açma notu  {gold} gelen tip  {pin} harita pinin  {mark} başındaki işaret"
+function ns.tokensHelp()
+	return ns.L("{name} oyuncu  {dest} şehir  {dests} açabildiğin şehirler  {service} istek  {price} fiyat  {rprice} yanına gitme fiyatı  {lockbox} kutu açma notu  {gold} gelen tip  {pin} harita pinin  {mark} başındaki işaret",
+		"{name} player  {dest} city  {dests} cities you can open  {service} request  {price} price  {rprice} price to come to them  {lockbox} lockbox note  {gold} tip received  {pin} your map pin  {mark} the icon over your head")
+end

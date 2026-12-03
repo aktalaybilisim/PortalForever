@@ -9,7 +9,7 @@ want a portal, water, food or a lockbox opened. It invites them, whispers them a
 track of every tip. One button (or one key) always does the next thing: open the right portal, conjure, open the
 trade or use a scroll.
 
-Version 0.3.2. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.4.0. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -59,7 +59,8 @@ Version 0.3.2. Everything runs inside the game. There is no desktop program and 
   the list.
 - **On-screen alert** in big letters for every new request, and when a player names their city later.
 - **Housekeeping**: served players are removed from the group with your next key press after 45 seconds, and quiet whisper tabs are closed.
-- Turkish interface. Turkish letters the game fonts lack (ş ğ ı) are written as s g i, and `/pf harf` switches them
+- **English and Turkish interface**: a new install is in English. Switch on the Settings tab or with `/pf lang tr`,
+  then `/reload`. In Turkish, the letters the game fonts lack (ş ğ ı) are written as s g i; `/pf harf` switches them
   back on.
 
 ## Installation
@@ -300,7 +301,7 @@ Messages) and a button that turns the service on or off.
 
 <p align="center"><img src="media/shot_minimap.png" alt="Portal Forever in the addon menu next to the minimap"></p>
 
-The pictures are from the Turkish game client; player names are blurred.
+The pictures show the Turkish interface (the English one has the same layout); player names are blurred.
 
 **Sales**
 <p align="center"><img src="media/shot_sales.png" width="640" alt="Sales tab: earnings, the next action, the queue and the last tips"></p>
@@ -367,6 +368,7 @@ There are two adverts:
 | `/pf clear` | Empty the queue |
 | `/pf harf` | Show ş ğ ı as they are, or as s g i |
 | `/pf test <message>` | Show how a chat line would be understood |
+| `/pf lang en`, `/pf lang tr` | Interface language (English or Turkish); applies after `/reload` |
 | `/pf log [n]`, `/pf log clear` | The last things the addon did (invites, removals, trades, whispers, map pin, chat tabs, key presses), with the time. Default 20 lines |
 
 Key bindings (Esc > Key Bindings > Portal Forever): **Next action**, **Open / close the window**, and one

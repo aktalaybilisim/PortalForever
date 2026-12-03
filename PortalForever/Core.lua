@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 local P = ns.Parser
 
 -- The service: chat watch, customer queue, invites, whispers, trades, tips and the next action of the big button.
@@ -292,11 +293,13 @@ function Core.checkRunes()
 	if not db or not runesReady then return end -- the bags read empty for a moment at login
 	local n = Core.runeCount()
 	if (lastRunes == nil or n < lastRunes) and n <= ns.RUNE_WARN and db.enabled and db.sellPortals then
-		local msg = n == 0 and "Rune of Portals bitti! Portal istekleri alınmıyor, reklam gönderilmiyor."
-			or string.format("Rune of Portals azaldı: %d kaldı.", n)
+		local msg = n == 0 and L("Rune of Portals bitti! Portal istekleri alınmıyor, reklam gönderilmiyor.",
+				"Out of Rune of Portals! Portal requests are not taken, no advert is sent.")
+			or string.format(L("Rune of Portals azaldı: %d kaldı.", "Rune of Portals running low: %d left."), n)
 		log(msg)
 		Print("|cffff4040" .. msg .. "|r")
-		alert(n == 0 and "Rune of Portals bitti!" or string.format("Rune of Portals: %d kaldı", n))
+		alert(n == 0 and L("Rune of Portals bitti!", "Out of Rune of Portals!")
+			or string.format(L("Rune of Portals: %d kaldı", "Rune of Portals: %d left"), n))
 		playSound()
 	end
 	lastRunes = n
@@ -504,7 +507,7 @@ function Core.mapPinLink()
 	end
 	local mine = C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() and C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
 	local okPoint, point = pcall(UiMapPoint.CreateFromCoordinates, id, x, y)
-	log("Harita pini: SetUserWaypoint")
+	log(L("Harita pini: SetUserWaypoint", "Map pin: SetUserWaypoint"))
 	if not okPoint or not point or not pcall(C_Map.SetUserWaypoint, point) then return nil end
 	local ok3, link = pcall(C_Map.GetUserWaypointHyperlink)
 	if mine then pcall(C_Map.SetUserWaypoint, mine) elseif C_Map.ClearUserWaypoint then pcall(C_Map.ClearUserWaypoint) end
@@ -535,10 +538,10 @@ local function sendNow(text, kind, target)
 	if chatLocked() then return false end
 	local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
 	if not send then return false end
-	log("Sohbet " .. tostring(kind) .. (target and (" " .. tostring(target)) or "") .. ": "
+	log(L("Sohbet ", "Chat ") .. tostring(kind) .. (target and (" " .. tostring(target)) or "") .. ": "
 		.. tostring(text):gsub("|H.-|h(.-)|h", "%1"):gsub("|A.-|a", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):sub(1, 60))
 	local ok, err = pcall(send, text, kind, nil, target)
-	if not ok then Print("Mesaj gönderilemedi: " .. tostring(err)) end
+	if not ok then Print(L("Mesaj gönderilemedi: ", "Message could not be sent: ") .. tostring(err)) end
 	return ok
 end
 
@@ -675,7 +678,8 @@ end
 
 function Core.statsLine()
 	local s = stats()
-	return string.format("Kazanç  Bugün: %s  |  Bu oturum: %s  |  Toplam: %s   (Bugün %d müşteri, %d portal)",
+	return string.format(L("Kazanç  Bugün: %s  |  Bu oturum: %s  |  Toplam: %s   (Bugün %d müşteri, %d portal)",
+			"Earnings  Today: %s  |  This session: %s  |  Total: %s   (Today %d customers, %d portals)"),
 		Core.money(s.today.gold), Core.money(session.gold), Core.money(s.gold), s.today.customers, s.today.portals)
 end
 
@@ -703,12 +707,12 @@ end
 local function invite(e, quiet)
 	if not canInvite() then
 		e.state = "new"
-		if not quiet then Print("Davet edemiyorsun: grup lideri değilsin.") end
+		if not quiet then Print(L("Davet edemiyorsun: grup lideri değilsin.", "You can't invite: you are not the group leader.")) end
 		return false
 	end
 	if roomLeft() <= 0 then
 		if db.autoRaid and inGroup() and not inRaid() and ConvertToRaid then
-			log("Raide çevir: ConvertToRaid")
+			log(L("Raide çevir: ConvertToRaid", "Convert to raid: ConvertToRaid"))
 			pcall(ConvertToRaid)
 		end
 		if e.state ~= "waiting" then
@@ -718,9 +722,9 @@ local function invite(e, quiet)
 		return false
 	end
 	local fn = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
-	log("Davet: InviteUnit " .. tostring(e.name))
+	log(L("Davet: InviteUnit ", "Invite: InviteUnit ") .. tostring(e.name))
 	if not (fn and pcall(fn, e.name)) then
-		if not quiet then Print("Davet gönderilemedi: " .. tostring(e.short)) end
+		if not quiet then Print(L("Davet gönderilemedi: ", "Invite could not be sent: ") .. tostring(e.short)) end
 		return false
 	end
 	e.state, e.invitedAt = "invited", now()
@@ -744,17 +748,17 @@ function Core.openTrade(e, quiet)
 	if not e then return false end
 	local unit = e.unit or Core.unitFor(e)
 	if not unit or not UnitExists(unit) then
-		if not quiet then Print(tostring(e.short) .. " grupta değil, trade açılamadı.") end
+		if not quiet then Print(tostring(e.short) .. L(" grupta değil, trade açılamadı.", " is not in the group, trade not opened.")) end
 		return false
 	end
 	if CheckInteractDistance then
 		local ok, near = pcall(CheckInteractDistance, unit, 2)
 		if ok and not near then
-			if not quiet then Print(tostring(e.short) .. " trade için çok uzakta.") end
+			if not quiet then Print(tostring(e.short) .. L(" trade için çok uzakta.", " is too far away to trade.")) end
 			return false
 		end
 	end
-	log("Trade aç: InitiateTrade " .. tostring(e.short) .. " (" .. tostring(unit) .. ")")
+	log(L("Trade aç: InitiateTrade ", "Open trade: InitiateTrade ") .. tostring(e.short) .. " (" .. tostring(unit) .. ")")
 	if not (InitiateTrade and pcall(InitiateTrade, unit)) then return false end
 	e.tipTraded = true -- the tip trade was offered: the button does not offer it again
 	if e.lockbox and not e.lockboxTold then
@@ -811,13 +815,13 @@ end
 function Core.handleRequest(sender, req, source, direct)
 	if not db.enabled then return end
 	if Core.isAfk() then
-		log("AFK: istek alınmadı: " .. tostring(sender))
+		log(L("AFK: istek alınmadı: ", "AFK: request not taken: ") .. tostring(sender))
 		return
 	end
 	local key = keyOf(sender)
 	if not key or isMe(sender) or db.ignore[key] then return end
 	if not Core.portalsOn() then
-		if req.portal and db.sellPortals then log("Rune yok: portal isteği alınmadı: " .. tostring(sender)) end
+		if req.portal and db.sellPortals then log(L("Rune yok: portal isteği alınmadı: ", "No runes: portal request not taken: ") .. tostring(sender)) end
 		req.portal, req.dest = false, nil
 	end
 	if not db.sellWater then req.water = false end
@@ -832,7 +836,7 @@ function Core.handleRequest(sender, req, source, direct)
 	if e then
 		if req.dest and req.dest ~= e.dest then
 			alert(string.format("%s  >>  %s", e.short, ns.DEST[req.dest].name))
-			Print(string.format("%s şehrini söyledi: %s", e.short, ns.DEST[req.dest].name))
+			Print(string.format(L("%s şehrini söyledi: %s", "%s named the city: %s"), e.short, ns.DEST[req.dest].name))
 		end
 		if req.dest then e.dest, e.portal, e.ported = req.dest, true, false end
 		if req.portal then e.portal = true end
@@ -865,11 +869,11 @@ function Core.handleRequest(sender, req, source, direct)
 	queue[#queue + 1] = e
 	playSound()
 	local link = "|cff66ccff|Hplayer:" .. sender .. "|h[" .. e.short .. "]|h|r"
-	Print(string.format("%s: %s (%s)", link, P.describe(e, false), source or "?"))
+	Print(string.format("%s: %s (%s)", link, P.describe(e, not ns.isTr()), source or "?"))
 	if e.portal and not e.dest then
-		alert(string.format("%s: portal istiyor, şehir soruluyor", e.short))
+		alert(string.format(L("%s: portal istiyor, şehir soruluyor", "%s: wants a portal, asking which city"), e.short))
 	else
-		alert(string.format("%s:  %s", e.short, P.describe(e, false)))
+		alert(string.format("%s:  %s", e.short, P.describe(e, not ns.isTr())))
 	end
 
 	local unit = Core.unitFor(e)
@@ -896,7 +900,7 @@ end
 
 function Core.kick(e)
 	local fn = (C_PartyInfo and C_PartyInfo.UninviteUnit) or UninviteUnit
-	log("Gruptan çıkar: UninviteUnit " .. tostring(e.name))
+	log(L("Gruptan çıkar: UninviteUnit ", "Remove from group: UninviteUnit ") .. tostring(e.name))
 	if fn then
 		if not pcall(fn, e.name) and e.unit then pcall(fn, e.unit) end
 	end
@@ -946,7 +950,7 @@ function Core.needsMark()
 end
 
 function Core.markClicked()
-	log("İşaret: /tm tıklandı")
+	log(L("İşaret: /tm tıklandı", "Mark: /tm clicked"))
 	markTried = true
 	C_Timer.After(0.3, changed)
 end
@@ -955,7 +959,7 @@ local lastGroupSize
 function Core.onRoster()
 	local size = inGroup() and groupSize() or 0
 	if size ~= lastGroupSize then
-		log("Grup: " .. (size == 0 and "yok" or (size .. " kişi")))
+		log(L("Grup: ", "Group: ") .. (size == 0 and L("yok", "none") or (size .. L(" kişi", " players"))))
 		lastGroupSize = size
 	end
 	if not inGroup() then markTried = nil end -- the next group gets the mark again
@@ -1015,7 +1019,7 @@ for _, id in ipairs(ns.CONJURE_FOOD) do CONJURE_SPELLS[id] = true end
 local function onSpell(unit, _, spellId)
 	if unit ~= "player" then return end
 	local code = PORTAL_SPELLS[spellId]
-	if code or CONJURE_SPELLS[spellId] then log("Büyü: " .. tostring(Core.spellName(spellId) or spellId)) end
+	if code or CONJURE_SPELLS[spellId] then log(L("Büyü: ", "Spell: ") ..tostring(Core.spellName(spellId) or spellId)) end
 	if code then
 		addStat("portals", 1)
 		for _, e in ipairs(queue) do
@@ -1078,7 +1082,8 @@ local function placeInTrade(t, kinds)
 			return
 		end
 		if item then
-			log("Trade'e koy: çanta " .. tostring(item.bag) .. "/" .. tostring(item.slot) .. " -> yuva " .. tostring(slot))
+			log(L("Trade'e koy: çanta ", "Put in trade: bag ") .. tostring(item.bag) .. "/" .. tostring(item.slot)
+				.. L(" -> yuva ", " -> slot ") .. tostring(slot))
 			if ClearCursor then ClearCursor() end
 			if pickup and pcall(pickup, item.bag, item.slot) then pcall(ClickTradeButton, slot) end
 		end
@@ -1109,7 +1114,7 @@ function Core.fillTrade()
 		for _, ids in ipairs(stacksOf(ns.FOOD_ITEMS, (not e.water and e.stacks) or db.foodStacks)) do kinds[#kinds + 1] = ids end
 	end
 	if placeInTrade(t, kinds) == 0 then
-		Print("Çantada uygun su/yemek yok. Önce büyü ile yap.")
+		Print(L("Çantada uygun su/yemek yok. Önce büyü ile yap.", "No suitable water/food in the bags. Conjure some first."))
 	end
 end
 
@@ -1130,9 +1135,11 @@ local function giveBonus(t)
 	local n = placeInTrade(t, kinds)
 	local who = (t.entry and t.entry.short) or t.name or "?"
 	if n > 0 then
-		Print(string.format("%s %s tip koydu: hediye su/yemek trade'e ekleniyor.", tostring(who), Core.money(t.money)))
+		Print(string.format(L("%s %s tip koydu: hediye su/yemek trade'e ekleniyor.", "%s put in a %s tip: adding gift water/food to the trade."),
+			tostring(who), Core.money(t.money)))
 	else
-		Print(string.format("%s %s tip koydu ama çantada hediye için su/yemek yok.", tostring(who), Core.money(t.money)))
+		Print(string.format(L("%s %s tip koydu ama çantada hediye için su/yemek yok.", "%s put in a %s tip, but there is no water/food in the bags for a gift."),
+			tostring(who), Core.money(t.money)))
 	end
 end
 
@@ -1216,8 +1223,8 @@ local function finishTrade(t)
 	end
 	if money > 0 and (e or t.member or db.enabled) then
 		local who = e and e.short or t.name
-		logTip(who, money, e and P.describe(e, false) or nil)
-		Print(string.format("%s tip verdi: %s", tostring(who), Core.money(money)))
+		logTip(who, money, e and P.describe(e, not ns.isTr()) or nil)
+		Print(string.format(L("%s tip verdi: %s", "%s tipped %s"), tostring(who), Core.money(money)))
 		playSound()
 	end
 	changed()
@@ -1260,7 +1267,7 @@ local computeAction
 function Core.nextAction()
 	local a = computeAction()
 	if a and a.kind == "idle" and db and db.enabled and Core.isAfk() then
-		a.text = "AFK: yeni istekler duraklatıldı (hareket edince devam eder)"
+		a.text = L("AFK: yeni istekler duraklatıldı (hareket edince devam eder)", "AFK: new requests paused (goes on when you move)")
 	end
 	-- never the customer this very click is for (a trade for their tip)
 	local due = a and db and db.enabled and Core.kickDueList(a.entry) or {}
@@ -1268,20 +1275,20 @@ function Core.nextAction()
 		local names = {}
 		for _, e in ipairs(due) do names[#names + 1] = e.short end
 		if a.kind == "idle" then
-			a = { kind = "kick", icon = ns.ICON_KICK, text = "Gruptan çıkar: " .. table.concat(names, ", ") }
+			a = { kind = "kick", icon = ns.ICON_KICK, text = L("Gruptan çıkar: ", "Remove from group: ") .. table.concat(names, ", ") }
 		else
 			a.kickWith = true
-			a.text = a.text .. "  + çıkar: " .. table.concat(names, ", ")
+			a.text = a.text .. L("  + çıkar: ", "  + remove: ") .. table.concat(names, ", ")
 		end
 	end
 	if a and Core.needsMark() then
 		local i = Core.markIcon()
 		if a.kind == "spell" or a.kind == "item" or a.kind == "trade" or a.kind == "kick" then
 			a.markWith = i
-			a.text = a.text .. "  + işaret (" .. ns.MARKS[i] .. ")"
+			a.text = a.text .. L("  + işaret (", "  + mark (") .. ns.markName(i) .. ")"
 		elseif a.kind == "idle" then
 			return { kind = "mark", marker = i, icon = ns.MARK_TEXTURE .. i,
-				text = "Kendini işaretle: " .. ns.MARKS[i] .. " (müşteriler seni bulsun)" }
+				text = L("Kendini işaretle: ", "Mark yourself: ") .. ns.markName(i) .. L(" (müşteriler seni bulsun)", " (so customers find you)") }
 		end
 	end
 	return a
@@ -1289,7 +1296,7 @@ end
 
 computeAction = function()
 	if not db or not db.enabled then
-		return { kind = "idle", icon = ns.ICON_IDLE, text = "Servis kapalı" }
+		return { kind = "idle", icon = ns.ICON_IDLE, text = L("Servis kapalı", "Service off") }
 	end
 	updateRemote()
 	local known = Core.knownDests()
@@ -1301,13 +1308,14 @@ computeAction = function()
 		local link = GetTradeTargetItemLink and GetTradeTargetItemLink((MAX_TRADABLE_ITEMS or 6) + 1)
 		if not link then
 			return { kind = "idle", icon = Core.unlockIcon(),
-				text = "Kutuyu en alttaki yuvaya ('Will not be traded') koyması bekleniyor: " .. tr.entry.short }
+				text = L("Kutuyu en alttaki yuvaya ('Will not be traded') koyması bekleniyor: ",
+					"Waiting for the lockbox in the bottom slot ('Will not be traded'): ") .. tr.entry.short }
 		end
 		if Core.unlockCount() == 0 then
-			return { kind = "idle", icon = ns.ICON_UNLOCK, text = "Çantada " .. ns.UNLOCK_NAME .. " yok" }
+			return { kind = "idle", icon = ns.ICON_UNLOCK, text = string.format(L("Çantada %s yok", "No %s in the bags"), ns.UNLOCK_NAME) }
 		end
 		return { kind = "item", item = namedItem(ns.UNLOCK_NAME), icon = Core.unlockIcon(), entry = tr.entry,
-			text = "Kutuyu aç: tıkla, sonra trade'deki kutuya tıkla" }
+			text = L("Kutuyu aç: tıkla, sonra trade'deki kutuya tıkla", "Open the lockbox: click, then click the box in the trade") }
 	end
 
 	-- 1. a portal for grouped customers (a stuck one only once we are there); none without runes
@@ -1316,7 +1324,7 @@ computeAction = function()
 	for _, e in ipairs(queue) do
 		if runes == 0 and e.state == "grouped" and e.dest and not e.ported then
 			noRunes = noRunes or { kind = "idle", icon = ns.ICON_RUNE,
-				text = "Rune of Portals bitti! Portal açılamaz: " .. e.short }
+				text = L("Rune of Portals bitti! Portal açılamaz: ", "Out of Rune of Portals! Can't open a portal: ") .. e.short }
 		elseif e.state == "grouped" and e.dest and e.dest ~= here and not e.ported and known[e.dest] and not far(e) and not tipNeeded(e) then
 			local names = {}
 			for _, o in ipairs(queue) do
@@ -1336,13 +1344,13 @@ computeAction = function()
 			local count = Core.scrollCount()
 			if count == 0 then
 				remoteWait = remoteWait or { kind = "idle", icon = ns.ICON_SCROLL,
-					text = string.format("Çantada %s yok (%s, %s)", ns.SCROLL_NAME, e.short, zone) }
+					text = string.format(L("Çantada %s yok (%s, %s)", "No %s in the bags (%s, %s)"), ns.SCROLL_NAME, e.short, zone) }
 			elseif not resting() then
 				remoteWait = remoteWait or { kind = "idle", icon = ns.ICON_SCROLL,
-					text = string.format("Scroll için han ya da şehre gir (%s, %s)", e.short, zone) }
+					text = string.format(L("Scroll için han ya da şehre gir (%s, %s)", "Go into an inn or a city for the scroll (%s, %s)"), e.short, zone) }
 			else
 				return { kind = "item", item = namedItem(ns.SCROLL_NAME), unit = e.unit, entry = e,
-					icon = Core.scrollIcon(), text = string.format("Yanına git: %s (%s)  [scroll %d]", e.short, zone, count) }
+					icon = Core.scrollIcon(), text = string.format(L("Yanına git: %s (%s)  [scroll %d]", "Go to: %s (%s)  [scroll %d]"), e.short, zone, count) }
 			end
 		end
 	end
@@ -1358,10 +1366,10 @@ computeAction = function()
 	local haveW, haveF = Core.countItems(ns.WATER_ITEMS), Core.countItems(ns.FOOD_ITEMS)
 	local waterSpell, foodSpell = Core.knownRank(ns.CONJURE_WATER), Core.knownRank(ns.CONJURE_FOOD)
 	if needW > haveW and waterSpell then
-		return { kind = "spell", spell = Core.spellName(waterSpell), icon = ns.ICON_WATER, text = string.format("Su yap (%d / %d)", haveW, needW) }
+		return { kind = "spell", spell = Core.spellName(waterSpell), icon = ns.ICON_WATER, text = string.format(L("Su yap (%d / %d)", "Conjure water (%d / %d)"), haveW, needW) }
 	end
 	if needF > haveF and foodSpell then
-		return { kind = "spell", spell = Core.spellName(foodSpell), icon = ns.ICON_FOOD, text = string.format("Yemek yap (%d / %d)", haveF, needF) }
+		return { kind = "spell", spell = Core.spellName(foodSpell), icon = ns.ICON_FOOD, text = string.format(L("Yemek yap (%d / %d)", "Conjure food (%d / %d)"), haveF, needF) }
 	end
 
 	-- 3. trade to a grouped customer who wants water, food or a box opened, once they stand next to us (a trade sent
@@ -1381,12 +1389,12 @@ computeAction = function()
 					end
 				end
 				if wants then
-					local label = pass == 1 and "Trade aç: " or "Tip için trade aç: "
+					local label = pass == 1 and L("Trade aç: ", "Open trade: ") or L("Tip için trade aç: ", "Open trade for the tip: ")
 					if inTradeRange(e) then
 						return { kind = "trade", entry = e, icon = ns.ICON_TRADE, text = label .. e.short }
 					end
 					tradeWait = tradeWait or { kind = "idle", icon = ns.ICON_TRADE,
-						text = "Trade için yanına gelmesi bekleniyor: " .. e.short }
+						text = L("Trade için yanına gelmesi bekleniyor: ", "Waiting to come close for the trade: ") .. e.short }
 				end
 			end
 		end
@@ -1394,10 +1402,10 @@ computeAction = function()
 
 	-- 4. keep some stock ready
 	if db.sellWater and waterSpell and haveW < (tonumber(db.keepWater) or 0) * ns.STACK_SIZE then
-		return { kind = "spell", spell = Core.spellName(waterSpell), icon = ns.ICON_WATER, text = string.format("Stok için su yap (%d)", haveW) }
+		return { kind = "spell", spell = Core.spellName(waterSpell), icon = ns.ICON_WATER, text = string.format(L("Stok için su yap (%d)", "Conjure water for stock (%d)"), haveW) }
 	end
 	if db.sellFood and foodSpell and haveF < (tonumber(db.keepFood) or 0) * ns.STACK_SIZE then
-		return { kind = "spell", spell = Core.spellName(foodSpell), icon = ns.ICON_FOOD, text = string.format("Stok için yemek yap (%d)", haveF) }
+		return { kind = "spell", spell = Core.spellName(foodSpell), icon = ns.ICON_FOOD, text = string.format(L("Stok için yemek yap (%d)", "Conjure food for stock (%d)"), haveF) }
 	end
 
 	-- 5. waiting on someone
@@ -1407,16 +1415,17 @@ computeAction = function()
 	for _, e in ipairs(queue) do
 		if e.state == "grouped" and e.dest and e.dest == here and not e.ported then
 			return { kind = "idle", icon = ns.DEST[e.dest].icon,
-				text = e.short .. " " .. ns.DEST[e.dest].name .. " istiyor: zaten bu şehirdesin" }
+				text = string.format(L("%s %s istiyor: zaten bu şehirdesin", "%s wants %s: you are already in this city"), e.short, ns.DEST[e.dest].name) }
 		end
 		if e.state == "grouped" and e.dest and not e.ported and not far(e) and tipNeeded(e) then
-			return { kind = "idle", icon = ns.ICON_TRADE, text = "Tip bekleniyor: " .. e.short }
+			return { kind = "idle", icon = ns.ICON_TRADE, text = L("Tip bekleniyor: ", "Waiting for the tip: ") .. e.short }
 		end
 		if e.state == "grouped" and e.portal and not e.dest and not e.ported then
-			return { kind = "idle", icon = ns.ICON_IDLE, text = "Hedef bekleniyor: " .. e.short }
+			return { kind = "idle", icon = ns.ICON_IDLE, text = L("Hedef bekleniyor: ", "Waiting for the city: ") .. e.short }
 		end
 	end
-	return { kind = "idle", icon = ns.ICON_IDLE, text = #queue > 0 and "Müşteri gruba bekleniyor..." or "Hazır, istek bekleniyor" }
+	return { kind = "idle", icon = ns.ICON_IDLE, text = #queue > 0 and L("Müşteri gruba bekleniyor...", "Waiting for the customer to join...")
+		or L("Hazır, istek bekleniyor", "Ready, waiting for requests") }
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -1483,16 +1492,17 @@ end
 
 function Core.advertise(remote)
 	if lastAd and now() - lastAd < 30 then
-		Print(string.format("Reklamı tekrar yapmak için %d sn bekle.", 30 - math.floor(now() - lastAd)))
+		Print(string.format(L("Reklamı tekrar yapmak için %d sn bekle.", "Wait %d s before sending the advert again."), 30 - math.floor(now() - lastAd)))
 		return
 	end
 	if db.sellPortals and Core.runeCount() == 0 then
-		Print("|cffff4040Rune of Portals bitti: reklam gönderilmedi (portal satıyor). Rune al ya da Ayarlar'da Portal'ı kapat.|r")
+		Print("|cffff4040" .. L("Rune of Portals bitti: reklam gönderilmedi (portal satıyor). Rune al ya da Ayarlar'da Portal'ı kapat.",
+			"Out of Rune of Portals: advert not sent (it sells portals). Buy runes or turn Portal off in Settings.") .. "|r")
 		return
 	end
 	local text = Core.adText(remote)
 	if #text > 255 then
-		Print("Reklam 255 karakterden uzun, Reklam sekmesinden kısalt.")
+		Print(L("Reklam 255 karakterden uzun, Reklam sekmesinden kısalt.", "The advert is longer than 255 characters, shorten it on the Advert tab."))
 		return
 	end
 	local ch = db.adChannel or "trade"
@@ -1502,7 +1512,8 @@ function Core.advertise(remote)
 	else
 		local id = channelId(ch)
 		if not id then
-			Print("Kanal bulunamadı: " .. ch .. " (şehirde misin? Ayarlardan kanalı değiştirebilirsin).")
+			Print(L("Kanal bulunamadı: ", "Channel not found: ") .. ch
+				.. L(" (şehirde misin? Ayarlardan kanalı değiştirebilirsin).", " (are you in a city? You can change the channel in Settings)."))
 			return
 		end
 		ok = sendNow(text, "CHANNEL", id)
@@ -1573,7 +1584,7 @@ local function closeQuietWhispers()
 			local busy = (typing and typing.chatFrame == f) or (f.IsMouseOver and f:IsMouseOver())
 			if t - last >= delay and not busy then
 				tabSeen[f] = nil
-				log("Fısıltı sekmesi kapat: FCF_Close " .. target)
+				log(L("Fısıltı sekmesi kapat: FCF_Close ", "Close whisper tab: FCF_Close ") .. target)
 				pcall(FCF_Close, f)
 			end
 		elseif f then
@@ -1595,25 +1606,26 @@ function Core.db() return db end
 
 function Core.setEnabled(on)
 	db.enabled = on and true or false
-	log("Servis " .. (db.enabled and "açık" or "kapalı"))
+	log(db.enabled and L("Servis açık", "Service on") or L("Servis kapalı", "Service off"))
 	if db.enabled then
 		local _, list = Core.knownDests()
 		if #list == 0 and not Core.knownRank(ns.CONJURE_WATER) then
-			Print("Uyarı: bu karakter portal ya da su büyüsü bilmiyor.")
+			Print(L("Uyarı: bu karakter portal ya da su büyüsü bilmiyor.", "Warning: this character knows no portal or water spell."))
 		end
 		if db.citiesOnly and not Core.inCity() then
-			Print("Servis açık. Genel kanallar yalnızca ana şehirlerde dinlenir (fısıltılar her yerde).")
+			Print(L("Servis açık. Genel kanallar yalnızca ana şehirlerde dinlenir (fısıltılar her yerde).",
+				"Service on. Public channels are only watched in capital cities (whispers everywhere)."))
 		else
-			Print("Servis AÇIK. İstekler dinleniyor.")
+			Print(L("Servis AÇIK. İstekler dinleniyor.", "Service ON. Listening for requests."))
 		end
 		local runes = Core.runeCount()
 		if db.sellPortals and runes <= ns.RUNE_WARN then
-			Print("|cffff4040" .. (runes == 0 and "Rune of Portals yok: portal istekleri alınmayacak."
-				or string.format("Rune of Portals az: %d kaldı.", runes)) .. "|r")
+			Print("|cffff4040" .. (runes == 0 and L("Rune of Portals yok: portal istekleri alınmayacak.", "No Rune of Portals: portal requests will not be taken.")
+				or string.format(L("Rune of Portals az: %d kaldı.", "Rune of Portals low: %d left."), runes)) .. "|r")
 		end
 		Core.onRoster()
 	else
-		Print("Servis KAPALI.")
+		Print(L("Servis KAPALI.", "Service OFF."))
 	end
 	changed()
 end
@@ -1633,12 +1645,16 @@ frame:SetScript("OnEvent", function(_, event, ...)
 	local fn = handlers[event]
 	if not fn then return end
 	local ok, err = pcall(fn, ...)
-	if not ok then Print("Hata (" .. event .. "): " .. tostring(err)) end
+	if not ok then Print(L("Hata (", "Error (") .. event .. "): " .. tostring(err)) end
 end)
 
 local function start()
 	PortalForeverDB = type(PortalForeverDB) == "table" and PortalForeverDB or {}
 	db = PortalForeverDB
+	-- interface language: settings saved before 0.4.0 (the addon was Turkish only) keep Turkish, a new install is English
+	if db.lang ~= "en" and db.lang ~= "tr" then db.lang = next(db) and "tr" or "en" end
+	ns.lang = db.lang
+	ns.setBindingNames()
 	-- before 0.3.1 the gift threshold was in silver only
 	if db.bonusMinCopper == nil and tonumber(db.bonusMin) then db.bonusMinCopper = math.floor(db.bonusMin * 100) end
 	db.bonusMin = nil
@@ -1672,11 +1688,11 @@ local function start()
 	on("CHAT_MSG_YELL", function(text, sender) if db.listenSay then onPublic(text, sender, "Yell") end end)
 	on("CHAT_MSG_WHISPER", function(text, sender)
 		noteWhisper(sender)
-		if db.listenWhisper then onDirect(text, sender, "Fısıltı") end
+		if db.listenWhisper then onDirect(text, sender, L("Fısıltı", "Whisper")) end
 	end)
 	on("CHAT_MSG_WHISPER_INFORM", function(_, target) noteWhisper(target) end)
 	local function groupChat(text, sender)
-		if not isMe(sender) then onDirect(text, sender, "Grup") end
+		if not isMe(sender) then onDirect(text, sender, L("Grup", "Group")) end
 	end
 	on("CHAT_MSG_PARTY", groupChat)
 	on("CHAT_MSG_PARTY_LEADER", groupChat)
@@ -1690,8 +1706,9 @@ local function start()
 		if addon ~= ADDON then return end
 		local before = {}
 		for i = math.max(1, #(db.log or {}) - 3), #(db.log or {}) do before[#before + 1] = db.log[i] end
-		log("ENGELLENDİ (" .. event .. "): " .. tostring(fn))
-		Print("Oyun şu işlemi engelledi: " .. tostring(fn) .. " (bu satırların ekran görüntüsünü at). Hemen önce:")
+		log(L("ENGELLENDİ (", "BLOCKED (") .. event .. "): " .. tostring(fn))
+		Print(L("Oyun şu işlemi engelledi: ", "The game blocked this call: ") .. tostring(fn)
+			.. L(" (bu satırların ekran görüntüsünü at). Hemen önce:", " (send a screenshot of these lines). Just before:"))
 		for _, line in ipairs(before) do Print("  " .. line) end
 	end
 	on("ADDON_ACTION_FORBIDDEN", function(...) blocked("FORBIDDEN", ...) end)
@@ -1704,10 +1721,12 @@ local function start()
 		local afk = Core.isAfk()
 		if afk == wasAfk then return end
 		wasAfk = afk
-		log(afk and "AFK oldun: servis duraklatıldı" or "AFK bitti: servis devam ediyor")
+		log(afk and L("AFK oldun: servis duraklatıldı", "You went AFK: service paused")
+			or L("AFK bitti: servis devam ediyor", "AFK over: service goes on"))
 		if db.enabled then
-			Print(afk and "AFK: yeni istekler alınmıyor, kimse davet edilmiyor. Hareket edince devam eder."
-				or "Geri döndün: istekler yine dinleniyor.")
+			Print(afk and L("AFK: yeni istekler alınmıyor, kimse davet edilmiyor. Hareket edince devam eder.",
+					"AFK: no new requests taken, nobody is invited. Goes on when you move.")
+				or L("Geri döndün: istekler yine dinleniyor.", "Welcome back: listening for requests again."))
 		end
 		changed()
 	end)
@@ -1753,7 +1772,8 @@ local function start()
 					-- the game allows the removal only from a click: the next key press does it (Core.kickDue)
 					if not e.kickDue then
 						e.kickDue = true
-						log("Çıkarma zamanı: " .. tostring(e.short) .. " (sıradaki tuş basışında)")
+						log(L("Çıkarma zamanı: ", "Time to remove: ") .. tostring(e.short)
+							.. L(" (sıradaki tuş basışında)", " (on the next key press)"))
 						dirty = true
 					end
 				else
@@ -1768,11 +1788,12 @@ local function start()
 		closeQuietWhispers()
 	end)
 
-	log("Giriş: Portal Forever " .. tostring(ns.VERSION) .. (db.enabled and ", servis açık" or ""))
+	log(L("Giriş: Portal Forever ", "Login: Portal Forever ") .. tostring(ns.VERSION) .. (db.enabled and L(", servis açık", ", service on") or ""))
 	C_Timer.After(5, function() runesReady = true; Core.checkRunes() end) -- the bags read empty for a moment at login
 	if ns.UI and ns.UI.init then ns.UI.init(db) end
 	if db.enabled then Core.onRoster() end
-	Print("yüklendi. /pf ile pencereyi aç, /pf help komutlar." .. (db.enabled and " Servis AÇIK." or ""))
+	Print(L("yüklendi. /pf ile pencereyi aç, /pf help komutlar.", "loaded. /pf opens the window, /pf help lists the commands.")
+		.. (db.enabled and L(" Servis AÇIK.", " Service ON.") or ""))
 end
 
 on("PLAYER_LOGIN", start)
@@ -1780,21 +1801,29 @@ on("PLAYER_LOGIN", start)
 -- ---------------------------------------------------------------------------------------------
 -- Slash commands
 
-local HELP = {
-	"/pf  pencereyi aç/kapat",
-	"/pf on | off  servisi aç/kapat",
-	"/pf ad  reklamı kanala gönder",
-	"/pf ad2  mahsur oyuncu reklamını gönder (hearthstone'u olmayana scroll ile gidersin)",
-	"/pf bar  tek tuş çubuğunu gizle / göster",
-	"/pf stats [reset]  kazanç ve portal sayısı",
-	"/pf config  ayarlar",
-	"/pf ignore <isim> | unignore <isim>",
-	"/pf clear  sırayı temizle",
-	"/pf harf  ş ğ ı harflerini aç/kapat (kutucuk görünüyorsa kapalı kalsın)",
-	"/pf test <mesaj>  bir mesajın nasıl algılanacağını dene",
-	"/pf log [sayı | clear]  addonun son yaptıkları (davet, trade, tuş...); oyun bir işlemi engellerse buraya bak",
-	"Tek tuş: Esc > Key Bindings > Portal Forever, ya da makro: /click PortalForeverActionButton",
-}
+-- built when asked, so the lines are in the interface language (known only after login)
+local function helpLines()
+	return {
+		L("/pf  pencereyi aç/kapat", "/pf  open/close the window"),
+		L("/pf on | off  servisi aç/kapat", "/pf on | off  turn the service on/off"),
+		L("/pf ad  reklamı kanala gönder", "/pf ad  send the advert to the channel"),
+		L("/pf ad2  mahsur oyuncu reklamını gönder (hearthstone'u olmayana scroll ile gidersin)",
+			"/pf ad2  send the stuck player advert (you go to someone without a hearthstone with the scroll)"),
+		L("/pf bar  tek tuş çubuğunu gizle / göster", "/pf bar  hide / show the one-key bar"),
+		L("/pf stats [reset]  kazanç ve portal sayısı", "/pf stats [reset]  earnings and portal count"),
+		L("/pf config  ayarlar", "/pf config  settings"),
+		L("/pf ignore <isim> | unignore <isim>", "/pf ignore <name> | unignore <name>"),
+		L("/pf clear  sırayı temizle", "/pf clear  clear the queue"),
+		L("/pf harf  ş ğ ı harflerini aç/kapat (kutucuk görünüyorsa kapalı kalsın)",
+			"/pf harf  turn the Turkish letters ş ğ ı on/off (leave off if you see boxes)"),
+		L("/pf lang en | tr  arayüz dili (İngilizce / Türkçe), /reload sonrası", "/pf lang en | tr  interface language (English / Turkish), after /reload"),
+		L("/pf test <mesaj>  bir mesajın nasıl algılanacağını dene", "/pf test <message>  try how a message is understood"),
+		L("/pf log [sayı | clear]  addonun son yaptıkları (davet, trade, tuş...); oyun bir işlemi engellerse buraya bak",
+			"/pf log [count | clear]  what the addon did last (invite, trade, key...); look here when the game blocks a call"),
+		L("Tek tuş: Esc > Key Bindings > Portal Forever, ya da makro: /click PortalForeverActionButton",
+			"One key: Esc > Key Bindings > Portal Forever, or a macro: /click PortalForeverActionButton"),
+	}
+end
 
 SLASH_PORTALFOREVER1 = "/pf"
 SLASH_PORTALFOREVER2 = "/portalforever"
@@ -1814,46 +1843,64 @@ SlashCmdList.PORTALFOREVER = function(input)
 		Core.advertise(true)
 	elseif cmd == "bar" then
 		db.ui.barHidden = not db.ui.barHidden
-		if db.ui.barHidden then Print("Çubuk bu oturum için gizlendi.") else Print(db.enabled and "Çubuk gösteriliyor." or "Çubuk servis açıkken görünür (/pf on).") end
+		if db.ui.barHidden then
+			Print(L("Çubuk bu oturum için gizlendi.", "Bar hidden for this session."))
+		else
+			Print(db.enabled and L("Çubuk gösteriliyor.", "Bar shown.") or L("Çubuk servis açıkken görünür (/pf on).", "The bar shows while the service is on (/pf on)."))
+		end
 		changed()
 	elseif cmd == "log" then
 		if rest:lower() == "clear" then
 			db.log = {}
-			Print("Günlük temizlendi.")
+			Print(L("Günlük temizlendi.", "Log cleared."))
 		else
 			local list = db.log or {}
 			local n = math.max(1, math.min(tonumber(rest) or 20, #list))
-			Print("Son " .. math.min(n, #list) .. " / " .. #list .. " satır (hepsi: SavedVariables\\PortalForever.lua, /reload sonrası):")
+			Print(string.format(L("Son %d / %d satır (hepsi: SavedVariables\\PortalForever.lua, /reload sonrası):",
+				"Last %d / %d lines (all: SavedVariables\\PortalForever.lua, after /reload):"), math.min(n, #list), #list))
 			for i = math.max(1, #list - n + 1), #list do Print("  " .. list[i]) end
 		end
 	elseif cmd == "stats" then
 		if rest:lower() == "reset" then
 			Core.resetStats()
-			Print("İstatistikler sıfırlandı.")
+			Print(L("İstatistikler sıfırlandı.", "Stats reset."))
 		end
 		Print(Core.statsLine())
 	elseif cmd == "config" or cmd == "ayar" or cmd == "ayarlar" then
 		if ns.UI then ns.UI.showSettings() end
 	elseif cmd == "ignore" and rest ~= "" then
 		db.ignore[rest:lower()] = true
-		Print(rest .. " yok sayılıyor.")
+		Print(rest .. L(" yok sayılıyor.", " is ignored."))
 	elseif cmd == "unignore" and rest ~= "" then
 		db.ignore[rest:lower()] = nil
-		Print(rest .. " artık yok sayılmıyor.")
+		Print(rest .. L(" artık yok sayılmıyor.", " is no longer ignored."))
 	elseif cmd == "harf" then
 		db.realLetters = not db.realLetters
 		ns.realLetters = db.realLetters
-		Print(db.realLetters and "Türkçe harfler (ş ğ ı) olduğu gibi gösterilecek. Kutucuk görürsen tekrar /pf harf yaz."
-			or "ş ğ ı harfleri s g i olarak gösterilecek.")
-		Print("Pencerelerin tamamı /reload sonrası güncellenir.")
+		Print(db.realLetters and L("Türkçe harfler (ş ğ ı) olduğu gibi gösterilecek. Kutucuk görürsen tekrar /pf harf yaz.",
+				"Turkish letters (ş ğ ı) will be shown as they are. If you see boxes, type /pf harf again.")
+			or L("ş ğ ı harfleri s g i olarak gösterilecek.", "The letters ş ğ ı will be shown as s g i."))
+		Print(L("Pencerelerin tamamı /reload sonrası güncellenir.", "All windows update after /reload."))
+	elseif cmd == "lang" then
+		local want = rest:lower()
+		if want == "en" or want == "tr" then
+			db.lang = want
+			-- said in the new language (ns.lang itself changes only after /reload)
+			Print(want == "tr" and "Arayüz dili: Türkçe. Uygulamak için /reload yaz."
+				or "Interface language: English. Type /reload to apply.")
+		else
+			Print(L("Arayüz dili: ", "Interface language: ") .. ((db.lang == "tr") and L("Türkçe", "Turkish") or L("İngilizce", "English"))
+				.. L(". Değiştirmek için: /pf lang en | tr", ". To change it: /pf lang en | tr"))
+		end
 	elseif cmd == "clear" then
 		Core.clear()
-		Print("Sıra temizlendi.")
+		Print(L("Sıra temizlendi.", "Queue cleared."))
 	elseif cmd == "test" then
 		local pub = P.parse(rest, false, parseKnown())
 		local dir = P.parse(rest, true, parseKnown())
-		Print("Genel kanal: " .. (pub and P.describe(pub, false) or "algılanmadı") .. "  |  Fısıltı: " .. (dir and P.describe(dir, false) or "algılanmadı"))
+		Print(L("Genel kanal: ", "Public channel: ") .. (pub and P.describe(pub, not ns.isTr()) or L("algılanmadı", "not understood"))
+			.. L("  |  Fısıltı: ", "  |  Whisper: ") .. (dir and P.describe(dir, not ns.isTr()) or L("algılanmadı", "not understood")))
 	else
-		for _, line in ipairs(HELP) do Print(line) end
+		for _, line in ipairs(helpLines()) do Print(line) end
 	end
 end
