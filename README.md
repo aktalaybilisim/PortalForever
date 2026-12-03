@@ -323,6 +323,11 @@ Open it with `/pf`, from the addon menu next to the minimap, with a key binding,
 Portal Forever. That page has the logo, buttons that open a tab of this window (Settings, Sales, Portals, Advert,
 Messages) and a button that turns the service on or off.
 
+**Minimap icon.** The Portal Forever icon sits on the edge of the minimap:
+- left click opens or closes this window, right click opens the Settings tab;
+- **Ctrl + left click** hides the icon; **Minimap icon** on the Settings tab or `/pf minimap` brings it back;
+- drag it to move it round the minimap.
+
 <p align="center"><img src="media/shot_minimap.png" alt="Portal Forever in the addon menu next to the minimap"></p>
 
 The pictures show the Turkish interface (the English one has the same layout); player names are blurred.
@@ -386,6 +391,7 @@ There are two adverts:
 | `/pf ad` | Send the advert |
 | `/pf ad2` | Send the stuck-player advert |
 | `/pf bar` | Hide or show the bar |
+| `/pf minimap` | Hide or show the minimap icon (Ctrl + left click on the icon hides it too) |
 | `/pf stats` | Earnings and portal count; `/pf stats reset` clears them |
 | `/pf config` | Open the Settings tab |
 | `/pf ignore <name>` / `/pf unignore <name>` | Ignore a player, or stop ignoring them |

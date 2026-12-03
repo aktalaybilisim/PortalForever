@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Minimap icon:** left click opens or closes the window, right click opens Settings, Ctrl + left click hides it,
+  drag moves it. **Minimap icon** on the Settings tab or `/pf minimap` brings it back.
 - **Reagent Economy (WoW Forever Legacy talent):** with 0 Runes of Portals the addon now checks whether the portal
   spell can still be cast. If it can, portal requests, the advert and the one-key button go on, and the window shows
   "Rune of Portals: 0 (not needed)". If the talent stops working (it can after a death, until a relog), a red

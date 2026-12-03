@@ -32,6 +32,9 @@ date = os.date
 CreateFrame = function(_, name) local f = frameStub(); if not handlers.frame then handlers.frame = f end; if name then _G[name] = f end; return f end
 CreateFont = function() return frameStub() end
 UIParent = frameStub()
+Minimap = frameStub()
+local ctrlDown = false
+IsControlKeyDown = function() return ctrlDown end
 GameTooltip = frameStub()
 UISpecialFrames = {}
 tinsert = table.insert
@@ -358,4 +361,26 @@ do
 	DEFAULT_CHAT_FRAME.AddMessage = addMessage
 	runes = 21; Core.checkRunes()
 	Core.clear()
+end
+-- the minimap icon: shown, a click opens the window, Ctrl+left click hides it, /pf minimap brings it back
+do
+	local mb = _G.PortalForeverMinimapButton
+	if not mb then error("minimap: no icon") end
+	print("  minimap icon shown: " .. tostring(mb._shown))
+	if not mb._shown then error("minimap: the icon should show by default") end
+	local main = _G.PortalForeverMain
+	main:Hide()
+	mb._OnClick(mb, "LeftButton")
+	print("  click: window shown=" .. tostring(main._shown))
+	if not main._shown then error("minimap: a left click should open the window") end
+	mb._OnClick(mb, "LeftButton")
+	if main._shown then error("minimap: a second left click should close the window") end
+	ctrlDown = true
+	mb._OnClick(mb, "LeftButton")
+	ctrlDown = false
+	print("  ctrl+click: icon shown=" .. tostring(mb._shown) .. " saved hidden=" .. tostring(db.ui.minimapHidden))
+	if mb._shown or not db.ui.minimapHidden or main._shown then error("minimap: Ctrl+left click should only hide the icon") end
+	SlashCmdList.PORTALFOREVER("minimap")
+	print("  /pf minimap: icon shown=" .. tostring(mb._shown))
+	if not mb._shown or db.ui.minimapHidden then error("minimap: /pf minimap should bring the icon back") end
 end

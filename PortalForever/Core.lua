@@ -1996,6 +1996,8 @@ local function helpLines()
 		L("/pf ad2  mahsur oyuncu reklamını gönder (hearthstone'u olmayana scroll ile gidersin)",
 			"/pf ad2  send the stuck player advert (you go to someone without a hearthstone with the scroll)"),
 		L("/pf bar  tek tuş çubuğunu gizle / göster", "/pf bar  hide / show the one-key bar"),
+		L("/pf minimap  minimap simgesini gizle / göster (Ctrl + sol tık da gizler)",
+			"/pf minimap  hide / show the minimap icon (Ctrl + left click hides it too)"),
 		L("/pf stats [reset]  kazanç ve portal sayısı", "/pf stats [reset]  earnings and portal count"),
 		L("/pf config  ayarlar", "/pf config  settings"),
 		L("/pf ignore <isim> | unignore <isim>", "/pf ignore <name> | unignore <name>"),
@@ -2041,6 +2043,11 @@ SlashCmdList.PORTALFOREVER = function(input)
 		else
 			Print(db.enabled and L("Çubuk gösteriliyor.", "Bar shown.") or L("Çubuk servis açıkken görünür (/pf on).", "The bar shows while the service is on (/pf on)."))
 		end
+		changed()
+	elseif cmd == "minimap" or cmd == "icon" then
+		if ns.UI and ns.UI.setMinimapShown then ns.UI.setMinimapShown(db.ui.minimapHidden and true or false) end
+		Print(db.ui.minimapHidden and L("Minimap simgesi gizlendi.", "Minimap icon hidden.")
+			or L("Minimap simgesi gösteriliyor.", "Minimap icon shown."))
 		changed()
 	elseif cmd == "log" then
 		if rest:lower() == "clear" then

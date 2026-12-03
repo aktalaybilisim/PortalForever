@@ -313,6 +313,11 @@ ayarlanır.
 açılır. O sayfada logo, bu pencerenin sekmelerini açan butonlar (Ayarlar, Satış, Portallar, Reklam, Mesajlar) ve
 servisi açıp kapatan bir buton var.
 
+**Minimap simgesi.** Portal Forever simgesi haritanın kenarında durur:
+- sol tık bu pencereyi açar ya da kapatır, sağ tık Ayarlar sekmesini açar;
+- **Ctrl + sol tık** simgeyi gizler; Ayarlar sekmesindeki **Minimap simgesi** ya da `/pf minimap` geri getirir;
+- sürükleyerek haritanın çevresinde taşınır.
+
 <p align="center"><img src="media/shot_minimap.png" alt="Harita yanındaki addon menüsünde Portal Forever"></p>
 
 Resimlerdeki oyuncu isimleri bulanıklaştırılmıştır.
@@ -376,6 +381,7 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 | `/pf ad` | Reklamı gönderir |
 | `/pf ad2` | Mahsur oyuncu reklamını gönderir |
 | `/pf bar` | Çubuğu gizler ya da gösterir |
+| `/pf minimap` | Minimap simgesini gizler ya da gösterir (simgeye Ctrl + sol tık da gizler) |
 | `/pf stats` | Kazanç ve portal sayısı; `/pf stats reset` sıfırlar |
 | `/pf config` | Ayarlar sekmesini açar |
 | `/pf ignore <isim>` / `/pf unignore <isim>` | Bir oyuncuyu yok sayar ya da yok saymayı bırakır |

@@ -1551,8 +1551,18 @@ local function buildSettingsPage(p)
 	check(p, L("Tek tuş çubuğunu göster", "Show the one-key bar"), 0, -294, nil,
 		function() return not db.ui.barHidden end, function(v) db.ui.barHidden = not v end)
 	-- the font letters matter only for the Turkish texts: greyed out in English
-	local letters = check(p, L("Türkçe harfler (ş ğ ı) - /reload gerekir", "Turkish letters (ş ğ ı) - needs /reload"), 0, -318, nil,
+	local letters = check(p, L("Türkçe harfler (ş ğ ı)", "Turkish letters (ş ğ ı)"), 0, -318, nil,
 		function() return db.realLetters end, function(v) db.realLetters = v end)
+	letters:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		tipLine(L("Oyun fontunda kutucuk görünüyorsa kapalı bırakın. /reload gerekir.",
+			"Leave off if the game font shows boxes. Needs /reload."), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	letters:SetScript("OnLeave", hideTip)
+	-- the minimap icon, under the language button (Ctrl+left click on the icon hides it too)
+	check(p, L("Minimap simgesi", "Minimap icon"), 206, -318, nil,
+		function() return not db.ui.minimapHidden end, function(v) UI.setMinimapShown(v) end)
 	if not ns.isTr() then
 		letters:Disable()
 		letters:SetAlpha(0.5)
@@ -1941,6 +1951,75 @@ function UI.openOptions()
 	return false
 end
 
+-- The minimap icon: left click opens/closes the window, right click the Settings tab, Ctrl+left click hides it
+-- (Settings or /pf minimap bring it back), drag moves it round the minimap.
+local minimapButton
+local function placeMinimapButton()
+	local angle = math.rad(tonumber(db.ui.minimapAngle) or 200)
+	local radius = (Minimap:GetWidth() or 140) / 2 + 6
+	minimapButton:ClearAllPoints()
+	minimapButton:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+end
+
+function UI.setMinimapShown(on)
+	db.ui.minimapHidden = (not on) and true or nil
+	if minimapButton then minimapButton:SetShown(on and true or false) end
+end
+
+local function buildMinimapButton()
+	if not Minimap then return end
+	local b = CreateFrame("Button", "PortalForeverMinimapButton", Minimap)
+	minimapButton = b
+	b:SetSize(31, 31)
+	b:SetFrameStrata("MEDIUM")
+	b:SetFrameLevel(8)
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b:RegisterForDrag("LeftButton")
+	b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+	local icon = b:CreateTexture(nil, "BACKGROUND")
+	icon:SetTexture(ns.LOGO)
+	icon:SetSize(21, 21)
+	icon:SetPoint("CENTER")
+	local ring = b:CreateTexture(nil, "OVERLAY")
+	ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	ring:SetSize(53, 53)
+	ring:SetPoint("TOPLEFT")
+	local function follow()
+		local mx, my = Minimap:GetCenter()
+		local cx, cy = GetCursorPosition()
+		local scale = Minimap:GetEffectiveScale()
+		db.ui.minimapAngle = math.deg(math.atan2(cy / scale - my, cx / scale - mx))
+		placeMinimapButton()
+	end
+	b:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", follow) end)
+	b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+	b:SetScript("OnClick", function(_, mouse)
+		if mouse == "LeftButton" and IsControlKeyDown and IsControlKeyDown() then
+			hideTip()
+			UI.setMinimapShown(false)
+			Core.changed()
+			ns.Print(L("Minimap simgesi gizlendi. Geri getirmek için: /pf minimap ya da Ayarlar sekmesi.",
+				"Minimap icon hidden. To bring it back: /pf minimap or the Settings tab."))
+		elseif mouse == "RightButton" then
+			UI.showSettings()
+		else
+			UI.toggle()
+		end
+	end)
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		GameTooltip:AddLine("Portal Forever", 1, 0.82, 0)
+		tipLine(L("Sol tık: pencereyi aç/kapat", "Left click: open/close the window"), 1, 1, 1)
+		tipLine(L("Sağ tık: ayarlar", "Right click: settings"), 1, 1, 1)
+		tipLine(L("Ctrl + sol tık: simgeyi gizle", "Ctrl + left click: hide the icon"), 1, 1, 1)
+		tipLine(L("Sürükle: simgeyi taşı", "Drag: move the icon"), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", hideTip)
+	placeMinimapButton()
+	b:SetShown(not db.ui.minimapHidden)
+end
+
 function UI.init(savedDb)
 	db = savedDb
 	Core = ns.Core
@@ -1948,6 +2027,7 @@ function UI.init(savedDb)
 	buildBar()
 	buildMain()
 	buildOptionsPanel()
+	buildMinimapButton()
 	UI.applyAction()
 end
 
