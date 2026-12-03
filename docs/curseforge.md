@@ -23,7 +23,7 @@ press next. Every spell and every trade is still your own key press, as the game
   whether to blacklist them. A blacklisted player who whispers again is told why; a tip in a trade clears it.
 - **Housekeeping**: served players are removed from the group with your next key press, quiet whisper tabs are
   closed, the service pauses while you are AFK, and you are warned when your Runes of Portals run low (at 2 and at 1, in the middle of the screen with a sound). Out of runes, portal requests and the advert stop
-  while water and food go on. With the Legacy talent Reagent Economy the portals need no rune: the addon sees that the spell can still be cast and keeps selling portals.
+  while water and food go on. With the Legacy talent Reagent Economy the portals need no rune: the addon sees that the spell can still be cast and keeps selling portals. The bar and the window hide in combat.
 - **Adverts**: a ready advert with clickable portal links and your water and food level ("+ lvl 55 water & food"), a reminder when it is time for the next one, and a
   second advert for stuck players.
 
@@ -38,7 +38,7 @@ press. Portal Forever never does those by itself, and it never sends public chat
 2. Bind a key to **Next action** in Esc > Key Bindings > Portal Forever.
 3. Stand in a capital, click the horn under the bar to advertise, and press your key when the bar says so.
 
-`/pf` opens the window, `/pf help` lists the commands. The interface is in English and Turkish (`/pf lang en`,
+`/pf` or the minimap icon opens the window, `/pf help` lists the commands. The interface is in English and Turkish (`/pf lang en`,
 `/pf lang tr`). All whispers to players are templates you can edit on the Messages tab.
 
 ## Feedback
@@ -72,7 +72,7 @@ tuşu söyler. Oyunun kuralı gereği her büyü ve her takas yine sizin tuşunu
   diye sorulur. Kara listedeki tekrar fısıldayınca nedeni söylenir; trade'de tip verirse listeden çıkar.
 - **Düzen**: hizmeti biten oyuncu sonraki tuşunuzla gruptan çıkarılır, sessiz fısıltı sekmeleri kapanır, AFK iken
   hizmet durur, Rune of Portals azalınca (2 ve 1 kaldığında) ekranın ortasında sesli uyarı çıkar. Rune bitince portal
-  istekleri ve reklam durur, su ve yemek satışı sürer. Legacy yeteneği Reagent Economy ile portallar rune istemez: eklenti büyünün yapılabildiğini görür ve portal satmaya devam eder.
+  istekleri ve reklam durur, su ve yemek satışı sürer. Legacy yeteneği Reagent Economy ile portallar rune istemez: eklenti büyünün yapılabildiğini görür ve portal satmaya devam eder. Savaşta çubuk ve pencere gizlenir.
 - **Reklam**: tıklanabilir portal bağlantılı, su ve yemek seviyesini söyleyen ("+ lvl 55 water & food") hazır reklam, sıradaki reklamın vakti gelince hatırlatma ve takılan
   oyuncular için ikinci bir reklam.
 
@@ -87,7 +87,7 @@ verir. Portal Forever bunları kendiliğinden yapmaz ve tıklamanız olmadan gen
 2. Esc > Key Bindings > Portal Forever altından **Sıradaki işlem**'e tuş atayın.
 3. Bir başkentte durun, reklam için çubuğun altındaki boruya tıklayın, çubuk söyleyince tuşunuza basın.
 
-`/pf` pencereyi açar, `/pf help` komutları listeler. Arayüz Türkçe ve İngilizcedir (`/pf lang tr`, `/pf lang en`).
+`/pf` ya da minimap simgesi pencereyi açar, `/pf help` komutları listeler. Arayüz Türkçe ve İngilizcedir (`/pf lang tr`, `/pf lang en`).
 Oyunculara giden bütün fısıltılar Mesajlar sekmesinden değiştirilebilen şablonlardır.
 
 ### Geri bildirim
