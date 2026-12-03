@@ -240,16 +240,22 @@ IsSpellKnown, db.sellWater, db.sellFood = knownBefore, sw, sf
 print("  ad: " .. Core.fill(db.msg.ad))
 -- the blacklist: a portal customer who leaves without a tip, then whispers again; a tip in a trade clears it
 Core.clear()
-db.tipFirst, db.blacklistOn = false, true
+db.tipFirst, db.blacklistAsk = false, true
 db.blacklist = {}
+local popups = {}
+StaticPopup_Show = function(which, a1, a2, data) popups[#popups + 1] = { which = which, name = a1, data = data } end
 Core.handleRequest("Ali", P.parse("port to og pls", true, Core.knownDests()), "Whisper", true)
 handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417)
 local unitExists = UnitExists
 UnitExists = function() return false end
 Core.onRoster()
 UnitExists = unitExists
-print("  blacklisted: " .. tostring(Core.isBlacklisted("ali")) .. "  queue: " .. #Core.queue)
-if not Core.isBlacklisted("ali") then error("blacklist: Ali should be blacklisted") end
+print("  left without a tip, blacklisted: " .. tostring(Core.isBlacklisted("ali")) .. "  popups: " .. #popups
+	.. (popups[1] and ("  (" .. popups[1].which .. " " .. tostring(popups[1].name) .. ")") or ""))
+if Core.isBlacklisted("ali") or #popups ~= 1 then error("blacklist: expected a question, not a blacklisting") end
+StaticPopupDialogs[popups[1].which].OnAccept(nil, popups[1].data) -- "Kara listeye al"
+print("  after Blacklist: " .. tostring(Core.isBlacklisted("ali")))
+if not Core.isBlacklisted("ali") then error("blacklist: the popup's yes should blacklist") end
 local before2 = #sent
 handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "inv pls sw", "Ali")
 handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "inv", "Ali")
@@ -266,8 +272,8 @@ Core.queue[1].served = true
 UnitExists = function() return false end
 Core.onRoster()
 UnitExists = unitExists
-print("  tipped and left, blacklisted: " .. tostring(Core.isBlacklisted("veli")))
-if Core.isBlacklisted("veli") then error("blacklist: a tipping customer was blacklisted") end
+print("  tipped and left, blacklisted: " .. tostring(Core.isBlacklisted("veli")) .. "  popups: " .. #popups)
+if Core.isBlacklisted("veli") or #popups ~= 1 then error("blacklist: a tipping customer was asked about") end
 -- Ali comes back and tips in a trade: off the blacklist
 local money = 0
 GetMoney = function() return money end

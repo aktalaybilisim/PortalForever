@@ -1447,6 +1447,34 @@ function UI.askReload(lang)
 	StaticPopup_Show("PORTALFOREVER_RELOAD")
 end
 
+-- A customer left without a tip: a popup asks whether to blacklist them. More of them wait their turn, one popup
+-- at a time.
+local blackAsks = {}
+local function nextBlackAsk()
+	if not (StaticPopupDialogs and StaticPopup_Show) then return end
+	local item = table.remove(blackAsks, 1)
+	if not item then return end
+	StaticPopupDialogs.PORTALFOREVER_BLACKLIST = {
+		text = T(L("Portal Forever: %s tip vermeden gitti.\nKara listeye alınsın mı?",
+			"Portal Forever: %s left without a tip.\nPut them on the blacklist?")),
+		button1 = T(L("Kara listeye al", "Blacklist")),
+		button2 = T(L("Alma", "No")),
+		OnAccept = function(_, data) if data then Core.addBlacklist(data.key, data.name) end end,
+		OnHide = function() if C_Timer then C_Timer.After(0.2, nextBlackAsk) end end,
+		timeout = 0, whileDead = true, hideOnEscape = true,
+	}
+	StaticPopup_Show("PORTALFOREVER_BLACKLIST", item.name, nil, item)
+end
+
+function UI.askBlacklist(key, name)
+	for _, item in ipairs(blackAsks) do
+		if item.key == key then return end
+	end
+	blackAsks[#blackAsks + 1] = { key = key, name = name or key }
+	local shown = StaticPopup_Visible and StaticPopup_Visible("PORTALFOREVER_BLACKLIST")
+	if not shown then nextBlackAsk() end
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- Settings and Messages pages
 
@@ -1509,7 +1537,7 @@ local function buildSettingsPage(p)
 	for i, item in ipairs(channels) do check(p, item[2], x, -22 - (i - 1) * 26, item[1]) end
 
 	label(p, L("Yok sayılanlar ve kara liste", "Ignored and blacklist"), x, -158, F_HEAD)
-	check(p, L("Tip vermeden gideni kara listeye al", "Blacklist who leaves without a tip"), x, -174, "blacklistOn")
+	check(p, L("Tip vermeden gideni sor: kara listeye alayım mı?", "Ask about who leaves without a tip"), x, -174, "blacklistAsk")
 	main.ignored = at(text(p, F_SMALL), p, x, -201)
 	main.ignored:SetWidth(PAGE_W - x)
 	main.ignored:SetJustifyV("TOP")

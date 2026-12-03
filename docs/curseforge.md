@@ -19,8 +19,8 @@ press next. Every spell and every trade is still your own key press, as the game
 - **Tips**: counted from the trade, thanked by whisper, kept per day. A big tip can get water and food as a gift in
   the same trade.
 - **Finding you**: a raid target icon over your head and a map pin whispered to customers who are not next to you.
-- **Blacklist**: a player who takes a portal, water or food and leaves without a tip is blacklisted. When they
-  whisper again they are told why; a tip in a trade clears it.
+- **Blacklist**: when a player takes a portal, water or food and leaves without a tip, you are told and asked
+  whether to blacklist them. A blacklisted player who whispers again is told why; a tip in a trade clears it.
 - **Housekeeping**: served players are removed from the group with your next key press, quiet whisper tabs are
   closed, the service pauses while you are AFK, and you are warned when your Runes of Portals run low (at 2 and at 1, in the middle of the screen with a sound). Out of runes, portal requests and the advert stop
   while water and food go on.
@@ -68,8 +68,8 @@ tuşu söyler. Oyunun kuralı gereği her büyü ve her takas yine sizin tuşunu
 - **Bahşiş**: takastan sayılır, fısıltıyla teşekkür edilir, gün gün tutulur. Büyük bahşişe aynı takasta hediye su
   ve yemek verilebilir.
 - **Sizi bulmaları için**: başınızın üstünde raid işareti, yanınızda olmayan müşterilere fısıltıyla harita iğnesi.
-- **Kara liste**: portal, su ya da yemek alıp tip vermeden giden oyuncu kara listeye girer. Tekrar fısıldayınca
-  nedeni söylenir; trade'de tip verirse listeden çıkar.
+- **Kara liste**: portal, su ya da yemek alıp tip vermeden giden olunca size söylenir ve kara listeye alınsın mı
+  diye sorulur. Kara listedeki tekrar fısıldayınca nedeni söylenir; trade'de tip verirse listeden çıkar.
 - **Düzen**: hizmeti biten oyuncu sonraki tuşunuzla gruptan çıkarılır, sessiz fısıltı sekmeleri kapanır, AFK iken
   hizmet durur, Rune of Portals azalınca (2 ve 1 kaldığında) ekranın ortasında sesli uyarı çıkar. Rune bitince portal
   istekleri ve reklam durur, su ve yemek satışı sürer.

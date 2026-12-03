@@ -207,12 +207,14 @@ one-key button: the bar adds "+ remove: Ali" to whatever that press does, or say
 there is nothing else to press. A press that opens a trade with that same player never removes them. Most players
 leave by themselves before that. The row leaves the queue when they leave the group.
 
-**Blacklist.** A player who got a portal, water, food or a lockbox opened and leaves the group without a tip is put
-on the blacklist (chat says "Ali left without a tip: blacklisted"). Their requests in public chat are passed over.
+**Blacklist.** When a player who got a portal, water, food or a lockbox opened leaves the group without a tip, chat
+says "Ali left without a tip" and a popup asks **Blacklist** or **No**. Nobody is blacklisted without your yes. A
+blacklisted player's requests in public chat are passed over.
 When they whisper a request or ask the price, they get the **To a blacklisted player who whispers** message once
 every 10 minutes: "Sorry Ali, you left without a tip last time, so no service. A tip in a trade clears it." A tip
-from them in a trade takes them off the list. Turn it off with **Blacklist who leaves without a tip** on the
-Settings tab; `/pf black` shows the list, `/pf unblack <name>` forgives someone.
+from them in a trade takes them off the list. Turn the question off with **Ask about who leaves without a tip** on
+the Settings tab; `/pf black <name>` blacklists by hand, `/pf black` shows the list, `/pf unblack <name>` forgives
+someone.
 
 ---
 
@@ -411,7 +413,7 @@ All settings are saved per account in `PortalForeverDB`. The main defaults:
 | Portal links in the advert | on | Advert |
 | Stuck players / tip on arrival / price | on / on / "1g+ tip" | Advert |
 | Lockboxes / level | on / 125 | Settings |
-| Blacklist who leaves without a tip | on | Settings |
+| Ask about who leaves without a tip (blacklist?) | on | Settings |
 | On-screen alerts | on | Settings |
 | Mark myself (in a group, while the service is on) | on, star | Settings |
 | Close quiet whisper tabs after | 45 s, while the service is on | Settings |

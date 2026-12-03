@@ -203,12 +203,13 @@ bir sonraki basışınızla olur: çubuk o basışın işine "+ çıkar: Ali" ek
 Ali" yazar. Aynı oyuncuyla trade açan basış onu asla çıkarmaz. Çoğu oyuncu o zamana kadar kendisi ayrılır. Gruptan
 ayrılınca satırı sıradan silinir.
 
-**Kara liste.** Portal, su, yemek ya da kutu açma alıp tip vermeden gruptan ayrılan oyuncu kara listeye girer
-(sohbette "Ali tip vermeden gitti: kara listeye alındı" yazar). Genel kanaldaki istekleri atlanır. Fısıltıyla istek
+**Kara liste.** Portal, su, yemek ya da kutu açma alıp tip vermeden gruptan ayrılan olunca sohbette "Ali tip vermeden
+gitti" yazar ve bir pencere **Kara listeye al** / **Alma** diye sorar. Siz evet demeden kimse kara listeye girmez.
+Kara listedekinin genel kanaldaki istekleri atlanır. Fısıltıyla istek
 yaparsa ya da fiyat sorarsa 10 dakikada bir **Kara listedeki fısıldayınca** mesajını alır: "Sorry Ali, you left
-without a tip last time, so no service. A tip in a trade clears it." Trade'de tip verirse listeden çıkar. Ayarlar
-sekmesindeki **Tip vermeden gideni kara listeye al** ile kapatılır; `/pf black` listeyi gösterir, `/pf unblack <isim>`
-birini affeder.
+without a tip last time, so no service. A tip in a trade clears it." Trade'de tip verirse listeden çıkar. Soru Ayarlar
+sekmesindeki **Tip vermeden gideni sor: kara listeye alayım mı?** ile kapatılır; `/pf black <isim>` elle ekler,
+`/pf black` listeyi gösterir, `/pf unblack <isim>` birini affeder.
 
 ---
 
@@ -402,7 +403,7 @@ Bütün ayarlar hesap bazında `PortalForeverDB` içinde saklanır. Başlıca va
 | Reklamda portal linkleri | açık | Reklam |
 | Mahsur oyuncu / varınca tip / fiyat | açık / açık / "1g+ tip" | Reklam |
 | Kutu açma / seviye | açık / 125 | Ayarlar |
-| Tip vermeden gideni kara listeye al | açık | Ayarlar |
+| Tip vermeden gideni sor (kara liste?) | açık | Ayarlar |
 | Ekran uyarısı | açık | Ayarlar |
 | Kendimi işaretle (gruptayken, servis açıkken) | açık, yıldız | Ayarlar |
 | Sessiz fısıltı sekmesini kapat | 45 sn, servis açıkken | Ayarlar |

@@ -608,8 +608,9 @@ local function groupSay(text)
 end
 
 -- ---------------------------------------------------------------------------------------------
--- Blacklist: a customer who got a portal, water, food or a lockbox opened and left the group without a tip. Their
--- requests are not taken; when they whisper us, they hear why (once every 10 minutes). A tip in a trade clears it.
+-- Blacklist. A customer who got a portal, water, food or a lockbox opened and left the group without a tip is
+-- reported, and a popup asks whether to blacklist them (never by itself). A blacklisted player's requests are not
+-- taken; when they whisper us, they hear why (once every 10 minutes). A tip in a trade clears it.
 
 local blackTold = {} -- lower-case player name -> GetTime() of our last blacklist whisper
 
@@ -617,12 +618,22 @@ function Core.isBlacklisted(key)
 	return key ~= nil and type(db.blacklist) == "table" and db.blacklist[key] ~= nil
 end
 
-local function blacklistIfUnpaid(e)
-	if not db.blacklistOn or not e or not e.key or (e.tip or 0) > 0 or not (e.ported or e.served) then return end
-	db.blacklist[e.key] = { name = e.short, at = time and time() or 0 }
-	log(L("Tip vermeden gitti, kara listede: ", "Left without a tip, blacklisted: ") .. tostring(e.short))
-	Print("|cffff4040" .. string.format(L("%s tip vermeden gitti: kara listeye alındı. (/pf unblack %s)",
-		"%s left without a tip: blacklisted. (/pf unblack %s)"), tostring(e.short), tostring(e.key)) .. "|r")
+function Core.addBlacklist(key, name)
+	if not key or key == "" then return end
+	db.blacklist[key] = { name = name or key, at = time and time() or 0 }
+	log(L("Kara listeye alındı: ", "Blacklisted: ") .. tostring(name or key))
+	Print(string.format(L("%s kara listeye alındı. (/pf unblack %s)", "%s is blacklisted. (/pf unblack %s)"),
+		tostring(name or key), tostring(name or key)))
+	Core.changed()
+end
+
+local function reportUnpaid(e)
+	if not db.blacklistAsk or not e or not e.key or (e.tip or 0) > 0 or not (e.ported or e.served) then return end
+	if Core.isBlacklisted(e.key) then return end
+	log(L("Tip vermeden gitti: ", "Left without a tip: ") .. tostring(e.short))
+	Print("|cffff4040" .. string.format(L("%s tip vermeden gitti. Kara listeye almak için: /pf black %s",
+		"%s left without a tip. To blacklist them: /pf black %s"), tostring(e.short), tostring(e.short)) .. "|r")
+	if ns.UI and ns.UI.askBlacklist then ns.UI.askBlacklist(e.key, e.short) end
 end
 
 local function tellBlacklisted(sender, key)
@@ -1034,7 +1045,7 @@ function Core.onRoster()
 		else
 			e.unit = nil
 			if e.state == "grouped" then -- left (or was removed): done
-				blacklistIfUnpaid(e)
+				reportUnpaid(e)
 				table.remove(queue, i)
 			end
 		end
@@ -1744,6 +1755,7 @@ local function start()
 	for _, old in ipairs(ns.OLD_DEFAULTS.ad) do
 		if db.msg.ad == old then db.msg.ad = ns.DEFAULTS.msg.ad end
 	end
+	db.blacklistOn = nil -- 0.4.3 test builds: blacklisted by themselves; now blacklistAsk only asks
 	for _, old in ipairs(ns.OLD_DEFAULTS.priceAnswer) do
 		if db.msg.priceAnswer == old then db.msg.priceAnswer = ns.DEFAULTS.msg.priceAnswer end
 	end
@@ -1965,8 +1977,7 @@ SlashCmdList.PORTALFOREVER = function(input)
 		Print(rest .. L(" yok sayılıyor.", " is ignored."))
 	elseif cmd == "black" or cmd == "blacklist" then
 		if rest ~= "" then
-			db.blacklist[keyOf(rest) or rest:lower()] = { name = rest, at = time and time() or 0 }
-			Print(rest .. L(" kara listeye alındı.", " is blacklisted."))
+			Core.addBlacklist(keyOf(rest) or rest:lower(), rest)
 		else
 			local names = {}
 			for k, v in pairs(db.blacklist) do names[#names + 1] = (v.name or k) end

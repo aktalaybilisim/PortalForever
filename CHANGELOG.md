@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Blacklist: a player who got a portal, water, food or a lockbox opened and left the group without a tip is
-  blacklisted. Public requests from them are passed over; a whispered request or price question gets the new
+- Blacklist: when a player who got a portal, water, food or a lockbox opened leaves the group without a tip, chat
+  says so and a popup asks whether to blacklist them (never by itself). Public requests from a blacklisted player
+  are passed over; a whispered request or price question gets the new
   "To a blacklisted player who whispers" message (once every 10 minutes). A tip in a trade clears it. On/off on the
   Settings tab, `/pf black [name]`, `/pf unblack <name>`.
 - The advert and the price answer say the level of your water and food ("WTS ... + lvl 55 water & food"), from the
