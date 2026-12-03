@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.4
 
 - A group member with no row in the queue (a player who invited you, or asked in words that were not caught) who
   takes water or food in a trade without a tip now gets a row, so leaving without a tip is reported and asked about.
