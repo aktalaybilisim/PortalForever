@@ -1,0 +1,199 @@
+-- Loads Data, Parser and Core with a fake game and walks a water customer and a portal customer through.
+local dir = "%DIR%"
+local clock = 1000
+local handlers, sent, timers = {}, {}, {}
+
+local function frameStub()
+	local f = {}
+	return setmetatable(f, { __index = function(_, k)
+		if k == "SetScript" then return function(self, name, fn) self["_" .. name] = fn end end
+		if k == "GetFrameLevel" then return function() return 1 end end
+		if k == "CreateTexture" or k == "CreateFontString" then return function() return frameStub() end end
+		if k == "SetText" then return function(self, s) self._text = s end end
+		if k == "GetText" then return function(self) return self._text end end
+		if k == "SetAttribute" then return function(self, a, v) self["@" .. a] = v end end
+		if k == "GetAttribute" then return function(self, a) return self["@" .. a] end end
+		if k == "GetPoint" then return function() return "CENTER", nil, "CENTER", 0, 0 end end
+		if k == "IsShown" then return function(self) return self._shown end end
+		if k == "Show" then return function(self) self._shown = true end end
+		if k == "Hide" then return function(self) self._shown = false end end
+		if not k:match("^%u") then return nil end
+		return function() end
+	end })
+end
+
+GetTime = function() return clock end
+local runes = 21
+GetItemCount = function(id) if id == 17032 then return runes end return 0 end
+time = os.time
+date = os.date
+CreateFrame = function(_, name) local f = frameStub(); if not handlers.frame then handlers.frame = f end; if name then _G[name] = f end; return f end
+CreateFont = function() return frameStub() end
+UIParent = frameStub()
+GameTooltip = frameStub()
+UISpecialFrames = {}
+tinsert = table.insert
+unpack = unpack or table.unpack
+InCombatLockdown = function() return false end
+BackdropTemplateMixin = {}
+StaticPopupDialogs = {}
+UnitFactionGroup = function() return "Horde" end
+C_Timer = { After = function(s, fn) timers[#timers + 1] = fn end, NewTicker = function(s, fn) handlers.tick = fn end }
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) print("  [chat] " .. m) end }
+SendChatMessage = function(msg, kind, _, target) sent[#sent + 1] = kind .. " " .. tostring(target) .. ": " .. msg end
+IsInGroup = function() return true end
+IsInRaid = function() return false end
+GetNumGroupMembers = function() return 2 end
+UnitExists = function(u) return u == "party1" end
+UnitIsUnit = function() return false end
+UnitName = function(u) if u == "party1" then return "Ali" end if u == "player" then return "Mage" end end
+UnitIsGroupLeader = function() return true end
+CheckInteractDistance = function() return true end
+IsSpellKnown = function(id) return id == 11417 or id == 11418 or id == 11420 or id == 10140 or id == 28612 end
+GetSpellInfo = function(id) return "Spell" .. id end
+IsResting = function() return true end
+NUM_BAG_SLOTS = 0
+C_Container = {
+	GetContainerNumSlots = function(bag) return 8 end,
+	GetContainerItemID = function(bag, slot) return slot <= 5 and 8079 or 22895 end,
+	GetContainerItemInfo = function() return { stackCount = 20 } end,
+}
+GetItemInfo = function(id) return "Item" .. id end
+GetMoney = function() return 0 end
+GetRealZoneText = function() return "Undercity" end
+SlashCmdList = {}
+
+local ns = {}
+assert(loadfile(dir .. "/Data.lua"))("PortalForever", ns)
+assert(loadfile(dir .. "/Parser.lua"))("PortalForever", ns)
+assert(loadfile(dir .. "/Core.lua"))("PortalForever", ns)
+assert(loadfile(dir .. "/UI.lua"))("PortalForever", ns)
+local Core = ns.Core
+handlers.frame._OnEvent(nil, "PLAYER_LOGIN")
+local db = Core.db()
+db.enabled = true
+
+local function show(label)
+	local okUI, err = pcall(ns.UI.applyAction)
+	if not okUI then print("UI ERROR: " .. tostring(err)) end
+	local bar = _G.PortalForeverBar
+	if bar and bar.title then print("  bar title: " .. tostring(bar.title._text) .. " | status: " .. tostring(bar.status._text)) end
+	local ok, a = pcall(Core.nextAction)
+	print(label .. ": " .. (ok and (a.kind .. "  " .. tostring(a.text)) or ("ERROR " .. tostring(a))))
+end
+
+local P = ns.Parser
+local mark
+GetRaidTargetIndex = function() return mark end
+show("isaretsiz grupta (isaret adimi bekleniyor)")
+print("  macrotext: " .. tostring(_G.PortalForeverActionButton["@macrotext"]) .. "  type: " .. tostring(_G.PortalForeverActionButton["@type"]))
+mark = 1 -- the /tm click worked
+show("isaretli (isaret adimi yok)")
+mark = nil
+Core.markClicked() -- clicked but the icon did not come: not offered again in this group
+show("tiklandi ama isaret yok (adim yok)")
+show("bos")
+Core.handleRequest("Ali", P.parse("wtb water pls", true, Core.knownDests()), "Fısıltı", true)
+show("su isteyen grupta")
+for _, e in ipairs(Core.queue) do print("  entry", e.short, e.state, "water", tostring(e.water), "remote", tostring(e.remote), "lockbox", tostring(e.lockbox)) end
+Core.clear()
+Core.handleRequest("Ali", P.parse("port to og pls", true, Core.knownDests()), "Fısıltı", true)
+show("portal isteyen grupta")
+handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417)
+show("portal açıldı, tip yok")
+db.tipFirst = true
+Core.clear()
+Core.handleRequest("Ali", P.parse("port to og pls", true, Core.knownDests()), "Fısıltı", true)
+show("önce tip, portal isteyen grupta")
+Core.clear()
+db.tipFirst = false
+Core.handleRequest("Ali", P.parse("inv", true, Core.knownDests()), "Fısıltı", true)
+show("sadece inv")
+-- a water customer who joins far from us: the map pin whisper, and the bar waits for them before the trade
+Core.clear()
+local here
+C_Map = {
+	GetBestMapForUnit = function() return 1458 end,
+	GetMapInfo = function() return { name = "Undercity" } end,
+	GetPlayerMapPosition = function() return { GetXY = function() return 0.6612, 0.4401 end } end,
+	SetUserWaypoint = function(p) here = p end,
+	GetUserWaypointHyperlink = function() return "|cffffff00|Hworldmap:" .. here.map .. ":" .. math.floor(here.x * 10000) .. ":" .. math.floor(here.y * 10000) .. "|h[Map Pin Location]|h|r" end,
+	ClearUserWaypoint = function() here = nil end,
+}
+UiMapPoint = { CreateFromCoordinates = function(map, x, y) return { map = map, x = x, y = y } end }
+CheckInteractDistance = function() return false end
+Core.handleRequest("Ali", P.parse("water pls", true, Core.knownDests()), "Fısıltı", true)
+show("su isteyen uzakta")
+CheckInteractDistance = function() return true end
+show("su isteyen yanimizda")
+handlers.tick() -- the whisper queue
+for _, f in ipairs(timers) do pcall(f) end
+for _, s in ipairs(sent) do if s:find("here", 1, true) then print("  pin " .. s) end end
+for _, s in ipairs(sent) do print("  sent " .. s) end
+
+-- the mark rides along with the next click: a new group, no icon yet, a portal customer
+IsInGroup = function() return false end
+Core.onRoster()
+IsInGroup = function() return true end
+mark = nil
+Core.clear()
+Core.handleRequest("Ali", P.parse("port to og pls", true, Core.knownDests()), "Whisper", true)
+db.tipFirst = false
+show("isaretsiz, portal isteyen grupta (isaret portalla birlikte)")
+print("  macrotext: " .. tostring(_G.PortalForeverActionButton["@macrotext"]):gsub("\n", " | ") .. "  type: " .. tostring(_G.PortalForeverActionButton["@type"]))
+-- a key binding per city: the known portals, nothing for the city we stand in (Undercity here)
+for _, code in ipairs(ns.DEST_ORDER) do
+	local b = _G["PortalForeverPortal_" .. code]
+	print("  key " .. code .. ": " .. (b and (tostring(b["@type"]) .. " " .. tostring(b["@spell"])) or "NO BUTTON") .. "  (" .. tostring(_G["BINDING_NAME_CLICK PortalForeverPortal_" .. code .. ":LeftButton"]) .. ")")
+end
+-- the action log and /pf log
+handlers.frame._OnEvent(nil, "ADDON_ACTION_BLOCKED", "PortalForever", "UNKNOWN()")
+print("  log lines: " .. #db.log)
+SlashCmdList.PORTALFOREVER("log 6")
+-- AFK: no new requests, no invites; back: taken again
+Core.clear()
+UnitIsAFK = function() return true end
+handlers.frame._OnEvent(nil, "PLAYER_FLAGS_CHANGED", "player")
+Core.handleRequest("Veli", P.parse("port to og pls", true, Core.knownDests()), "Whisper", true)
+print("  afk queue: " .. #Core.queue)
+show("afk, bos")
+UnitIsAFK = function() return false end
+handlers.frame._OnEvent(nil, "PLAYER_FLAGS_CHANGED", "player")
+Core.handleRequest("Veli", P.parse("port to og pls", true, Core.knownDests()), "Whisper", true)
+print("  back queue: " .. #Core.queue)
+-- a served customer: the ticker only marks the removal, the next key press does it (UninviteUnit from a click)
+local kicked
+UninviteUnit = function(n) kicked = n end
+InitiateTrade = function() end
+UnitExists = function() return true end
+Core.clear()
+UnitIsAFK = function() return false end
+db.tipFirst = false
+CheckInteractDistance = function() return true end
+Core.handleRequest("Ali", P.parse("port to og pls", true, Core.knownDests()), "Whisper", true)
+Core.onRoster()
+handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417)
+clock = clock + 100
+handlers.tick()
+print("  kicked by the timer: " .. tostring(kicked))
+show("cikarma zamani")
+local btn = _G.PortalForeverActionButton
+btn._PostClick(btn, "LeftButton", true)
+print("  kicked with the tip trade click: " .. tostring(kicked))
+clock = clock + 1
+show("tip trade acildi, sonra")
+btn._PostClick(btn, "LeftButton", true)
+print("  kicked by the next click: " .. tostring(kicked))
+-- Rune of Portals: a warning at 2 and 1, none taken at 0
+for _, f in ipairs(timers) do pcall(f) end -- the login delay: the rune check is ready
+Core.clear()
+runes = 3; Core.checkRunes()
+runes = 2; Core.checkRunes()
+runes = 1; Core.checkRunes()
+runes = 0; Core.checkRunes()
+Core.handleRequest("Can", P.parse("port to og pls", true, Core.knownDests()), "Whisper", true)
+print("  queue without runes: " .. #Core.queue)
+Core.handleRequest("Can", P.parse("water and port to og pls", true, Core.knownDests()), "Whisper", true)
+print("  water still taken: " .. #Core.queue .. " portal=" .. tostring(Core.queue[1] and Core.queue[1].portal))
+Core.advertise()
+runes = 21; Core.checkRunes()

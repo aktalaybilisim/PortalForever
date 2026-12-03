@@ -1,0 +1,181 @@
+local ADDON, ns = ...
+
+ns.VERSION = "0.3.2"
+
+-- The game's fonts (Friz Quadrata in tooltips and buttons) have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text
+-- the addon shows goes through ns.T, which writes them as s, g, i (ç, ö, ü are in the fonts and stay).
+-- ns.realLetters = true (/pf harf) keeps the real letters, for a font that has them.
+local LETTERS = {
+	["\196\177"] = "i", ["\196\176"] = "I", -- ı İ
+	["\196\159"] = "g", ["\196\158"] = "G", -- ğ Ğ
+	["\197\159"] = "s", ["\197\158"] = "S", -- ş Ş
+}
+function ns.T(s)
+	if type(s) ~= "string" or ns.realLetters then return s end
+	return (s:gsub("[\196\197][\128-\191]", LETTERS))
+end
+
+-- Key binding labels (Esc > Key Bindings > Portal Forever). That window always uses Friz Quadrata.
+BINDING_HEADER_PORTALFOREVER = "Portal Forever"
+_G["BINDING_NAME_CLICK PortalForeverActionButton:LeftButton"] = ns.T("Sıradaki işlem (portal / su / yemek / trade)")
+BINDING_NAME_PORTALFOREVER_TOGGLE = ns.T("Pencereyi aç / kapat")
+
+-- ---------------------------------------------------------------------------------------------
+-- Destinations. Spell IDs and map IDs are the Classic ones, the same ones Mage Taxi uses on WoW Forever.
+-- aliases: matched as whole words anywhere in the message.
+-- guarded: short words that are also normal English ("if"), matched only next to a portal word or alone in a whisper.
+ns.DEST = {
+	SW = { name = "Stormwind", short = "SW", faction = "Alliance", portal = 10059, teleport = 3561, map = 1453,
+		icon = "Interface\\Icons\\Spell_Arcane_PortalStormWind",
+		aliases = { "stormwind", "storm wind", "stromwind", "stormwnd", "sw" } },
+	IF = { name = "Ironforge", short = "IF", faction = "Alliance", portal = 11416, teleport = 3562, map = 1455,
+		icon = "Interface\\Icons\\Spell_Arcane_PortalIronForge",
+		aliases = { "ironforge", "iron forge", "ironforg", "irongforge" }, guarded = { "if" } },
+	DN = { name = "Darnassus", short = "Darn", faction = "Alliance", portal = 11419, teleport = 3565, map = 1457,
+		icon = "Interface\\Icons\\Spell_Arcane_PortalDarnassus",
+		aliases = { "darnassus", "darnasus", "darnassuss", "darnas", "darna", "darn", "dn" } },
+	OG = { name = "Orgrimmar", short = "Org", faction = "Horde", portal = 11417, teleport = 3567, map = 1454,
+		icon = "Interface\\Icons\\Spell_Arcane_PortalOrgrimmar",
+		aliases = { "orgrimmar", "orgrimar", "orgrimmer", "orgri", "ogri", "orgi", "org", "og" } },
+	UC = { name = "Undercity", short = "UC", faction = "Horde", portal = 11418, teleport = 3563, map = 1458,
+		icon = "Interface\\Icons\\Spell_Arcane_PortalUnderCity",
+		aliases = { "undercity", "under city", "undercty", "uc" } },
+	TB = { name = "Thunder Bluff", short = "TB", faction = "Horde", portal = 11420, teleport = 3566, map = 1456,
+		icon = "Interface\\Icons\\Spell_Arcane_PortalThunderBluff",
+		aliases = { "thunder bluff", "thunderbluff", "thunderbuff", "tbluff", "bluff", "tb" } },
+}
+ns.DEST_ORDER = { "SW", "IF", "DN", "OG", "UC", "TB" }
+
+-- A key binding per city (Bindings.xml, the hidden buttons in UI.lua). The other faction's rows do nothing.
+for _, code in ipairs(ns.DEST_ORDER) do
+	_G["BINDING_NAME_CLICK PortalForeverPortal_" .. code .. ":LeftButton"] = "Portal: " .. ns.DEST[code].name
+end
+
+-- Capitals by map ID and by zone name (the name is the fallback when the map ID differs).
+ns.CITY_MAPS, ns.CITY_NAMES = {}, {}
+for _, d in pairs(ns.DEST) do
+	ns.CITY_MAPS[d.map] = true
+	ns.CITY_NAMES[d.name:lower()] = true
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Conjure spells: every rank, lowest first. The button casts the spell by name, which casts the highest rank known.
+ns.CONJURE_WATER = { 5504, 5505, 5506, 6127, 10138, 10139, 10140 }
+ns.CONJURE_FOOD = { 587, 597, 990, 6129, 10144, 10145, 28612 }
+
+-- Conjured items, best first (Crystal Water ... Conjured Water, Cinnamon Roll ... Muffin).
+ns.WATER_ITEMS = { 8079, 8078, 8077, 3772, 2136, 2288, 5350 }
+ns.FOOD_ITEMS = { 22895, 8076, 8075, 1487, 1114, 1113, 5349 }
+ns.STACK_SIZE = 20
+
+-- WoW Forever item: "Teleport to a party member. Both you and the target must be resting at an inn or city." Found in
+-- the bags by name (its item ID is kept once seen).
+ns.SCROLL_NAME = "Scroll of Liminal Passage"
+ns.ICON_SCROLL = "Interface\\Icons\\INV_Scroll_06"
+-- "Magically open a lock of difficulty 125 or lower." Used on the lockbox in the trade window's bottom slot.
+ns.UNLOCK_NAME = "Scroll of Khadgar's Unlocking"
+ns.ICON_UNLOCK = "Interface\\Icons\\INV_Scroll_06"
+
+-- Raid target icons, for the mark over our head (index = the game's raid target number).
+ns.MARKS = { "Yıldız", "Daire", "Elmas", "Üçgen", "Ay", "Kare", "Çarpı", "Kurukafa" }
+ns.MARKS_EN = { "star", "circle", "diamond", "triangle", "moon", "square", "cross", "skull" } -- for {mark} in whispers
+ns.MARK_TEXTURE = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_"
+
+ns.ICON_WATER ="Interface\\Icons\\INV_Drink_18"
+ns.ICON_FOOD = "Interface\\Icons\\INV_Misc_Food_73CinnamonRoll"
+ns.ICON_TRADE = "Interface\\Icons\\INV_Misc_Coin_02"
+-- Rune of Portals, the portal reagent. At RUNE_WARN or fewer every drop is announced; at 0 portal requests are not
+-- taken, the portal step stops and the advert is not sent.
+ns.RUNE_PORTALS = 17032
+ns.RUNE_WARN = 2
+ns.ICON_RUNE = "Interface\\Icons\\INV_Misc_Rune_08"
+ns.ICON_KICK ="Interface\\Icons\\Ability_Vanish" -- the step that removes served customers from the group
+-- The addon's own logo (Media\Logo.tga, drawn by tools\make_logo.py): window portrait, addon list, the bar when idle.
+ns.LOGO = "Interface\\AddOns\\PortalForever\\Media\\Logo"
+ns.ICON_IDLE = ns.LOGO
+
+-- ---------------------------------------------------------------------------------------------
+-- Settings. Every key missing from the saved settings is filled from here at login.
+ns.DEFAULTS = {
+	enabled = false,        -- the service itself (the big ON/OFF switch)
+	autoInvite = true,      -- invite a player as soon as a request is seen
+	autoWhisper = true,     -- send the whisper templates below
+	citiesOnly = true,      -- listen to public chat only in a capital
+	sellPortals = true,
+	sellWater = true,
+	sellFood = true,
+	sellLockbox = true,     -- open lockboxes (with the scroll, while the box sits in the trade window)
+	lockboxSkill = 125,     -- the highest lockbox level we can open, shown in the advert
+	closeWhispers = true,   -- while the service is on, close whisper tabs that stayed quiet this long
+	closeWhisperDelay = 45, -- seconds
+	tipFirst = false,       -- arm the portal only after the player traded a tip
+	autoTrade = true,       -- unused since 0.3.1: the client allows a trade only from a click, the one-key button offers it
+	tipTrade = true,        -- the button offers portal customers a trade for the tip (before the portal with tipFirst, after it otherwise)
+	autoFillTrade = true,   -- put the water/food stacks into the trade window
+	waterStacks = 2,        -- stacks given when the player does not say how many
+	foodStacks = 1,
+	keepWater = 2,          -- stacks to keep ready; the button conjures when there are fewer
+	keepFood = 1,
+	bonusOn = true,         -- a big tip gets water and food as a gift, put into the same trade window
+	bonusMinCopper = 5000,  -- the smallest tip that gets the gift, in copper (50 silver); set as gold / silver / copper
+	bonusWater = 1,         -- gift stacks
+	bonusFood = 1,
+	remoteOn = true,        -- answer stuck players (no hearthstone): go to them with the scroll and open the portal there
+	remoteTipFirst = true,  -- there: open their portal only after they traded a tip
+	remotePrice = "1g+ tip", -- {rprice}
+	autoKick = true,        -- remove a served customer from the group
+	kickDelay = 45,         -- seconds after the portal (or the trade) before the removal
+	autoRaid = false,       -- turn the party into a raid when it is full
+	selfMark = true,        -- while the service is on and we are in a group: a raid target icon over our head
+	selfMarkIcon = 1,       -- 1 star, 2 circle, 3 diamond, 4 triangle, 5 moon, 6 square, 7 cross, 8 skull
+	sound = true,
+	screenAlert = true,     -- a new request (and the city named later) in big letters in the middle of the screen
+	realLetters = false,    -- true: show ş ğ ı as they are (/pf harf); false: s g i, which every game font has
+	partyAnnounce = true,   -- one line in party chat when a portal is up
+	inviteCooldown = 120,   -- seconds before the same player can be invited again
+	listenTrade = true,
+	listenGeneral = true,
+	listenOther = true,     -- Services, LookingForGroup, World and similar channels
+	listenSay = true,       -- /say and /yell
+	listenWhisper = true,
+	adChannel = "trade",    -- say, yell, or (part of) a channel name: "trade", "services - city", ...
+	adLinks = true,         -- {dests} in the advert as clickable portal spell links
+	adRemind = 5,           -- minutes after the last advert before the advert button asks for a new one (0 = never)
+	price = "Free, tips welcome", -- shown in messages as {price}
+	ignore = {},
+	ui = {},
+	msg = {
+		invite = "Hi {name}! Inviting you for {service}. Tips are welcome :)",
+		whereTo = "Hi {name}! Inviting you. Where do you want to go? ({dests})",
+		portalUp = "Portal to {dest} is up, click it! Safe travels :)",
+		trade = "Opening trade for your {service}.",
+		thanks = "Thank you for the {gold} tip, {name}! Have fun :)",
+		full = "Group is full right now, I will invite you in a moment!",
+		tipFirst = "Portal price: {price}. Please open trade and tip first, then I will open your portal.",
+		-- {dests} in the advert: "[Portal: Orgrimmar] [Portal: Undercity]" as links, or "portals to Org / UC" as text
+		-- {lockbox}: " + lockbox opening (up to 125)" while lockboxes are on sale, nothing otherwise
+		ad = "WTS {dests} + conjured water & food{lockbox}! {price}. /w me 'inv' :)",
+		lockbox = "Hi {name}! Open trade and put your lockbox in the bottom slot ('Will not be traded'), I open it for you. {price}",
+		-- a stuck player: {dests} here is every portal we know, written out
+		remoteAd = "Stuck somewhere without hearthstone? Wait in an inn, I come to you and open a portal to {dests}. {rprice}. /w me 'come' :)",
+		remoteInvite = "Hi {name}! I can come to you with a teleport scroll. Please wait inside an inn (or a city), it only works there. Where to? ({dests}) Price: {rprice}",
+		remoteHere = "I'm here, {name}! Please trade me the tip ({rprice}), then I open your portal to {dest}.",
+		-- to a customer who joins the group: {pin} a map pin link to where we stand, {mark} " - look for the star over
+		-- my head" while we mark ourselves. Empty: not sent.
+		mapPin = "I'm here: {pin}{mark}",
+	},
+}
+
+-- Earlier default texts: a saved text still equal to one of them is replaced by the current default at login
+-- (a text the player wrote is kept).
+ns.OLD_DEFAULTS = {
+	ad = {
+		"[Portals] Mage portals to {dests} + conjured water & food! /w me 'inv' - tips welcome :)",
+		"WTS portals to {dests} + conjured water & food! Price: {price}. /w me 'inv' :)",
+		"WTS {dests} + conjured water & food! {price}. /w me 'inv' :)",
+	},
+	price = { "tips", "free, tips welcome" },
+}
+
+-- What the message tokens mean, shown in the settings window.
+ns.TOKENS_HELP = "{name} oyuncu  {dest} şehir  {dests} açabildiğin şehirler  {service} istek  {price} fiyat  {rprice} yanına gitme fiyatı  {lockbox} kutu açma notu  {gold} gelen tip  {pin} harita pinin  {mark} başındaki işaret"

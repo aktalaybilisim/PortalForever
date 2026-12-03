@@ -1,0 +1,19 @@
+<Bindings>
+	<Binding name="CLICK PortalForeverActionButton:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="PORTALFOREVER_TOGGLE" category="BINDING_HEADER_PORTALFOREVER">
+		PortalForever_Toggle()
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_SW:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_IF:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_DN:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_OG:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_UC:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_TB:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+</Bindings>

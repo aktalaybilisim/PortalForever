@@ -1,0 +1,1859 @@
+local ADDON, ns = ...
+local P = ns.Parser
+
+-- The service: chat watch, customer queue, invites, whispers, trades, tips and the next action of the big button.
+local Core = {}
+ns.Core = Core
+
+local db
+local queue = {}          -- customers in the order they asked
+Core.queue = queue
+local lastInvite = {}     -- lower-case name -> GetTime() of the last invite
+local trade               -- the open trade: { entry, name, money, water, food }
+local lastAd
+
+local STATS_DEFAULT = { portals = 0, gold = 0, customers = 0, water = 0, food = 0, day = "", today = {} }
+local TODAY_DEFAULT = { portals = 0, gold = 0, customers = 0, water = 0, food = 0 }
+
+local WATER_SET, FOOD_SET = {}, {}
+for _, id in ipairs(ns.WATER_ITEMS) do WATER_SET[id] = true end
+for _, id in ipairs(ns.FOOD_ITEMS) do FOOD_SET[id] = true end
+
+-- ---------------------------------------------------------------------------------------------
+-- Small helpers
+
+local function Print(msg)
+	local f = DEFAULT_CHAT_FRAME or ChatFrame1
+	if f then f:AddMessage("|cff69ccf0Portal Forever:|r " .. ns.T(tostring(msg))) end
+end
+ns.Print = Print
+
+-- Action log: every call the game may restrict (invite, removal, trade, whisper, map pin, chat tabs, the secure
+-- buttons), with the time. Kept in the saved settings (the last LOG_MAX lines, in
+-- WTF\Account\<account>\SavedVariables\PortalForever.lua after a /reload or logout), shown with /pf log. When the game
+-- blocks a call, the lines just before it say what the addon was doing.
+local LOG_MAX = 400
+local function log(msg)
+	if not db then return end
+	if type(db.log) ~= "table" then db.log = {} end
+	local clock = (date and date("%H:%M:%S")) or (os and os.date and os.date("%H:%M:%S")) or "?"
+	-- links, icons and colour codes as plain text: a line cut short must not break the chat window
+	local text = tostring(msg):gsub("|H.-|h(.-)|h", "%1"):gsub("|A.-|a", ""):gsub("|T.-|t", "")
+		:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|", "/")
+	db.log[#db.log + 1] = clock .. " " .. text
+	while #db.log > LOG_MAX do table.remove(db.log, 1) end
+end
+Core.log = log
+
+local function copyDefaults(dst, src)
+	for k, v in pairs(src) do
+		if type(v) == "table" then
+			if type(dst[k]) ~= "table" then dst[k] = {} end
+			copyDefaults(dst[k], v)
+		elseif dst[k] == nil then
+			dst[k] = v
+		end
+	end
+end
+
+local function now() return GetTime() end
+
+local function playSound()
+	if not (db.sound and PlaySound) then return end
+	pcall(PlaySound, (SOUNDKIT and SOUNDKIT.TELL_MESSAGE) or 3081)
+end
+
+-- A big line in the middle of the screen (raid warning style): a new request, or the city a player named later.
+local function alert(msg)
+	if not db.screenAlert then return end
+	msg = ns.T(tostring(msg))
+	if RaidNotice_AddMessage and RaidWarningFrame then
+		local info = (ChatTypeInfo and ChatTypeInfo["RAID_WARNING"]) or { r = 1, g = 0.82, b = 0 }
+		if pcall(RaidNotice_AddMessage, RaidWarningFrame, msg, info) then return end
+	end
+	if UIErrorsFrame then UIErrorsFrame:AddMessage(msg, 1, 0.82, 0) end
+end
+Core.alert = alert
+
+function Core.money(copper)
+	copper = math.floor(tonumber(copper) or 0)
+	local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+	local parts = {}
+	if g > 0 then parts[#parts + 1] = g .. "g" end
+	if s > 0 then parts[#parts + 1] = s .. "s" end
+	if c > 0 or #parts == 0 then parts[#parts + 1] = c .. "c" end
+	return table.concat(parts, " ")
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Names. Chat gives "Name-Realm" (or "First Surname" on Forever); UnitName gives the surname where Classic gives the
+-- realm. A customer is found by the full lower-case name first, then by the first word alone.
+
+local function plain(name)
+	if type(name) ~= "string" or name == "" then return nil end
+	if Ambiguate then
+		local ok, n = pcall(Ambiguate, name, "none")
+		if ok and type(n) == "string" and n ~= "" then name = n end
+	end
+	return name
+end
+
+local function keyOf(name)
+	name = plain(name)
+	return name and name:lower() or nil
+end
+
+local function firstOf(key)
+	if type(key) ~= "string" then return nil end
+	return key:match("^[^ %-]+") or key
+end
+
+local function fullName(first, second)
+	if type(first) ~= "string" or first == "" then return nil end
+	local realm = GetRealmName and GetRealmName() or nil
+	if type(second) == "string" and second ~= "" and second ~= realm and not second:find("-", 1, true) then
+		return first .. " " .. second
+	end
+	return first
+end
+
+local function unitKeys(unit)
+	local keys = {}
+	local ok, first, second = pcall(UnitName, unit)
+	if ok and type(first) == "string" and first ~= "" then
+		keys[#keys + 1] = first:lower()
+		local f = fullName(first, second)
+		if f then keys[#keys + 1] = f:lower() end
+		if type(second) == "string" and second ~= "" then keys[#keys + 1] = (first .. "-" .. second):lower() end
+	end
+	if GetUnitName then
+		local ok2, n = pcall(GetUnitName, unit, true)
+		if ok2 and type(n) == "string" then keys[#keys + 1] = n:lower() end
+	end
+	return keys
+end
+
+local function isMe(name)
+	local key = keyOf(name)
+	if not key then return false end
+	for _, k in ipairs(unitKeys("player")) do
+		if k == key then return true end
+	end
+	return false
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Group
+
+local function inGroup() return IsInGroup and IsInGroup() or false end
+local function inRaid() return IsInRaid and IsInRaid() or false end
+local function groupSize() return math.max((GetNumGroupMembers and GetNumGroupMembers()) or 0, 1) end
+
+local function groupUnits()
+	local list = {}
+	if inRaid() then
+		for i = 1, (GetNumGroupMembers and GetNumGroupMembers() or 0) do
+			local u = "raid" .. i
+			if UnitExists(u) and not UnitIsUnit(u, "player") then list[#list + 1] = u end
+		end
+	else
+		for i = 1, 4 do
+			local u = "party" .. i
+			if UnitExists(u) then list[#list + 1] = u end
+		end
+	end
+	return list
+end
+
+local function canInvite()
+	if not inGroup() then return true end
+	if UnitIsGroupLeader and UnitIsGroupLeader("player") then return true end
+	if inRaid() and UnitIsGroupAssistant and UnitIsGroupAssistant("player") then return true end
+	return false
+end
+
+local function pendingInvites()
+	local n = 0
+	for _, e in ipairs(queue) do
+		if e.state == "invited" then n = n + 1 end
+	end
+	return n
+end
+
+local function roomLeft()
+	local cap = inRaid() and 40 or 5
+	return cap - groupSize() - pendingInvites()
+end
+
+-- The group unit of an entry, or nil when the player is not in our group.
+function Core.unitFor(e, units)
+	units = units or groupUnits()
+	for _, u in ipairs(units) do
+		for _, k in ipairs(unitKeys(u)) do
+			if k == e.key then return u end
+		end
+	end
+	for _, u in ipairs(units) do
+		for _, k in ipairs(unitKeys(u)) do
+			if firstOf(k) == e.first then return u end
+		end
+	end
+	return nil
+end
+
+function Core.findByName(name)
+	local key = keyOf(name)
+	if not key then return nil end
+	for _, e in ipairs(queue) do
+		if e.key == key then return e end
+	end
+	local first = firstOf(key)
+	for _, e in ipairs(queue) do
+		if e.first == first then return e end
+	end
+	return nil
+end
+
+local function removeEntry(e)
+	for i = #queue, 1, -1 do
+		if queue[i] == e then table.remove(queue, i) end
+	end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Spells and bags
+
+local function spellKnown(id)
+	local calls = { IsSpellKnown, IsPlayerSpell, C_SpellBook and C_SpellBook.IsSpellKnown }
+	for i = 1, 3 do
+		local fn = calls[i]
+		if fn then
+			local ok, v = pcall(fn, id)
+			if ok and v then return true end
+		end
+	end
+	return false
+end
+Core.spellKnown = spellKnown
+
+function Core.spellName(id)
+	if C_Spell and C_Spell.GetSpellName then
+		local ok, n = pcall(C_Spell.GetSpellName, id)
+		if ok and type(n) == "string" then return n end
+	end
+	if GetSpellInfo then
+		local ok, n = pcall(GetSpellInfo, id)
+		if ok and type(n) == "string" then return n end
+	end
+	return nil
+end
+
+-- The highest known rank of a conjure spell, or nil.
+function Core.knownRank(list)
+	for i = #list, 1, -1 do
+		if spellKnown(list[i]) then return list[i] end
+	end
+	return nil
+end
+
+-- Destinations whose portal we know: set and ordered list.
+function Core.knownDests()
+	local set, list = {}, {}
+	for _, code in ipairs(ns.DEST_ORDER) do
+		if spellKnown(ns.DEST[code].portal) then
+			set[code] = true
+			list[#list + 1] = code
+		end
+	end
+	return set, list
+end
+
+-- Rune of Portals in the bags (every portal uses one).
+function Core.runeCount()
+	local fn = (C_Item and C_Item.GetItemCount) or GetItemCount
+	if not fn then return 0 end
+	local ok, n = pcall(fn, ns.RUNE_PORTALS)
+	return ok and tonumber(n) or 0
+end
+
+-- Portals on sale right now: switched on, and runes in the bags.
+function Core.portalsOn() return db.sellPortals and Core.runeCount() > 0 end
+
+-- What the parser may accept: our portals while portals are on sale, nothing otherwise.
+local function parseKnown()
+	if not Core.portalsOn() then return {} end
+	return (Core.knownDests())
+end
+
+-- Few runes left: every drop to RUNE_WARN or below is said in chat and on screen, with a sound; 0 also stops the
+-- portal requests. Checked when the bags change and at login.
+local lastRunes, runesReady
+function Core.checkRunes()
+	if not db or not runesReady then return end -- the bags read empty for a moment at login
+	local n = Core.runeCount()
+	if (lastRunes == nil or n < lastRunes) and n <= ns.RUNE_WARN and db.enabled and db.sellPortals then
+		local msg = n == 0 and "Rune of Portals bitti! Portal istekleri alınmıyor, reklam gönderilmiyor."
+			or string.format("Rune of Portals azaldı: %d kaldı.", n)
+		log(msg)
+		Print("|cffff4040" .. msg .. "|r")
+		alert(n == 0 and "Rune of Portals bitti!" or string.format("Rune of Portals: %d kaldı", n))
+		playSound()
+	end
+	lastRunes = n
+end
+
+-- The capital we stand in (its code), or nil.
+function Core.currentCity()
+	if C_Map and C_Map.GetBestMapForUnit then
+		local ok, id = pcall(C_Map.GetBestMapForUnit, "player")
+		if ok and id then
+			for code, d in pairs(ns.DEST) do
+				if d.map == id then return code end
+			end
+		end
+	end
+	local fn = GetRealZoneText or GetZoneText
+	if fn then
+		local ok, z = pcall(fn)
+		if ok and type(z) == "string" then
+			z = z:lower()
+			for code, d in pairs(ns.DEST) do
+				if d.name:lower() == z then return code end
+			end
+		end
+	end
+	return nil
+end
+
+-- The portals worth offering here: the known ones without the city we stand in (nobody in Undercity needs a portal
+-- to Undercity). When that leaves nothing, all known ones.
+-- all = every known portal (for a stuck player somewhere else).
+function Core.offerDests(all)
+	local _, list = Core.knownDests()
+	if all then return list end
+	local here = Core.currentCity()
+	local out = {}
+	for _, code in ipairs(list) do
+		if code ~= here then out[#out + 1] = code end
+	end
+	if #out == 0 then return list end
+	return out
+end
+
+-- "Org / TB" (full = "Orgrimmar / Thunder Bluff") for the {dests} token.
+function Core.destList(full, all)
+	local out = {}
+	for _, code in ipairs(Core.offerDests(all)) do out[#out + 1] = full and ns.DEST[code].name or ns.DEST[code].short end
+	if #out == 0 then return "SW / IF / Darn" end
+	return table.concat(out, " / ")
+end
+
+local NUM_BAGS = NUM_BAG_SLOTS or 4
+local numSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+local itemIdAt = (C_Container and C_Container.GetContainerItemID) or GetContainerItemID
+local pickup = (C_Container and C_Container.PickupContainerItem) or PickupContainerItem
+
+local function slotCount(bag, slot)
+	if C_Container and C_Container.GetContainerItemInfo then
+		local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+		if ok and type(info) == "table" then return info.stackCount or 1, info.isLocked end
+		return 0
+	end
+	if GetContainerItemInfo then
+		local ok, _, count, locked = pcall(GetContainerItemInfo, bag, slot)
+		if ok then return count or 0, locked end
+	end
+	return 0
+end
+
+-- Bag stacks of the given items: best item first, then bigger stacks first.
+function Core.findStacks(ids)
+	local rank = {}
+	for i, id in ipairs(ids) do rank[id] = i end
+	local found = {}
+	if not (numSlots and itemIdAt) then return found end
+	for bag = 0, NUM_BAGS do
+		local ok, n = pcall(numSlots, bag)
+		for slot = 1, (ok and n or 0) do
+			local ok2, id = pcall(itemIdAt, bag, slot)
+			if ok2 and id and rank[id] then
+				local count, locked = slotCount(bag, slot)
+				if not locked and count > 0 then
+					found[#found + 1] = { bag = bag, slot = slot, id = id, count = count, rank = rank[id] }
+				end
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		if a.rank ~= b.rank then return a.rank < b.rank end
+		return a.count > b.count
+	end)
+	return found
+end
+
+function Core.countItems(ids)
+	local total = 0
+	for _, s in ipairs(Core.findStacks(ids)) do total = total + s.count end
+	return total
+end
+
+-- A WoW Forever item known only by name: its item ID, found in the bags and then kept (in db.items), or nil.
+local itemIds = {}
+local function itemIdByName(name)
+	if itemIds[name] then return itemIds[name] end
+	if db and type(db.items) == "table" and tonumber(db.items[name]) then
+		itemIds[name] = tonumber(db.items[name])
+		return itemIds[name]
+	end
+	local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+	if not (numSlots and itemIdAt and getInfo) then return nil end
+	local want = name:lower()
+	for bag = 0, NUM_BAGS do
+		local ok, n = pcall(numSlots, bag)
+		for slot = 1, (ok and n or 0) do
+			local ok2, id = pcall(itemIdAt, bag, slot)
+			if ok2 and id then
+				local ok3, found = pcall(getInfo, id)
+				if ok3 and type(found) == "string" and found:lower() == want then
+					itemIds[name] = id
+					if db then
+						db.items = type(db.items) == "table" and db.items or {}
+						db.items[name] = id
+					end
+					return id
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function namedCount(name)
+	local id = itemIdByName(name)
+	return id and Core.countItems({ id }) or 0
+end
+
+local function namedIcon(name, fallback)
+	local id = itemIdByName(name)
+	local fn = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+	if id and fn then
+		local ok, icon = pcall(fn, id)
+		if ok and icon then return icon end
+	end
+	return fallback
+end
+
+-- For the secure button: "item:12345" once the ID is known, the name before.
+local function namedItem(name)
+	local id = itemIdByName(name)
+	return id and ("item:" .. id) or name
+end
+
+-- Scroll of Liminal Passage (to a stuck player) and Scroll of Khadgar's Unlocking (lockboxes).
+function Core.scrollCount() return namedCount(ns.SCROLL_NAME) end
+function Core.scrollIcon() return namedIcon(ns.SCROLL_NAME, ns.ICON_SCROLL) end
+function Core.unlockCount() return namedCount(ns.UNLOCK_NAME) end
+function Core.unlockIcon() return namedIcon(ns.UNLOCK_NAME, ns.ICON_UNLOCK) end
+
+-- Lockboxes are offered only with an unlocking scroll in the bags.
+function Core.lockboxOn() return db.sellLockbox and Core.unlockCount() > 0 end
+
+-- ---------------------------------------------------------------------------------------------
+-- Where a group member is
+
+local function unitMap(unit)
+	if not (unit and C_Map and C_Map.GetBestMapForUnit) then return nil end
+	local ok, id = pcall(C_Map.GetBestMapForUnit, unit)
+	return ok and id or nil
+end
+
+-- The zone name of a group member, or nil.
+function Core.zoneOf(unit)
+	local id = unitMap(unit)
+	if not (id and C_Map.GetMapInfo) then return nil end
+	local ok, info = pcall(C_Map.GetMapInfo, id)
+	return ok and type(info) == "table" and info.name or nil
+end
+
+-- Is this customer next to us (within about 28 yards), or at least in our zone?
+function Core.isNear(e)
+	local unit = e and e.unit
+	if not (unit and UnitExists and UnitExists(unit)) then return false end
+	if CheckInteractDistance then
+		local ok, near = pcall(CheckInteractDistance, unit, 4)
+		if ok and near then return true end
+	end
+	local mine, theirs = unitMap("player"), unitMap(unit)
+	return mine ~= nil and mine == theirs
+end
+
+-- A map pin link to where we stand ("[Map Pin Location]"): a click on it in chat puts the pin on the other
+-- player's map. Made through the game's own user waypoint, so the link is the one the game writes; the player's own
+-- pin is put back after. nil when the position cannot be read (inside an instance, or kept secret).
+function Core.mapPinLink()
+	if not (C_Map and C_Map.GetPlayerMapPosition and C_Map.SetUserWaypoint and C_Map.GetUserWaypointHyperlink and UiMapPoint) then
+		return nil
+	end
+	local id = unitMap("player")
+	if not id then return nil end
+	local ok, pos = pcall(C_Map.GetPlayerMapPosition, id, "player")
+	if not ok or not pos or not pos.GetXY then return nil end
+	local ok2, x, y = pcall(pos.GetXY, pos)
+	if not ok2 or (issecretvalue and (issecretvalue(x) or issecretvalue(y))) or type(x) ~= "number" or type(y) ~= "number" then
+		return nil
+	end
+	local mine = C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() and C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
+	local okPoint, point = pcall(UiMapPoint.CreateFromCoordinates, id, x, y)
+	log("Harita pini: SetUserWaypoint")
+	if not okPoint or not point or not pcall(C_Map.SetUserWaypoint, point) then return nil end
+	local ok3, link = pcall(C_Map.GetUserWaypointHyperlink)
+	if mine then pcall(C_Map.SetUserWaypoint, mine) elseif C_Map.ClearUserWaypoint then pcall(C_Map.ClearUserWaypoint) end
+	return ok3 and type(link) == "string" and link ~= "" and link or nil
+end
+
+local function resting()
+	if not IsResting then return true end
+	local ok, r = pcall(IsResting)
+	return not ok or r and true or false
+end
+Core.resting = resting
+
+-- ---------------------------------------------------------------------------------------------
+-- Chat out. Whispers and group lines go through a small queue (one every 0.6 s) so a busy minute never floods.
+-- Public lines (the advert) are sent straight from the click, since the game wants a click for those.
+
+local outbox, pumping = {}, false
+
+local function chatLocked()
+	local lock = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
+	if not lock then return false end
+	local ok, locked = pcall(lock)
+	return ok and locked and true or false
+end
+
+local function sendNow(text, kind, target)
+	if chatLocked() then return false end
+	local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+	if not send then return false end
+	log("Sohbet " .. tostring(kind) .. (target and (" " .. tostring(target)) or "") .. ": "
+		.. tostring(text):gsub("|H.-|h(.-)|h", "%1"):gsub("|A.-|a", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):sub(1, 60))
+	local ok, err = pcall(send, text, kind, nil, target)
+	if not ok then Print("Mesaj gönderilemedi: " .. tostring(err)) end
+	return ok
+end
+
+local function pump()
+	local item = table.remove(outbox, 1)
+	if not item then pumping = false return end
+	sendNow(item.text, item.kind, item.target)
+	C_Timer.After(0.6, pump)
+end
+
+local function queueChat(text, kind, target)
+	if type(text) ~= "string" or text == "" then return end
+	outbox[#outbox + 1] = { text = text:sub(1, 255), kind = kind, target = target }
+	if not pumping then
+		pumping = true
+		pump()
+	end
+end
+
+-- Fills {tokens} of a message template.
+function Core.fill(template, e, extra)
+	local name = e and e.short and (e.short:match("^%S+") or e.short) or ""
+	local values = {
+		name = name,
+		dest = e and e.dest and ns.DEST[e.dest] and ns.DEST[e.dest].name or "your city",
+		dests = extra and extra.dests or Core.destList(),
+		service = e and P.describe(e, true) or "",
+		price = db.price or "",
+		rprice = db.remotePrice or "",
+		lockbox = Core.lockboxOn() and string.format(" + lockbox opening (up to %d)", tonumber(db.lockboxSkill) or 125) or "",
+		gold = extra and extra.gold or "",
+		pin = extra and extra.pin or "",
+		mark = (db.selfMark and string.format(" - look for the %s over my head!", ns.MARKS_EN[Core.markIcon()])) or "",
+	}
+	return (tostring(template or ""):gsub("{(%a+)}", function(k) return values[k] end))
+end
+
+local function whisperT(e, key, extra)
+	if not db.autoWhisper or not e or not e.name then return end
+	local template = db.msg[key]
+	if type(template) ~= "string" or template == "" then return end
+	queueChat(Core.fill(template, e, extra), "WHISPER", e.name)
+end
+
+local function groupSay(text)
+	if not inGroup() then return end
+	queueChat(text, inRaid() and "RAID" or "PARTY")
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Stats
+
+local function stats()
+	local s = db.stats
+	local day = date("%Y-%m-%d")
+	if s.day ~= day then
+		s.day = day
+		s.today = {}
+	end
+	copyDefaults(s.today, TODAY_DEFAULT)
+	return s
+end
+Core.stats = stats
+
+-- Since login (not saved).
+local session = { portals = 0, gold = 0, customers = 0, water = 0, food = 0, start = time and time() or 0 }
+Core.session = session
+
+-- Per-day totals for the history page: db.stats.days["2026-12-03"] = { portals, gold, customers, water, food }.
+-- The last 60 days are kept.
+local function addStat(key, n)
+	local s = stats()
+	s[key] = (s[key] or 0) + n
+	s.today[key] = (s.today[key] or 0) + n
+	session[key] = (session[key] or 0) + n
+	s.days = type(s.days) == "table" and s.days or {}
+	local d = s.days[s.day] or {}
+	d[key] = (d[key] or 0) + n
+	s.days[s.day] = d
+	local keys = {}
+	for k in pairs(s.days) do keys[#keys + 1] = k end
+	if #keys > 60 then
+		table.sort(keys)
+		for i = 1, #keys - 60 do s.days[keys[i]] = nil end
+	end
+end
+
+-- The days with any activity, newest first: { { day, portals, gold, customers, water, food } }.
+function Core.history()
+	local s = stats()
+	local out = {}
+	for day, d in pairs(type(s.days) == "table" and s.days or {}) do
+		out[#out + 1] = { day = day, portals = d.portals or 0, gold = d.gold or 0, customers = d.customers or 0, water = d.water or 0, food = d.food or 0 }
+	end
+	table.sort(out, function(a, b) return a.day > b.day end)
+	return out
+end
+
+function Core.resetStats()
+	db.stats = {}
+	copyDefaults(db.stats, STATS_DEFAULT)
+	db.tipLog = {}
+	for k in pairs(session) do if k ~= "start" then session[k] = 0 end end
+	stats()
+	Core.changed() -- `changed` is a local declared further down
+end
+
+-- The last tips, newest first: { name, copper, at = "HH:MM", what }.
+local function logTip(name, copper, what)
+	db.tipLog = type(db.tipLog) == "table" and db.tipLog or {}
+	table.insert(db.tipLog, 1, { name = tostring(name or "?"), copper = copper, at = date("%H:%M"), what = what })
+	for i = #db.tipLog, 31, -1 do db.tipLog[i] = nil end
+end
+
+function Core.tipLog()
+	return type(db.tipLog) == "table" and db.tipLog or {}
+end
+
+-- Copper with coin icons when the game offers them, "1g 20s" otherwise.
+function Core.moneyIcons(copper)
+	copper = math.floor(tonumber(copper) or 0)
+	if GetCoinTextureString then
+		local ok, s = pcall(GetCoinTextureString, copper, 13)
+		if ok and type(s) == "string" and s ~= "" then return s end
+	end
+	return Core.money(copper)
+end
+
+local function countCustomer(e)
+	if e.counted then return end
+	e.counted = true
+	addStat("customers", 1)
+end
+
+function Core.statsLine()
+	local s = stats()
+	return string.format("Kazanç  Bugün: %s  |  Bu oturum: %s  |  Toplam: %s   (Bugün %d müşteri, %d portal)",
+		Core.money(s.today.gold), Core.money(session.gold), Core.money(s.gold), s.today.customers, s.today.portals)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Customers
+
+local function changed()
+	if ns.UI and ns.UI.refresh then ns.UI.refresh() end
+end
+Core.changed = changed
+
+-- Does the customer still want something from us?
+local function pending(e)
+	if e.dest and not e.ported then return true end
+	if e.portal and not e.dest and not e.ported then return true end
+	if e.water or e.food or e.lockbox then return true end
+	return false
+end
+Core.pending = pending
+
+local function scheduleKick(e)
+	if db.autoKick and not pending(e) then e.kickAt = now() + (tonumber(db.kickDelay) or 45) end
+end
+
+local function invite(e, quiet)
+	if not canInvite() then
+		e.state = "new"
+		if not quiet then Print("Davet edemiyorsun: grup lideri değilsin.") end
+		return false
+	end
+	if roomLeft() <= 0 then
+		if db.autoRaid and inGroup() and not inRaid() and ConvertToRaid then
+			log("Raide çevir: ConvertToRaid")
+			pcall(ConvertToRaid)
+		end
+		if e.state ~= "waiting" then
+			e.state = "waiting"
+			whisperT(e, "full")
+		end
+		return false
+	end
+	local fn = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
+	log("Davet: InviteUnit " .. tostring(e.name))
+	if not (fn and pcall(fn, e.name)) then
+		if not quiet then Print("Davet gönderilemedi: " .. tostring(e.short)) end
+		return false
+	end
+	e.state, e.invitedAt = "invited", now()
+	lastInvite[e.key] = now()
+	if e.remote then
+		whisperT(e, "remoteInvite", { dests = Core.destList(false, true) })
+	elseif e.lockbox and not (e.dest or e.portal or e.water or e.food) then
+		e.lockboxTold = true
+		whisperT(e, "lockbox")
+	elseif not (e.dest or e.water or e.food) then
+		whisperT(e, "whereTo")
+	else
+		whisperT(e, "invite")
+	end
+	return true
+end
+Core.invite = function(e) return invite(e, false) end
+
+-- quiet: an automatic try, which says nothing when the player is not in reach.
+function Core.openTrade(e, quiet)
+	if not e then return false end
+	local unit = e.unit or Core.unitFor(e)
+	if not unit or not UnitExists(unit) then
+		if not quiet then Print(tostring(e.short) .. " grupta değil, trade açılamadı.") end
+		return false
+	end
+	if CheckInteractDistance then
+		local ok, near = pcall(CheckInteractDistance, unit, 2)
+		if ok and not near then
+			if not quiet then Print(tostring(e.short) .. " trade için çok uzakta.") end
+			return false
+		end
+	end
+	log("Trade aç: InitiateTrade " .. tostring(e.short) .. " (" .. tostring(unit) .. ")")
+	if not (InitiateTrade and pcall(InitiateTrade, unit)) then return false end
+	e.tipTraded = true -- the tip trade was offered: the button does not offer it again
+	if e.lockbox and not e.lockboxTold then
+		e.lockboxTold, e.tradeWhispered = true, true
+		whisperT(e, "lockbox") -- where to put the box
+	elseif not e.tradeWhispered and (e.water or e.food) then -- a tip trade needs no explanation
+		e.tradeWhispered = true
+		whisperT(e, "trade")
+	end
+	return true
+end
+
+-- Enough conjured stock for this customer?
+local function stockFor(e)
+	local needW = e.water and (e.stacks or db.waterStacks) * ns.STACK_SIZE or 0
+	local needF = e.food and ((not e.water and e.stacks) or db.foodStacks) * ns.STACK_SIZE or 0
+	local okW = needW == 0 or Core.countItems(ns.WATER_ITEMS) >= math.min(needW, ns.STACK_SIZE)
+	local okF = needF == 0 or Core.countItems(ns.FOOD_ITEMS) >= math.min(needF, ns.STACK_SIZE)
+	return okW and okF
+end
+
+-- Close enough to trade (about 11 yards)? Unknown counts as close.
+local function inTradeRange(e)
+	local unit = e.unit or Core.unitFor(e)
+	if not (unit and CheckInteractDistance) then return true end
+	local ok, near = pcall(CheckInteractDistance, unit, 2)
+	if not ok or near == nil then return true end
+	return near and true or false
+end
+Core.inTradeRange = inTradeRange
+
+-- The trade window is never opened by itself: the Forever client blocks InitiateTrade outside a click ("blocked from
+-- an action only available to the Blizzard UI"). The one-key button offers the trade once the player is in reach.
+local function onJoined(e)
+	if e.remote then return end -- far away: the scroll step comes first, the tip is asked on arrival
+	if db.tipFirst and (e.dest or e.portal) and (e.tip or 0) == 0 then whisperT(e, "tipFirst") end
+	-- where we stand, as a map pin they can click (unless they are already next to us)
+	if not inTradeRange(e) then
+		local pin = Core.mapPinLink()
+		if pin then whisperT(e, "mapPin", { pin = pin }) end
+	end
+end
+
+-- Away from the keyboard (the game's AFK flag: /afk, or five minutes without input): the service pauses. Nobody
+-- is invited (nobody would cast their portal) and new requests are not taken; it goes on once the flag is gone.
+function Core.isAfk()
+	if not UnitIsAFK then return false end
+	local ok, afk = pcall(UnitIsAFK, "player")
+	if not ok or (issecretvalue and issecretvalue(afk)) then return false end
+	return afk == true
+end
+
+-- Takes one request from chat. source = where it was seen; direct = whisper or our group chat.
+function Core.handleRequest(sender, req, source, direct)
+	if not db.enabled then return end
+	if Core.isAfk() then
+		log("AFK: istek alınmadı: " .. tostring(sender))
+		return
+	end
+	local key = keyOf(sender)
+	if not key or isMe(sender) or db.ignore[key] then return end
+	if not Core.portalsOn() then
+		if req.portal and db.sellPortals then log("Rune yok: portal isteği alınmadı: " .. tostring(sender)) end
+		req.portal, req.dest = false, nil
+	end
+	if not db.sellWater then req.water = false end
+	if not db.sellFood then req.food = false end
+	if not db.remoteOn or not req.portal then req.remote = nil end
+	-- no scroll in the bags: such a request is not for us
+	if req.remote and Core.scrollCount() == 0 then return end
+	if req.lockbox and not Core.lockboxOn() then req.lockbox = false end
+	if not (req.portal or req.water or req.food or req.lockbox or (direct and req.invite)) then return end
+
+	local e = Core.findByName(sender)
+	if e then
+		if req.dest and req.dest ~= e.dest then
+			alert(string.format("%s  >>  %s", e.short, ns.DEST[req.dest].name))
+			Print(string.format("%s şehrini söyledi: %s", e.short, ns.DEST[req.dest].name))
+		end
+		if req.dest then e.dest, e.portal, e.ported = req.dest, true, false end
+		if req.portal then e.portal = true end
+		if req.remote and not e.ported then e.remote = true end
+		if req.lockbox then e.lockbox = true end
+		if req.water then e.water = true end
+		if req.food then e.food = true end
+		if req.stacks then e.stacks = req.stacks end
+		e.kickAt, e.kickDue = nil, nil
+		if e.state == "new" and db.autoInvite then
+			invite(e, true)
+		elseif e.state == "invited" and direct and req.invite and now() - (e.invitedAt or 0) > 15 then
+			invite(e, true)
+		elseif e.state == "grouped" and (req.water or req.food or req.lockbox) then
+			onJoined(e)
+		end
+		changed()
+		return
+	end
+
+	-- the same player asking again in public right after being served: leave them alone for a while
+	if not direct and lastInvite[key] and now() - lastInvite[key] < (tonumber(db.inviteCooldown) or 120) then return end
+	if #queue >= 25 then return end
+
+	e = {
+		key = key, first = firstOf(key), name = sender, short = plain(sender) or sender,
+		dest = req.dest, portal = req.portal or false, water = req.water or false, food = req.food or false,
+		stacks = req.stacks, state = "new", at = now(), tip = 0, source = source, remote = req.remote or nil, lockbox = req.lockbox or nil,
+	}
+	queue[#queue + 1] = e
+	playSound()
+	local link = "|cff66ccff|Hplayer:" .. sender .. "|h[" .. e.short .. "]|h|r"
+	Print(string.format("%s: %s (%s)", link, P.describe(e, false), source or "?"))
+	if e.portal and not e.dest then
+		alert(string.format("%s: portal istiyor, şehir soruluyor", e.short))
+	else
+		alert(string.format("%s:  %s", e.short, P.describe(e, false)))
+	end
+
+	local unit = Core.unitFor(e)
+	if unit then
+		e.state, e.unit, e.joinedAt = "grouped", unit, now()
+		-- already in our group, so no invite whisper: ask the city here
+		if e.portal and not e.dest and not e.remote then whisperT(e, "whereTo") end
+		onJoined(e)
+	elseif db.autoInvite then
+		invite(e, false)
+	end
+	changed()
+end
+
+function Core.remove(e)
+	removeEntry(e)
+	changed()
+end
+
+function Core.clear()
+	for i = #queue, 1, -1 do queue[i] = nil end
+	changed()
+end
+
+function Core.kick(e)
+	local fn = (C_PartyInfo and C_PartyInfo.UninviteUnit) or UninviteUnit
+	log("Gruptan çıkar: UninviteUnit " .. tostring(e.name))
+	if fn then
+		if not pcall(fn, e.name) and e.unit then pcall(fn, e.unit) end
+	end
+	e.kickAt, e.kickDue = nil, nil
+end
+
+-- Served customers whose removal time has come. The Forever client blocks UninviteUnit from a timer, so the ticker
+-- only marks them (kickDue) and the next click of the one-key button removes them (Core.kickDue, from PostClick).
+function Core.kickDueList(except)
+	local list = {}
+	for _, e in ipairs(queue) do
+		if e ~= except and e.kickDue and e.state == "grouped" and not pending(e) and not (trade and not trade.done and trade.entry == e) then
+			list[#list + 1] = e
+		end
+	end
+	return list
+end
+
+function Core.kickDue(except)
+	local list = Core.kickDueList(except)
+	for _, e in ipairs(list) do Core.kick(e) end
+	if #list > 0 then C_Timer.After(0.3, changed) end
+	return #list
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Group changes and system messages
+
+-- Our own raid target icon (star by default) while the service is on and we are in a group, so customers spot us in
+-- the crowd. The Forever client lets addon code set an icon only from a click (a call from an event or a timer is
+-- blocked with the "only available to the Blizzard UI" window), so the one-key button does it with a secure /tm
+-- macro line, added to the next click (see Core.nextAction). It is offered once per group, and only while we have no icon: GetRaidTargetIndex may be a
+-- secret value here, which is never nil, so only "nil or not" is read. Setting the icon we already have would take
+-- it off. In a raid only the leader and assistants may set icons.
+local markTried -- the step was clicked in this group: not offered again until we leave it
+
+function Core.markIcon() return math.max(1, math.min(8, math.floor(tonumber(db.selfMarkIcon) or 1))) end
+
+function Core.needsMark()
+	if markTried or not (db and db.enabled and db.selfMark and inGroup()) then return false end
+	if IsInRaid and IsInRaid() and not (UnitIsGroupLeader("player") or (UnitIsGroupAssistant and UnitIsGroupAssistant("player"))) then
+		return false
+	end
+	if not GetRaidTargetIndex then return false end
+	local ok, index = pcall(GetRaidTargetIndex, "player")
+	return ok and index == nil
+end
+
+function Core.markClicked()
+	log("İşaret: /tm tıklandı")
+	markTried = true
+	C_Timer.After(0.3, changed)
+end
+
+local lastGroupSize
+function Core.onRoster()
+	local size = inGroup() and groupSize() or 0
+	if size ~= lastGroupSize then
+		log("Grup: " .. (size == 0 and "yok" or (size .. " kişi")))
+		lastGroupSize = size
+	end
+	if not inGroup() then markTried = nil end -- the next group gets the mark again
+	local units = groupUnits()
+	for i = #queue, 1, -1 do
+		local e = queue[i]
+		local unit = Core.unitFor(e, units)
+		if unit then
+			e.unit = unit
+			if e.state ~= "grouped" then
+				e.state, e.joinedAt = "grouped", now()
+				onJoined(e)
+			end
+		else
+			e.unit = nil
+			if e.state == "grouped" then table.remove(queue, i) end -- left (or was removed): done
+		end
+	end
+	if db.enabled and db.autoInvite and not Core.isAfk() then
+		for _, e in ipairs(queue) do
+			if e.state == "waiting" and roomLeft() > 0 then invite(e, true) end
+		end
+	end
+	changed()
+end
+
+local function systemPattern(fmt)
+	if type(fmt) ~= "string" then return nil end
+	fmt = fmt:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)")
+	return "^" .. fmt .. "$"
+end
+local DROP_PATTERNS -- built at login, when the game's strings are loaded
+
+local function onSystem(text)
+	if type(text) ~= "string" then return end
+	for _, pat in ipairs(DROP_PATTERNS or {}) do
+		local who = text:match(pat)
+		if who then
+			local e = Core.findByName(who)
+			if e and e.state ~= "grouped" then
+				removeEntry(e)
+				changed()
+			end
+			return
+		end
+	end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Spells cast
+
+local PORTAL_SPELLS, CONJURE_SPELLS = {}, {}
+for code, d in pairs(ns.DEST) do PORTAL_SPELLS[d.portal] = code end
+for _, id in ipairs(ns.CONJURE_WATER) do CONJURE_SPELLS[id] = true end
+for _, id in ipairs(ns.CONJURE_FOOD) do CONJURE_SPELLS[id] = true end
+
+local function onSpell(unit, _, spellId)
+	if unit ~= "player" then return end
+	local code = PORTAL_SPELLS[spellId]
+	if code or CONJURE_SPELLS[spellId] then log("Büyü: " .. tostring(Core.spellName(spellId) or spellId)) end
+	if code then
+		addStat("portals", 1)
+		for _, e in ipairs(queue) do
+			if e.state == "grouped" and (e.dest == code or (e.portal and not e.dest)) and not e.ported then
+				e.ported, e.dest = true, code
+				countCustomer(e)
+				scheduleKick(e) -- the one-key button now offers the trade for the tip (step 3b)
+			end
+		end
+		if db.partyAnnounce then groupSay(Core.fill(db.msg.portalUp, { dest = code })) end
+		changed()
+	elseif CONJURE_SPELLS[spellId] then
+		C_Timer.After(0.5, changed)
+	elseif trade and not trade.done then
+		-- the unlocking scroll worked on the box in the trade window
+		local name = (Core.spellName(spellId) or ""):lower()
+		if name:find("unlock", 1, true) or name:find("khadgar", 1, true) then
+			trade.unlocked = true
+			addStat("boxes", 1)
+			changed()
+		end
+	end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Trade
+
+local function freeTradeSlot()
+	for i = 1, (MAX_TRADABLE_ITEMS or 6) do
+		if not GetTradePlayerItemInfo(i) then return i end
+	end
+	return nil
+end
+
+-- Puts stacks into the trade window, one every 0.3 s. `kinds` is a list of item lists (ns.WATER_ITEMS / ns.FOOD_ITEMS),
+-- one entry per stack. The bag stack is looked up at each step: a stack already in the window is locked, so the next
+-- lookup finds another one. Returns how many stacks the bags can give right now.
+local function placeInTrade(t, kinds)
+	t.pending = t.pending or {}
+	local avail, used = 0, {}
+	for _, ids in ipairs(kinds) do
+		used[ids] = (used[ids] or 0) + 1
+		if used[ids] <= #Core.findStacks(ids) then
+			t.pending[#t.pending + 1] = ids
+			avail = avail + 1
+		end
+	end
+	if t.placing or #t.pending == 0 then return avail end
+	t.placing = true
+	local function step()
+		local ids = table.remove(t.pending, 1)
+		if not ids or trade ~= t or not (TradeFrame and TradeFrame:IsShown()) then
+			t.placing = false
+			return
+		end
+		local slot = freeTradeSlot()
+		local item = Core.findStacks(ids)[1]
+		if not slot then
+			t.placing, t.pending = false, {}
+			return
+		end
+		if item then
+			log("Trade'e koy: çanta " .. tostring(item.bag) .. "/" .. tostring(item.slot) .. " -> yuva " .. tostring(slot))
+			if ClearCursor then ClearCursor() end
+			if pickup and pcall(pickup, item.bag, item.slot) then pcall(ClickTradeButton, slot) end
+		end
+		C_Timer.After(0.3, step)
+	end
+	step()
+	return avail
+end
+
+local function stacksOf(ids, n)
+	local list = {}
+	for _ = 1, math.max(0, math.floor(tonumber(n) or 0)) do list[#list + 1] = ids end
+	return list
+end
+
+-- Puts the customer's water and food stacks into the trade window.
+function Core.fillTrade()
+	local t = trade
+	if not (t and t.entry) then return end
+	local e = t.entry
+	local kinds = {}
+	if e.water then
+		t.plannedWater = true
+		for _, ids in ipairs(stacksOf(ns.WATER_ITEMS, e.stacks or db.waterStacks)) do kinds[#kinds + 1] = ids end
+	end
+	if e.food then
+		t.plannedFood = true
+		for _, ids in ipairs(stacksOf(ns.FOOD_ITEMS, (not e.water and e.stacks) or db.foodStacks)) do kinds[#kinds + 1] = ids end
+	end
+	if placeInTrade(t, kinds) == 0 then
+		Print("Çantada uygun su/yemek yok. Önce büyü ile yap.")
+	end
+end
+
+-- A tip of at least db.bonusMinCopper: water and food stacks as a gift, for the kinds the player is not getting yet.
+local function giveBonus(t)
+	if t.bonusGiven or not (db.enabled and db.bonusOn) then return end
+	local min = tonumber(db.bonusMinCopper) or 0
+	if min <= 0 or (t.money or 0) < min then return end
+	t.bonusGiven = true
+	local kinds = {}
+	if not t.plannedWater and (t.water or 0) == 0 then
+		for _, ids in ipairs(stacksOf(ns.WATER_ITEMS, db.bonusWater)) do kinds[#kinds + 1] = ids end
+	end
+	if not t.plannedFood and (t.food or 0) == 0 then
+		for _, ids in ipairs(stacksOf(ns.FOOD_ITEMS, db.bonusFood)) do kinds[#kinds + 1] = ids end
+	end
+	if #kinds == 0 then return end
+	local n = placeInTrade(t, kinds)
+	local who = (t.entry and t.entry.short) or t.name or "?"
+	if n > 0 then
+		Print(string.format("%s %s tip koydu: hediye su/yemek trade'e ekleniyor.", tostring(who), Core.money(t.money)))
+	else
+		Print(string.format("%s %s tip koydu ama çantada hediye için su/yemek yok.", tostring(who), Core.money(t.money)))
+	end
+end
+
+local function playerMoney()
+	if not GetMoney then return nil end
+	local ok, m = pcall(GetMoney)
+	return ok and tonumber(m) or nil
+end
+
+-- What we put in the trade window right now (water and food items) and the gold the other player offers. Read only
+-- while the window is open: as it closes the slots empty and would read as nothing.
+local function snapshotTrade()
+	if not trade or trade.done then return end
+	if TradeFrame and not TradeFrame:IsShown() then return end
+	local w, f = 0, 0
+	for i = 1, (MAX_TRADABLE_ITEMS or 6) do
+		local link = GetTradePlayerItemLink and GetTradePlayerItemLink(i)
+		local id = type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+		if id then
+			local _, _, n = GetTradePlayerItemInfo(i)
+			n = tonumber(n) or 1
+			if WATER_SET[id] then w = w + n elseif FOOD_SET[id] then f = f + n end
+		end
+	end
+	trade.water, trade.food = w, f
+	local ok, money = pcall(GetTargetTradeMoney)
+	if ok and type(money) == "number" then trade.money = money end
+	giveBonus(trade)
+end
+
+local function onTradeShow()
+	local ok, first, second = pcall(UnitName, "NPC")
+	local name = ok and fullName(first, second) or nil
+	trade = { name = name, entry = name and Core.findByName(name) or nil, money = 0, water = 0, food = 0, startMoney = playerMoney() }
+	if not trade.entry and db.enabled and name and inGroup() then
+		-- a group member we have no row for: still count the tip
+		for _, u in ipairs(groupUnits()) do
+			for _, k in ipairs(unitKeys(u)) do
+				if k == name:lower() then trade.member = true end
+			end
+		end
+	end
+	local e = trade.entry
+	if e then e.tipTraded = true end
+	if e and db.autoFillTrade and (e.water or e.food) then C_Timer.After(0.4, Core.fillTrade) end
+	changed()
+end
+
+-- A trade ended. Called a second after "Trade complete." or after the window closed, so our gold is up to date:
+-- the tip is the gold we gained during the trade (the offered gold is the fallback). A trade that was cancelled
+-- (no "Trade complete." and no gold gained) counts nothing.
+local function finishTrade(t)
+	if not t or t.done then return end
+	local now = playerMoney()
+	local gained = (now and t.startMoney) and (now - t.startMoney) or 0
+	if not t.completed and gained <= 0 then
+		t.done = true
+		if trade == t then trade = nil end
+		changed()
+		return
+	end
+	t.done = true
+	if trade == t then trade = nil end
+	local money = gained > 0 and gained or (t.completed and t.money or 0)
+	local e = t.entry or (t.name and Core.findByName(t.name)) or nil
+	if e or t.member or db.enabled then
+		if money > 0 then addStat("gold", money) end
+		if t.water > 0 then addStat("water", t.water) end
+		if t.food > 0 then addStat("food", t.food) end
+	end
+	if e then
+		e.tip = (e.tip or 0) + money
+		if t.water > 0 then e.water = false end
+		if t.food > 0 then e.food = false end
+		-- a box in the bottom slot of a finished trade counts as opened even when the scroll's cast was not seen
+		local opened = t.unlocked or (t.completed and t.hadBox)
+		if opened then e.lockbox = false end
+		if money > 0 then whisperT(e, "thanks", { gold = Core.money(money) }) end
+		if money > 0 or t.water > 0 or t.food > 0 or opened then countCustomer(e) end
+		scheduleKick(e)
+	end
+	if money > 0 and (e or t.member or db.enabled) then
+		local who = e and e.short or t.name
+		logTip(who, money, e and P.describe(e, false) or nil)
+		Print(string.format("%s tip verdi: %s", tostring(who), Core.money(money)))
+		playSound()
+	end
+	changed()
+end
+
+local function onTradeDone()
+	local t = trade
+	if not t or t.done then return end
+	t.completed = true
+	C_Timer.After(1, function() finishTrade(t) end)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The next thing to do, for the big button: { kind = "spell"|"trade"|"idle", spell, icon, text, entry }
+
+-- A stuck customer we went to: once they stand next to us, ask for the tip (or the city).
+local function updateRemote()
+	for _, e in ipairs(queue) do
+		if e.remote and e.state == "grouped" and not e.arrived and not e.ported and Core.isNear(e) then
+			e.arrived = true
+			if e.dest then whisperT(e, "remoteHere") else whisperT(e, "whereTo", { dests = Core.destList(false, true) }) end
+		end
+	end
+end
+
+local function far(e) return e.remote and not e.arrived end
+
+-- Must this customer tip before the portal?
+local function tipNeeded(e)
+	if (e.tip or 0) > 0 then return false end
+	if e.remote then return db.remoteTipFirst and true or false end
+	return db.tipFirst and true or false
+end
+
+local computeAction
+
+-- Our mark and the removal of served customers ride along with the next click (portal, conjure, trade, scroll): the
+-- game allows both only from a click. The mark is a /tm line before the action in the button's macro, the removal
+-- runs in PostClick. Only when there is nothing else to click is either a step of its own.
+function Core.nextAction()
+	local a = computeAction()
+	if a and a.kind == "idle" and db and db.enabled and Core.isAfk() then
+		a.text = "AFK: yeni istekler duraklatıldı (hareket edince devam eder)"
+	end
+	-- never the customer this very click is for (a trade for their tip)
+	local due = a and db and db.enabled and Core.kickDueList(a.entry) or {}
+	if #due > 0 then
+		local names = {}
+		for _, e in ipairs(due) do names[#names + 1] = e.short end
+		if a.kind == "idle" then
+			a = { kind = "kick", icon = ns.ICON_KICK, text = "Gruptan çıkar: " .. table.concat(names, ", ") }
+		else
+			a.kickWith = true
+			a.text = a.text .. "  + çıkar: " .. table.concat(names, ", ")
+		end
+	end
+	if a and Core.needsMark() then
+		local i = Core.markIcon()
+		if a.kind == "spell" or a.kind == "item" or a.kind == "trade" or a.kind == "kick" then
+			a.markWith = i
+			a.text = a.text .. "  + işaret (" .. ns.MARKS[i] .. ")"
+		elseif a.kind == "idle" then
+			return { kind = "mark", marker = i, icon = ns.MARK_TEXTURE .. i,
+				text = "Kendini işaretle: " .. ns.MARKS[i] .. " (müşteriler seni bulsun)" }
+		end
+	end
+	return a
+end
+
+computeAction = function()
+	if not db or not db.enabled then
+		return { kind = "idle", icon = ns.ICON_IDLE, text = "Servis kapalı" }
+	end
+	updateRemote()
+	local known = Core.knownDests()
+	local here = Core.currentCity() -- never the portal to the city we stand in
+
+	-- 0. a lockbox customer in the open trade window: the unlocking scroll, then a click on their box
+	local tr = trade
+	if tr and not tr.done and not tr.unlocked and tr.entry and tr.entry.lockbox and TradeFrame and TradeFrame:IsShown() then
+		local link = GetTradeTargetItemLink and GetTradeTargetItemLink((MAX_TRADABLE_ITEMS or 6) + 1)
+		if not link then
+			return { kind = "idle", icon = Core.unlockIcon(),
+				text = "Kutuyu en alttaki yuvaya ('Will not be traded') koyması bekleniyor: " .. tr.entry.short }
+		end
+		if Core.unlockCount() == 0 then
+			return { kind = "idle", icon = ns.ICON_UNLOCK, text = "Çantada " .. ns.UNLOCK_NAME .. " yok" }
+		end
+		return { kind = "item", item = namedItem(ns.UNLOCK_NAME), icon = Core.unlockIcon(), entry = tr.entry,
+			text = "Kutuyu aç: tıkla, sonra trade'deki kutuya tıkla" }
+	end
+
+	-- 1. a portal for grouped customers (a stuck one only once we are there); none without runes
+	local runes = Core.runeCount()
+	local noRunes
+	for _, e in ipairs(queue) do
+		if runes == 0 and e.state == "grouped" and e.dest and not e.ported then
+			noRunes = noRunes or { kind = "idle", icon = ns.ICON_RUNE,
+				text = "Rune of Portals bitti! Portal açılamaz: " .. e.short }
+		elseif e.state == "grouped" and e.dest and e.dest ~= here and not e.ported and known[e.dest] and not far(e) and not tipNeeded(e) then
+			local names = {}
+			for _, o in ipairs(queue) do
+				if o.state == "grouped" and o.dest == e.dest and not o.ported and not far(o) then names[#names + 1] = o.short end
+			end
+			local d = ns.DEST[e.dest]
+			return { kind = "spell", spell = Core.spellName(d.portal) or ("Portal: " .. d.name), icon = d.icon,
+				text = "Portal: " .. d.name .. "  (" .. table.concat(names, ", ") .. ")" }
+		end
+	end
+
+	-- 1b. a stuck customer far away: go to them with Scroll of Liminal Passage (both of us must be resting)
+	local remoteWait
+	for _, e in ipairs(queue) do
+		if e.state == "grouped" and far(e) and not e.ported then
+			local zone = Core.zoneOf(e.unit) or "?"
+			local count = Core.scrollCount()
+			if count == 0 then
+				remoteWait = remoteWait or { kind = "idle", icon = ns.ICON_SCROLL,
+					text = string.format("Çantada %s yok (%s, %s)", ns.SCROLL_NAME, e.short, zone) }
+			elseif not resting() then
+				remoteWait = remoteWait or { kind = "idle", icon = ns.ICON_SCROLL,
+					text = string.format("Scroll için han ya da şehre gir (%s, %s)", e.short, zone) }
+			else
+				return { kind = "item", item = namedItem(ns.SCROLL_NAME), unit = e.unit, entry = e,
+					icon = Core.scrollIcon(), text = string.format("Yanına git: %s (%s)  [scroll %d]", e.short, zone, count) }
+			end
+		end
+	end
+
+	-- 2. water / food the grouped customers need and we do not have yet
+	local needW, needF = 0, 0
+	for _, e in ipairs(queue) do
+		if e.state == "grouped" then
+			if e.water then needW = needW + (e.stacks or db.waterStacks) * ns.STACK_SIZE end
+			if e.food then needF = needF + ((not e.water and e.stacks) or db.foodStacks) * ns.STACK_SIZE end
+		end
+	end
+	local haveW, haveF = Core.countItems(ns.WATER_ITEMS), Core.countItems(ns.FOOD_ITEMS)
+	local waterSpell, foodSpell = Core.knownRank(ns.CONJURE_WATER), Core.knownRank(ns.CONJURE_FOOD)
+	if needW > haveW and waterSpell then
+		return { kind = "spell", spell = Core.spellName(waterSpell), icon = ns.ICON_WATER, text = string.format("Su yap (%d / %d)", haveW, needW) }
+	end
+	if needF > haveF and foodSpell then
+		return { kind = "spell", spell = Core.spellName(foodSpell), icon = ns.ICON_FOOD, text = string.format("Yemek yap (%d / %d)", haveF, needF) }
+	end
+
+	-- 3. trade to a grouped customer who wants water, food or a box opened, once they stand next to us (a trade sent
+	-- to a player out of reach only fails); 3b. the same for the tip of a portal customer: before the portal when
+	-- they tip first, after it otherwise
+	local tradeWait
+	if not (TradeFrame and TradeFrame:IsShown()) then
+		for pass = 1, 2 do
+			for _, e in ipairs(queue) do
+				local wants
+				if e.state == "grouped" and not far(e) then
+					if pass == 1 then
+						wants = ((e.water or e.food) and stockFor(e)) or e.lockbox
+					else
+						wants = db.tipTrade and (e.dest or e.portal) and (e.tip or 0) == 0 and not e.tipTraded
+							and (e.ported or tipNeeded(e))
+					end
+				end
+				if wants then
+					local label = pass == 1 and "Trade aç: " or "Tip için trade aç: "
+					if inTradeRange(e) then
+						return { kind = "trade", entry = e, icon = ns.ICON_TRADE, text = label .. e.short }
+					end
+					tradeWait = tradeWait or { kind = "idle", icon = ns.ICON_TRADE,
+						text = "Trade için yanına gelmesi bekleniyor: " .. e.short }
+				end
+			end
+		end
+	end
+
+	-- 4. keep some stock ready
+	if db.sellWater and waterSpell and haveW < (tonumber(db.keepWater) or 0) * ns.STACK_SIZE then
+		return { kind = "spell", spell = Core.spellName(waterSpell), icon = ns.ICON_WATER, text = string.format("Stok için su yap (%d)", haveW) }
+	end
+	if db.sellFood and foodSpell and haveF < (tonumber(db.keepFood) or 0) * ns.STACK_SIZE then
+		return { kind = "spell", spell = Core.spellName(foodSpell), icon = ns.ICON_FOOD, text = string.format("Stok için yemek yap (%d)", haveF) }
+	end
+
+	-- 5. waiting on someone
+	if noRunes then return noRunes end
+	if remoteWait then return remoteWait end
+	if tradeWait then return tradeWait end
+	for _, e in ipairs(queue) do
+		if e.state == "grouped" and e.dest and e.dest == here and not e.ported then
+			return { kind = "idle", icon = ns.DEST[e.dest].icon,
+				text = e.short .. " " .. ns.DEST[e.dest].name .. " istiyor: zaten bu şehirdesin" }
+		end
+		if e.state == "grouped" and e.dest and not e.ported and not far(e) and tipNeeded(e) then
+			return { kind = "idle", icon = ns.ICON_TRADE, text = "Tip bekleniyor: " .. e.short }
+		end
+		if e.state == "grouped" and e.portal and not e.dest and not e.ported then
+			return { kind = "idle", icon = ns.ICON_IDLE, text = "Hedef bekleniyor: " .. e.short }
+		end
+	end
+	return { kind = "idle", icon = ns.ICON_IDLE, text = #queue > 0 and "Müşteri gruba bekleniyor..." or "Hazır, istek bekleniyor" }
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Advert (only from a click or a typed command: the game sends public lines only then)
+
+local function channelId(word)
+	if not GetChannelName then return nil end
+	word = tostring(word or ""):lower()
+	for i = 1, 20 do
+		local id, name = GetChannelName(i)
+		if type(id) == "number" and id > 0 and type(name) == "string" and name:lower():find(word, 1, true) then return id end
+	end
+	return nil
+end
+
+-- The chat channels we are in, for the advert's channel list: { { label, value } }, Say and Yell first.
+function Core.channelOptions()
+	local out = { { label = "Say", value = "say" }, { label = "Yell", value = "yell" } }
+	if not GetChannelName then return out end
+	for i = 1, 20 do
+		local id, name = GetChannelName(i)
+		if type(id) == "number" and id > 0 and type(name) == "string" and name ~= "" and not name:lower():find("magetaxi", 1, true) then
+			out[#out + 1] = { label = id .. ". " .. name, value = name:lower() }
+		end
+	end
+	return out
+end
+
+-- A clickable spell link of a portal, or nil.
+local function spellLink(id)
+	local fn = (C_Spell and C_Spell.GetSpellLink) or GetSpellLink
+	if not fn then return nil end
+	local ok, link = pcall(fn, id)
+	if ok and type(link) == "string" and link:find("|Hspell:", 1, true) then return link end
+	return nil
+end
+
+-- The advert as it will be sent: {dests} as portal links when that is on and the line still fits in 255 characters.
+-- Returns the text and its length as the game counts it (a link counts in full).
+-- remote = the advert for stuck players: every known portal, written as city names (the template reads "a portal to").
+function Core.adText(remote)
+	local template = remote and db.msg.remoteAd or db.msg.ad
+	if remote then
+		local s = Core.fill(template, nil, { dests = Core.destList(true, true) })
+		if #s > 255 then s = Core.fill(template, nil, { dests = Core.destList(false, true) }) end
+		return s, #s
+	end
+	-- the links already read "Portal: ...", so the plain form carries the word itself
+	local plain = Core.fill(template, nil, { dests = "portals to " .. Core.destList(true) })
+	if #plain > 255 then plain = Core.fill(template, nil, { dests = "portals to " .. Core.destList() }) end
+	if db.adLinks then
+		local links = {}
+		for _, code in ipairs(Core.offerDests()) do
+			local link = spellLink(ns.DEST[code].portal)
+			if link then links[#links + 1] = link end
+		end
+		if #links > 0 then
+			local linked = Core.fill(template, nil, { dests = table.concat(links, " ") })
+			if #linked <= 255 then return linked, #linked end
+		end
+	end
+	return plain, #plain
+end
+
+function Core.advertise(remote)
+	if lastAd and now() - lastAd < 30 then
+		Print(string.format("Reklamı tekrar yapmak için %d sn bekle.", 30 - math.floor(now() - lastAd)))
+		return
+	end
+	if db.sellPortals and Core.runeCount() == 0 then
+		Print("|cffff4040Rune of Portals bitti: reklam gönderilmedi (portal satıyor). Rune al ya da Ayarlar'da Portal'ı kapat.|r")
+		return
+	end
+	local text = Core.adText(remote)
+	if #text > 255 then
+		Print("Reklam 255 karakterden uzun, Reklam sekmesinden kısalt.")
+		return
+	end
+	local ch = db.adChannel or "trade"
+	local ok
+	if ch == "say" or ch == "yell" then
+		ok = sendNow(text, ch:upper())
+	else
+		local id = channelId(ch)
+		if not id then
+			Print("Kanal bulunamadı: " .. ch .. " (şehirde misin? Ayarlardan kanalı değiştirebilirsin).")
+			return
+		end
+		ok = sendNow(text, "CHANNEL", id)
+	end
+	if ok then lastAd = now() end
+	changed()
+end
+
+function Core.lastAdAgo()
+	return lastAd and (now() - lastAd) or nil
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Chat in
+
+local function channelKind(name)
+	name = tostring(name or ""):lower()
+	if name:find("magetaxi", 1, true) then return nil end
+	if name:find("trade", 1, true) then return "trade" end
+	if name:find("general", 1, true) then return "general" end
+	if name:find("services", 1, true) or name:find("lookingforgroup", 1, true) or name:find("looking for group", 1, true)
+		or name:find("world", 1, true) or name:find("lfg", 1, true) then return "other" end
+	return nil
+end
+
+function Core.inCity()
+	if C_Map and C_Map.GetBestMapForUnit then
+		local ok, id = pcall(C_Map.GetBestMapForUnit, "player")
+		if ok and id and ns.CITY_MAPS[id] then return true end
+	end
+	local fn = GetRealZoneText or GetZoneText
+	if fn then
+		local ok, z = pcall(fn)
+		if ok and type(z) == "string" and ns.CITY_NAMES[z:lower()] then return true end
+	end
+	return false
+end
+
+local function onPublic(text, sender, source)
+	if not db.enabled then return end
+	if db.citiesOnly and not Core.inCity() then return end
+	local req = P.parse(text, false, parseKnown())
+	if req then Core.handleRequest(sender, req, source, false) end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Whisper tabs (Social option "New Whispers: New Tab") pile up while selling: while the service is on, the ones
+-- that stayed quiet for db.closeWhisperDelay seconds are closed. Not the one being typed in or under the mouse.
+
+local lastWhisper = {}   -- lower-case player name -> GetTime() of the last whisper in or out
+local tabSeen = {}       -- chat frame -> GetTime() it was first seen
+
+local function noteWhisper(name)
+	if type(name) == "string" and name ~= "" then lastWhisper[name:lower()] = now() end
+end
+
+local function closeQuietWhispers()
+	if not (db.enabled and db.closeWhispers and CHAT_FRAMES and FCF_Close) then return end
+	local delay = tonumber(db.closeWhisperDelay) or 45
+	local t = now()
+	local typing = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+	for _, frameName in ipairs(CHAT_FRAMES) do
+		local f = _G[frameName]
+		if f and f.isTemporary and (f.chatType == "WHISPER" or f.chatType == "BN_WHISPER") and f:IsShown() then
+			tabSeen[f] = tabSeen[f] or t
+			local target = type(f.chatTarget) == "string" and f.chatTarget:lower() or ""
+			local last = math.max(lastWhisper[target] or 0, tabSeen[f])
+			local busy = (typing and typing.chatFrame == f) or (f.IsMouseOver and f:IsMouseOver())
+			if t - last >= delay and not busy then
+				tabSeen[f] = nil
+				log("Fısıltı sekmesi kapat: FCF_Close " .. target)
+				pcall(FCF_Close, f)
+			end
+		elseif f then
+			tabSeen[f] = nil
+		end
+	end
+end
+
+local function onDirect(text, sender, source)
+	if not db.enabled then return end
+	local req = P.parse(text, true, parseKnown())
+	if req then Core.handleRequest(sender, req, source, true) end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Settings and on/off
+
+function Core.db() return db end
+
+function Core.setEnabled(on)
+	db.enabled = on and true or false
+	log("Servis " .. (db.enabled and "açık" or "kapalı"))
+	if db.enabled then
+		local _, list = Core.knownDests()
+		if #list == 0 and not Core.knownRank(ns.CONJURE_WATER) then
+			Print("Uyarı: bu karakter portal ya da su büyüsü bilmiyor.")
+		end
+		if db.citiesOnly and not Core.inCity() then
+			Print("Servis açık. Genel kanallar yalnızca ana şehirlerde dinlenir (fısıltılar her yerde).")
+		else
+			Print("Servis AÇIK. İstekler dinleniyor.")
+		end
+		local runes = Core.runeCount()
+		if db.sellPortals and runes <= ns.RUNE_WARN then
+			Print("|cffff4040" .. (runes == 0 and "Rune of Portals yok: portal istekleri alınmayacak."
+				or string.format("Rune of Portals az: %d kaldı.", runes)) .. "|r")
+		end
+		Core.onRoster()
+	else
+		Print("Servis KAPALI.")
+	end
+	changed()
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Events
+
+local frame = CreateFrame("Frame")
+local handlers = {}
+
+local function on(event, fn)
+	handlers[event] = fn
+	pcall(frame.RegisterEvent, frame, event)
+end
+
+frame:SetScript("OnEvent", function(_, event, ...)
+	local fn = handlers[event]
+	if not fn then return end
+	local ok, err = pcall(fn, ...)
+	if not ok then Print("Hata (" .. event .. "): " .. tostring(err)) end
+end)
+
+local function start()
+	PortalForeverDB = type(PortalForeverDB) == "table" and PortalForeverDB or {}
+	db = PortalForeverDB
+	-- before 0.3.1 the gift threshold was in silver only
+	if db.bonusMinCopper == nil and tonumber(db.bonusMin) then db.bonusMinCopper = math.floor(db.bonusMin * 100) end
+	db.bonusMin = nil
+	copyDefaults(db, ns.DEFAULTS)
+	for _, old in ipairs(ns.OLD_DEFAULTS.ad) do
+		if db.msg.ad == old then db.msg.ad = ns.DEFAULTS.msg.ad end
+	end
+	for _, old in ipairs(ns.OLD_DEFAULTS.price) do
+		if db.price == old then db.price = ns.DEFAULTS.price end
+	end
+	ns.realLetters = db.realLetters and true or false
+	db.ui.barHidden = nil -- the bar's X hides it for this session only: every login brings it back
+	if type(db.stats) ~= "table" then db.stats = {} end
+	copyDefaults(db.stats, STATS_DEFAULT)
+	stats()
+
+	DROP_PATTERNS = {}
+	for _, g in ipairs({ "ERR_DECLINE_GROUP_S", "ERR_ALREADY_IN_GROUP_S", "ERR_BAD_PLAYER_NAME_S", "ERR_INVITE_PLAYER_REFUSED_S" }) do
+		local p = systemPattern(_G[g])
+		if p then DROP_PATTERNS[#DROP_PATTERNS + 1] = p end
+	end
+
+	on("CHAT_MSG_CHANNEL", function(text, sender, _, channelName, _, _, _, _, baseName)
+		local kind = channelKind((baseName and baseName ~= "") and baseName or channelName)
+		if kind == "trade" and db.listenTrade then onPublic(text, sender, "Trade")
+		elseif kind == "general" and db.listenGeneral then onPublic(text, sender, "General")
+		elseif kind == "other" and db.listenOther then onPublic(text, sender, tostring(baseName or channelName))
+		end
+	end)
+	on("CHAT_MSG_SAY", function(text, sender) if db.listenSay then onPublic(text, sender, "Say") end end)
+	on("CHAT_MSG_YELL", function(text, sender) if db.listenSay then onPublic(text, sender, "Yell") end end)
+	on("CHAT_MSG_WHISPER", function(text, sender)
+		noteWhisper(sender)
+		if db.listenWhisper then onDirect(text, sender, "Fısıltı") end
+	end)
+	on("CHAT_MSG_WHISPER_INFORM", function(_, target) noteWhisper(target) end)
+	local function groupChat(text, sender)
+		if not isMe(sender) then onDirect(text, sender, "Grup") end
+	end
+	on("CHAT_MSG_PARTY", groupChat)
+	on("CHAT_MSG_PARTY_LEADER", groupChat)
+	on("CHAT_MSG_RAID", groupChat)
+	on("CHAT_MSG_RAID_LEADER", groupChat)
+	on("CHAT_MSG_SYSTEM", onSystem)
+	on("GROUP_ROSTER_UPDATE", Core.onRoster)
+	-- the game stopped one of our calls: say which one in chat, so it can be fixed (the game's window does not say)
+	-- with the last log lines before it, which say what the addon was doing
+	local function blocked(event, addon, fn)
+		if addon ~= ADDON then return end
+		local before = {}
+		for i = math.max(1, #(db.log or {}) - 3), #(db.log or {}) do before[#before + 1] = db.log[i] end
+		log("ENGELLENDİ (" .. event .. "): " .. tostring(fn))
+		Print("Oyun şu işlemi engelledi: " .. tostring(fn) .. " (bu satırların ekran görüntüsünü at). Hemen önce:")
+		for _, line in ipairs(before) do Print("  " .. line) end
+	end
+	on("ADDON_ACTION_FORBIDDEN", function(...) blocked("FORBIDDEN", ...) end)
+	on("ADDON_ACTION_BLOCKED", function(...) blocked("BLOCKED", ...) end)
+	on("RAID_TARGET_UPDATE", changed) -- our icon set (or taken off): the mark step goes (or comes back)
+	-- AFK on or off: say it once, the bar shows it
+	local wasAfk = Core.isAfk()
+	on("PLAYER_FLAGS_CHANGED", function(unit)
+		if unit ~= "player" then return end
+		local afk = Core.isAfk()
+		if afk == wasAfk then return end
+		wasAfk = afk
+		log(afk and "AFK oldun: servis duraklatıldı" or "AFK bitti: servis devam ediyor")
+		if db.enabled then
+			Print(afk and "AFK: yeni istekler alınmıyor, kimse davet edilmiyor. Hareket edince devam eder."
+				or "Geri döndün: istekler yine dinleniyor.")
+		end
+		changed()
+	end)
+	on("UNIT_SPELLCAST_SUCCEEDED", onSpell)
+	on("TRADE_SHOW", onTradeShow)
+	on("TRADE_MONEY_CHANGED", snapshotTrade)
+	on("TRADE_ACCEPT_UPDATE", snapshotTrade)
+	on("TRADE_PLAYER_ITEM_CHANGED", snapshotTrade)
+	on("TRADE_TARGET_ITEM_CHANGED", function()
+		if trade and not trade.done and GetTradeTargetItemLink and GetTradeTargetItemLink((MAX_TRADABLE_ITEMS or 6) + 1) then
+			trade.hadBox = true
+		end
+		changed()
+	end)
+	on("TRADE_CLOSED", function()
+		local t = trade
+		if t then C_Timer.After(1.5, function() finishTrade(t) end) end
+	end)
+	on("PLAYER_MONEY", changed)
+	on("UI_INFO_MESSAGE", function(a, b)
+		local msg = type(b) == "string" and b or a
+		if msg == (ERR_TRADE_COMPLETE or "Trade complete.") then onTradeDone() end
+	end)
+	on("BAG_UPDATE_DELAYED", function() Core.checkRunes(); changed() end)
+	on("SPELLS_CHANGED", changed)
+	on("ZONE_CHANGED_NEW_AREA", changed)
+	on("PLAYER_UPDATE_RESTING", changed)
+	on("PLAYER_REGEN_ENABLED", changed)
+
+	-- once a second: invites that were never answered, removals after a portal, the button
+	C_Timer.NewTicker(1, function()
+		local t, dirty = now(), false
+		for i = #queue, 1, -1 do
+			local e = queue[i]
+			if e.state == "invited" and t - (e.invitedAt or t) > 90 then
+				table.remove(queue, i); dirty = true
+			elseif (e.state == "new" or e.state == "waiting") and t - e.at > 600 then
+				table.remove(queue, i); dirty = true
+			elseif e.kickAt and t >= e.kickAt then
+				if trade and not trade.done and trade.entry == e then
+					-- still trading with us (the tip): the removal waits for the window to close
+				elseif e.state == "grouped" and not pending(e) then
+					-- the game allows the removal only from a click: the next key press does it (Core.kickDue)
+					if not e.kickDue then
+						e.kickDue = true
+						log("Çıkarma zamanı: " .. tostring(e.short) .. " (sıradaki tuş basışında)")
+						dirty = true
+					end
+				else
+					e.kickAt = nil
+					dirty = true
+				end
+			elseif e.remote and e.state == "grouped" and not e.arrived and not e.ported and Core.isNear(e) then
+				dirty = true -- we reached a stuck customer: the refresh marks it and asks for the tip
+			end
+		end
+		if dirty then changed() elseif ns.UI and ns.UI.tick then ns.UI.tick() end
+		closeQuietWhispers()
+	end)
+
+	log("Giriş: Portal Forever " .. tostring(ns.VERSION) .. (db.enabled and ", servis açık" or ""))
+	C_Timer.After(5, function() runesReady = true; Core.checkRunes() end) -- the bags read empty for a moment at login
+	if ns.UI and ns.UI.init then ns.UI.init(db) end
+	if db.enabled then Core.onRoster() end
+	Print("yüklendi. /pf ile pencereyi aç, /pf help komutlar." .. (db.enabled and " Servis AÇIK." or ""))
+end
+
+on("PLAYER_LOGIN", start)
+
+-- ---------------------------------------------------------------------------------------------
+-- Slash commands
+
+local HELP = {
+	"/pf  pencereyi aç/kapat",
+	"/pf on | off  servisi aç/kapat",
+	"/pf ad  reklamı kanala gönder",
+	"/pf ad2  mahsur oyuncu reklamını gönder (hearthstone'u olmayana scroll ile gidersin)",
+	"/pf bar  tek tuş çubuğunu gizle / göster",
+	"/pf stats [reset]  kazanç ve portal sayısı",
+	"/pf config  ayarlar",
+	"/pf ignore <isim> | unignore <isim>",
+	"/pf clear  sırayı temizle",
+	"/pf harf  ş ğ ı harflerini aç/kapat (kutucuk görünüyorsa kapalı kalsın)",
+	"/pf test <mesaj>  bir mesajın nasıl algılanacağını dene",
+	"/pf log [sayı | clear]  addonun son yaptıkları (davet, trade, tuş...); oyun bir işlemi engellerse buraya bak",
+	"Tek tuş: Esc > Key Bindings > Portal Forever, ya da makro: /click PortalForeverActionButton",
+}
+
+SLASH_PORTALFOREVER1 = "/pf"
+SLASH_PORTALFOREVER2 = "/portalforever"
+SlashCmdList.PORTALFOREVER = function(input)
+	if not db then return end
+	local cmd, rest = tostring(input or ""):match("^%s*(%S*)%s*(.-)%s*$")
+	cmd = (cmd or ""):lower()
+	if cmd == "" then
+		if ns.UI then ns.UI.toggle() end
+	elseif cmd == "on" then
+		Core.setEnabled(true)
+	elseif cmd == "off" then
+		Core.setEnabled(false)
+	elseif cmd == "ad" then
+		Core.advertise()
+	elseif cmd == "ad2" then
+		Core.advertise(true)
+	elseif cmd == "bar" then
+		db.ui.barHidden = not db.ui.barHidden
+		if db.ui.barHidden then Print("Çubuk bu oturum için gizlendi.") else Print(db.enabled and "Çubuk gösteriliyor." or "Çubuk servis açıkken görünür (/pf on).") end
+		changed()
+	elseif cmd == "log" then
+		if rest:lower() == "clear" then
+			db.log = {}
+			Print("Günlük temizlendi.")
+		else
+			local list = db.log or {}
+			local n = math.max(1, math.min(tonumber(rest) or 20, #list))
+			Print("Son " .. math.min(n, #list) .. " / " .. #list .. " satır (hepsi: SavedVariables\\PortalForever.lua, /reload sonrası):")
+			for i = math.max(1, #list - n + 1), #list do Print("  " .. list[i]) end
+		end
+	elseif cmd == "stats" then
+		if rest:lower() == "reset" then
+			Core.resetStats()
+			Print("İstatistikler sıfırlandı.")
+		end
+		Print(Core.statsLine())
+	elseif cmd == "config" or cmd == "ayar" or cmd == "ayarlar" then
+		if ns.UI then ns.UI.showSettings() end
+	elseif cmd == "ignore" and rest ~= "" then
+		db.ignore[rest:lower()] = true
+		Print(rest .. " yok sayılıyor.")
+	elseif cmd == "unignore" and rest ~= "" then
+		db.ignore[rest:lower()] = nil
+		Print(rest .. " artık yok sayılmıyor.")
+	elseif cmd == "harf" then
+		db.realLetters = not db.realLetters
+		ns.realLetters = db.realLetters
+		Print(db.realLetters and "Türkçe harfler (ş ğ ı) olduğu gibi gösterilecek. Kutucuk görürsen tekrar /pf harf yaz."
+			or "ş ğ ı harfleri s g i olarak gösterilecek.")
+		Print("Pencerelerin tamamı /reload sonrası güncellenir.")
+	elseif cmd == "clear" then
+		Core.clear()
+		Print("Sıra temizlendi.")
+	elseif cmd == "test" then
+		local pub = P.parse(rest, false, parseKnown())
+		local dir = P.parse(rest, true, parseKnown())
+		Print("Genel kanal: " .. (pub and P.describe(pub, false) or "algılanmadı") .. "  |  Fısıltı: " .. (dir and P.describe(dir, false) or "algılanmadı"))
+	else
+		for _, line in ipairs(HELP) do Print(line) end
+	end
+end

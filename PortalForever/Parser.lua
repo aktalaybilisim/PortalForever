@@ -1,0 +1,180 @@
+local ADDON, ns = ...
+
+-- Pure text rules: does a chat line ask for a portal, water or food? No game calls here.
+local P = {}
+ns.Parser = P
+
+P.PUBLIC_MAX = 140 -- longer public lines are adverts or group posts, not requests
+
+-- Words that show someone is asking.
+local ASK_WORDS = {
+	"wtb", "lf", "lfg", "need", "needs", "needed", "buy", "buying", "any", "anyone", "anybody", "someone", "somebody",
+	"pls", "plz", "please", "pliz", "can", "could", "looking", "want", "wanna", "who", "where", "mage", "mages",
+}
+-- Words of a sale advert or a group search: the line is not a request for us.
+local REJECT_WORDS = {
+	"wts", "wtt", "selling", "sell", "sells", "offering", "lfm", "lf1m", "lf2m", "lf3m", "lf4m", "tank", "healer",
+	"healers", "heals", "dps", "guild", "recruit", "recruiting", "whisper", "tips", "summon", "summons", "warlock",
+}
+-- "lock" (a warlock) rejects the line too, unless it is about a lock box ("lock box", "pick lock").
+local PORT_WORDS = { "port", "ports", "portal", "portals", "porta", "prt", "tp", "teleport", "porting" }
+local MAGE_WORDS = { "mage", "mages", "conjured", "conj", "magefood", "magewater" }
+local WATER_WORDS = { "water", "waters", "watter", "wather", "drink", "drinks", "mana water" }
+local FOOD_WORDS = { "food", "foods", "bread", "breads", "conjured food", "mage food", "magefood" }
+local SUPPLY_ASK = { "wtb", "need", "needs", "buy", "buying", "lf", "any", "anyone", "someone", "pls", "plz", "please" }
+local INVITE_WORDS = { "inv", "invite", "invit", "inva", "invi", "inve", "invte" }
+-- A player far away with no way back: the mage goes to them with Scroll of Liminal Passage and opens the portal there.
+local STUCK_PHRASES = {
+	"no hs", "no hearth", "no hearthstone", "hs on cd", "hs is on cd", "hs cd", "hs on cooldown", "hearth on cd",
+	"hearth is on cd", "hearth cd", "hearthstone on cd", "hearth on cooldown", "hearthstone on cooldown", "without hs",
+	"without hearth", "without hearthstone", "lost my hs", "lost my hearth",
+}
+-- Lockbox opening (the mage opens it with a scroll while it sits in the trade window).
+local LOCKBOX_WORDS = { "lockbox", "lockboxes", "lock box", "lock boxes", "junkbox", "junkboxes", "lockpick", "lockpicking",
+	"lock pick", "pick lock", "unlock", "unlocking", "locked box", "locked chest" }
+local OPEN_BOX = { "open box", "open my box", "open a box", "open boxes", "open my boxes", "box open", "box opened", "boxes opened" }
+local STUCK_WORDS ={ "stuck", "stucked", "trapped" }
+local COME_PHRASES = { "come to me", "come here", "come get me", "come pick me", "pick me up", "can you come", "could you come" }
+
+-- Lower case, links reduced to their text, everything but a-z and 0-9 turned into spaces, padded with spaces so whole
+-- words can be found with a plain search. Explicit ranges, never %w: %w follows the machine's locale.
+function P.normalize(message)
+	local t = tostring(message or "")
+	t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	t = t:gsub("|H.-|h(.-)|h", "%1")
+	t = t:lower():gsub("[^a-z0-9]", " "):gsub(" +", " ")
+	return " " .. t .. " "
+end
+
+local function hasWord(t, word)
+	return t:find(" " .. word .. " ", 1, true) ~= nil
+end
+P.hasWord = hasWord
+
+local function hasAny(t, list)
+	for i = 1, #list do
+		if hasWord(t, list[i]) then return true end
+	end
+	return false
+end
+
+-- A guarded short word ("if") counts only beside a portal word, after "to", or as almost the whole whisper.
+local function guardedHit(t, word, direct)
+	for _, p in ipairs(PORT_WORDS) do
+		if hasWord(t, p .. " " .. word) or hasWord(t, word .. " " .. p) or hasWord(t, p .. " to " .. word) then return true end
+	end
+	if hasWord(t, "to " .. word) then return true end
+	if direct then
+		local words = select(2, t:gsub("%S+", ""))
+		if words <= 3 and hasWord(t, word) then return true end
+	end
+	return false
+end
+
+-- The first destination named that `known` allows (known = set of codes, nil = every code), and the first one named
+-- that it does not allow (so a request for a city we cannot open is not answered).
+function P.findDest(t, direct, known)
+	local other
+	for _, code in ipairs(ns.DEST_ORDER) do
+		local d = ns.DEST[code]
+		local hit = hasAny(t, d.aliases)
+		if not hit and d.guarded then
+			for _, w in ipairs(d.guarded) do
+				if guardedHit(t, w, direct) then hit = true break end
+			end
+		end
+		if hit then
+			if not known or known[code] then return code, other end
+			other = other or code
+		end
+	end
+	return nil, other
+end
+
+-- "2 stacks", "2x stack", "3 stack of water" -> 2 / 2 / 3; "40 water" -> 2. Nil when no amount is given. At most 6
+-- (the trade window has six slots).
+function P.stacks(t)
+	local n = t:match(" (%d+) ?x? stacks? ") or t:match(" x ?(%d+) stacks? ")
+	n = tonumber(n)
+	if not n then
+		local items = tonumber(t:match(" (%d+) ?x? waters? ") or t:match(" (%d+) ?x? foods? ") or t:match(" (%d+) ?x? drinks? "))
+		if items and items >= 5 then n = math.ceil(items / ns.STACK_SIZE) end
+	end
+	if not n or n < 1 then return nil end
+	return math.min(n, 6)
+end
+
+-- Reads one chat line. direct = a whisper to us, or a line in our group's chat (looser rules).
+-- known = set of destination codes we can open (nil = all).
+-- Returns nil, or { dest = code or nil, portal = bool, water = bool, food = bool, stacks = n or nil, invite = bool }.
+function P.parse(message, direct, known)
+	if type(message) ~= "string" or message == "" then return nil end
+	if not direct and #message > P.PUBLIC_MAX then return nil end
+	local t = P.normalize(message)
+	local boxWord = hasAny(t, LOCKBOX_WORDS) or hasAny(t, OPEN_BOX)
+	if not direct and (hasAny(t, REJECT_WORDS) or (hasWord(t, "lock") and not boxWord)) then return nil end
+
+	local dest, other = P.findDest(t, direct, known)
+	local portalWord = hasAny(t, PORT_WORDS)
+	local req = {
+		dest = dest,
+		water = hasAny(t, WATER_WORDS),
+		food = hasAny(t, FOOD_WORDS),
+		stacks = P.stacks(t),
+		invite = hasAny(t, INVITE_WORDS),
+	}
+	-- a city we cannot open, and no other city we can: no portal for this player (water or food can still be asked)
+	local blocked = not dest and other ~= nil
+	if blocked then req.unknownDest = other end
+
+	local stuckPhrase = hasAny(t, STUCK_PHRASES)
+	local stuckWord = hasAny(t, STUCK_WORDS)
+	local comeWord = hasAny(t, COME_PHRASES)
+
+	if direct then
+		req.lockbox = boxWord or hasWord(t, "box") or hasWord(t, "boxes")
+		if stuckPhrase or stuckWord or comeWord or hasWord(t, "come") then req.remote = not blocked end
+		req.portal = not blocked and (req.remote or dest ~= nil or (portalWord and not req.water and not req.food and not req.lockbox))
+		if blocked then req.invite = false end
+		if req.portal or req.water or req.food or req.lockbox or req.invite then return req end
+		return nil
+	end
+
+	local mage = hasAny(t, MAGE_WORDS)
+	-- "LF lockpick", "anyone open my lockbox?": a lockbox request (a portal or supplies in the same line still count)
+	if boxWord and (hasAny(t, ASK_WORDS) or message:find("?", 1, true) ~= nil) then req.lockbox = true end
+	if not blocked and (stuckPhrase or (stuckWord and (dest ~= nil or portalWord or mage)) or (comeWord and (mage or portalWord))) then
+		req.remote, req.portal = true, true
+		if not (mage or hasAny(t, SUPPLY_ASK)) then req.water, req.food = false, false end
+		return req
+	end
+
+	local asks = hasAny(t, ASK_WORDS) or message:find("?", 1, true) ~= nil
+	if not asks then return nil end
+	if req.lockbox and not portalWord and not req.water and not req.food then
+		req.dest = nil
+		return req
+	end
+	req.portal = not blocked and ((portalWord and (dest ~= nil or mage)) or (mage and dest ~= nil))
+	local supplies = (req.water or req.food) and (mage or hasAny(t, SUPPLY_ASK))
+	if not supplies then req.water, req.food = false, false end
+	if req.portal or req.water or req.food or req.lockbox then return req end
+	return nil
+end
+
+-- "portal to Stormwind + water x2 + food" for the window and the {service} token.
+function P.describe(req, english)
+	local parts = {}
+	if req.dest then
+		parts[#parts + 1] = (english and "a portal to " or "Portal ") .. ns.DEST[req.dest].name
+	elseif req.portal then
+		parts[#parts + 1] = english and "a portal" or "Portal ?"
+	end
+	if req.water then parts[#parts + 1] = (english and "water" or "Su") .. (req.stacks and (" x" .. req.stacks) or "") end
+	if req.food then parts[#parts + 1] = (english and "food" or "Yemek") .. (req.stacks and not req.water and (" x" .. req.stacks) or "") end
+	if req.lockbox then parts[#parts + 1] = english and "lockbox opening" or "Kutu aç" end
+	if #parts == 0 then return english and "a portal" or "?" end
+	local s = table.concat(parts, english and " and " or " + ")
+	if req.remote then return english and (s .. " (I come to you)") or ("Yanına git: " .. s) end
+	return s
+end

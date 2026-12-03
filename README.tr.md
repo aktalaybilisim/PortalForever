@@ -1,0 +1,518 @@
+<p align="center"><img src="media/PortalForever_logo.png" width="320" alt="Portal Forever"></p>
+
+# Portal Forever
+
+[English](README.md) | **Türkçe**
+
+**WoW Forever** (istemci 1.60, arayüz 16001) için büyücü dükkânı. Portal Forever şehir sohbetinde portal, su, yemek
+ya da kutu açma isteyenleri yakalar. Onları davet eder, fısıldar ve trade penceresini doldurur. Her tipi kaydeder.
+Tek bir buton (ya da tek bir tuş) her zaman sıradaki işi yapar: doğru portalı açar, büyüyle su ve yemek yapar,
+trade açar ya da scroll kullanır.
+
+Sürüm 0.3.2. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+
+---
+
+## İçindekiler
+
+1. [Özellikler](#özellikler)
+2. [Kurulum](#kurulum)
+3. [Hızlı başlangıç](#hızlı-başlangıç)
+4. [Satış süreci adım adım](#satış-süreci-adım-adım)
+5. [Hizmetler](#hizmetler)
+6. [Çubuk](#çubuk)
+7. [Ana pencere](#ana-pencere)
+8. [Reklam](#reklam)
+9. [Komutlar](#komutlar)
+10. [Ayarlar](#ayarlar)
+11. [Mesaj şablonları](#mesaj-şablonları)
+12. [Oyunun izin vermedikleri](#oyunun-izin-vermedikleri)
+13. [Sorun giderme](#sorun-giderme)
+14. [Geliştiriciler için](#geliştiriciler-için)
+
+---
+
+## Özellikler
+
+- **İstekleri yakalar.** Trade, General, Services / LookingForGroup / World, Say / Yell, fısıltı ve grup sohbetini
+  okur: "WTB port to Org", "LF mage water", "need a portal to UC?", "stuck no hs", "LF lockpick"…
+  Reklamları, grup aramalarını ve warlock summon isteklerini atlar. Açamadığınız şehirleri de atlar; örneğin Horde
+  büyücüsüyseniz Alliance şehirlerini.
+- **Otomatik davet ve fısıltı.** Oyuncu şehir söylemediyse fısıltı nereye gitmek istediğini sorar.
+- **Tek tuş butonu.** Gruptakilerin portalını açar, stok azsa büyüyle su ve yemek yapar, trade açar ya da scroll
+  kullanır. Bir tuşa atarsınız, örneğin Space.
+- **Portal, su ve yemek butonları.** Bulunduğunuz şehrin portalı pasiftir, yanlışlıkla açılmaz. Butonlar asla
+  kendinizi ışınlamaz.
+- **Trade doldurma.** Su ve yemek stack'leri trade penceresine kendiliğinden konur.
+- **Başınızda işaret.** Servis açıkken grup kurulunca tek tuşa ilk basışınız başınıza bir hedef işareti
+  (varsayılan yıldız) koyar; müşteriler sizi kalabalıkta bulur.
+- **Harita pini.** Gruba girip yanınızda olmayan oyuncu, durduğunuz yere bir harita pini içeren fısıltı alır
+  ("I'm here: [Map Pin Location] - look for the star over my head!"). Tıklayınca pin onun haritasına konur.
+- **Seçenekler sayfası.** Portal Forever, Esc > Options > AddOns listesinde de var; oradaki butonlar addonun kendi
+  penceresini açar.
+- **Tip takibi.** Bugün, bu oturum ve toplam kazanç; son 14 gün; isimleriyle son tipler.
+- **Büyük tipe hediye.** Trade'e en az 50 gümüş koyana aynı pencereye 1 stack su ve 1 stack yemek eklenir.
+- **Mahsur oyuncular.** *Scroll of Liminal Passage* ile hearthstone'u olmayan oyuncunun yanına gidip portalı orada
+  açarsınız.
+- **Kilitli kutular.** *Scroll of Khadgar's Unlocking* ile 125 seviyeye kadar kutuları trade penceresinden açarsınız.
+- **Reklam.** Tıklanabilir portal linkleri, gerçek geri sayım ve hatırlatma. Bulunduğunuz şehir listeden çıkarılır.
+- **Ekran uyarısı.** Her yeni istek ve sonradan söylenen şehir ekranın ortasında büyük yazıyla çıkar.
+- **Ev işleri.** İşi biten oyuncu 45 saniye sonra, tek tuşa bir sonraki basışınızla gruptan çıkarılır; sessiz kalan fısıltı sekmeleri kapanır.
+- Türkçe arayüz. Oyun yazı tiplerinde olmayan ş ğ ı harfleri s g i olarak yazılır; `/pf harf` ile geri açılır.
+
+## Kurulum
+
+1. İçinde `PortalForever.toc` olan `PortalForever` klasörünü
+   `World of Warcraft\_forever_\Interface\AddOns\` içine kopyalayın.
+2. Oyunu açın; açıksa kapatıp yeniden açın. Oyun yeni dosyaları (logo dahil) sadece açılışta bulur, ilk kurulumda
+   `/reload` yetmez.
+3. Karakter ekranında AddOns altında **Portal Forever**'ın işaretli olduğundan emin olun.
+
+## Hızlı başlangıç
+
+1. Bir ana şehre gidin (Orgrimmar, Undercity, Thunder Bluff, Stormwind, Ironforge ya da Darnassus).
+2. `/pf` yazıp pencereyi açın, Satış sekmesindeki **Servis: KAPALI** butonuna basarak servisi açın. Çubuk görünür.
+3. Tek tuş butonuna bir tuş atayın: Esc > Key Bindings > Portal Forever > *Sıradaki işlem*.
+4. Çubuktaki boru butonuna basıp Trade kanalına reklam verin.
+5. Çubukta **Hazır** yazdığında tuşunuza basın.
+
+---
+
+## Satış süreci adım adım
+
+```
+sohbet satırı ──> algılama ──> sıra ──> davet + fısıltı ──> oyuncu gruba girer
+                                                              │
+     ┌────────────────────────────────────────────────────────┘
+     v
+ sıradaki iş (tek tuş) ──> portal / büyü / trade / scroll ──> tip sayılır ──> teşekkür ──> gruptan çıkarılır
+```
+
+### 1. Sohbette bir istek görünür
+
+Addon Trade, General, hizmet kanalları, Say / Yell, fısıltı ve parti / raid sohbetini okur. Her kaynağı Ayarlar
+sekmesinden kapatabilirsiniz. Varsayılan olarak genel kanallar sadece ana şehirdeyken okunur; fısıltılar her yerde
+okunur.
+
+**AFK** iken (oyunun işareti: `/afk` ya da beş dakika hiçbir şeye dokunmamak) servis duraklar: yeni istek alınmaz,
+kimse davet edilmez; böylece kimse grubunuzda gelmeyecek bir portalı beklemez. AFK başlayınca sohbette yazar,
+hareket ettiğiniz anda servis devam eder.
+
+Her satır ayrıştırıcıdan geçer (`Parser.lua`):
+
+- **Atlananlar:** reklamlar ve grup aramaları (WTS, selling, LFM, tank, healer, guild, recruiting, summon,
+  warlock…) ve 140 karakterden uzun genel satırlar.
+- **Şehir:** adlarından ve takma adlarından tanınır ("org", "ogri", "uc", "tb", "darn", "sw", "if"…). "if" sadece
+  bir portal kelimesinin yanında sayılır, yani "what if" Ironforge sayılmaz.
+- **Ne istediği:** portal, su, yemek (miktarıyla: "2 stacks", "40 water"), kutu açma, ya da mahsur oyuncu için
+  "come to me / stuck / no hs".
+- **Fısıltıda** kurallar daha gevşektir: "inv", "sw pls" ya da "40 water" yeterlidir.
+
+Herhangi bir satırı `/pf test <mesaj>` ile deneyebilirsiniz.
+
+### 2. Oyuncu sıraya girer
+
+Satış sekmesinde isim, istek ve kaynakla yeni bir satır çıkar. Ayrıca:
+
+- ses çalar;
+- sohbete tıklanabilir isimle bir satır düşer;
+- ekranın ortasında büyük yazıyla, örneğin **"Ali: Portal Undercity"** yazar. Şehir söylenmediyse "Ali: portal
+  istiyor, şehir soruluyor" yazar.
+
+Aynı oyuncu 2 dakika içinde genel kanalda tekrar sorarsa atlanır. Sırada en fazla 25 kişi olur.
+
+### 3. Davet ve fısıltı
+
+**Otomatik davet** açıksa oyuncu hemen davet edilir ve bir fısıltı alır:
+
+| Durum | Fısıltı |
+|---|---|
+| Şehir belli | `invite`: "Hi Ali! Inviting you for a portal to Undercity. Tips are welcome :)" |
+| Şehir yok | `whereTo`: "Hi Ali! Inviting you. Where do you want to go? (Org / TB)" |
+| Mahsur oyuncu | `remoteInvite`: handa beklemesini ister, fiyatı söyler |
+| Sadece kutu | `lockbox`: kutuyu trade'in en alt yuvasına koymasını söyler |
+| Grup dolu | `full`; oyuncu bekler, yer açılınca davet edilir |
+
+90 saniyede kabul edilmeyen davet düşer. Zaten grubunuzda olan bir oyuncu şehir söylemeden portal isterse ona da
+fısıltıyla şehir sorulur.
+
+Oyuncu şehri sonradan fısıltıda ya da parti sohbetinde söyleyince satır güncellenir ve ekranda
+**"Ali >> Orgrimmar"** yazar.
+
+### 4. Oyuncu gruba girer
+
+Satır yeşile döner (**Grupta**). Sonra:
+
+- başınızda işaret yoksa tek tuşa bir sonraki basışınız, o basışın yaptığı işle birlikte işareti de koyar (çubukta
+  "Portal: Orgrimmar (Ali) + işaret (Yıldız)" yazar); oyuncu sizi diğer oyuncuların arasında bulur (Ayarlar
+  sekmesinde **Kendimi işaretle**; işaret de orada seçilir). Oyun, addonun işareti sadece bir tıklamayla koymasına
+  izin verir; bu yüzden işaret ayrı bir basış istemez, sıradaki tıklamanıza eklenir. Basacak başka iş yoksa çubukta
+  "Kendini işaretle: Yıldız" yazar. Her grupta bir kez olur;
+- yanınızda değilse, durduğunuz yere tıklanabilir bir harita pini olan `mapPin` fısıltısını alır;
+- **Portaldan önce tip iste** açıksa oyuncu `tipFirst` fısıltısını alır;
+- oyuncu yanınıza gelince tek tuş trade'i önerir (su, yemek ya da kutu için "Trade aç: Ali", portal için "Tip için
+  trade aç: Ali"). O zamana kadar çubukta "Trade için yanına gelmesi bekleniyor" yazar. Oyun, addonun trade'i
+  sadece sizin tıklamanızla açmasına izin verir; trade kendiliğinden açılmaz.
+
+### 5. Tek tuş sıradaki işi yapar
+
+`Core.nextAction()` şu sırayla uyan ilk adımı seçer:
+
+| # | Adım | Çubukta yazan |
+|---|---|---|
+| 0 | Açık trade penceresinde bir kutu var | "Kutuyu aç: tıkla, sonra trade'deki kutuya tıkla" |
+| 1 | Gruptakilerin portalı (bulunduğunuz şehir hariç; önce tip istediyseniz tip geldikten sonra) | "Portal: Orgrimmar (Ali, Veli)" |
+| 1b | Uzaktaki mahsur oyuncu: üzerinde Scroll of Liminal Passage kullan | "Yanına git: Ali (Tanaris) [scroll 3]" |
+| 2 | Bekleyenlere su ya da yemek yetmiyor: büyüyle yap | "Su yap (20 / 40)" |
+| 3 | Su, yemek ya da kutu isteyen gruptaysa: trade aç | "Trade aç: Ali" |
+| 3b | Portal müşterisi tip vermediyse: tip için trade aç (portaldan sonra; önce tip istiyorsanız portaldan önce). Her oyuncuya bir kez önerilir. | "Tip için trade aç: Ali" |
+| 4 | Ayarladığınız stoku hazır tut | "Stok için su yap (20)" |
+| 5 | Bekleme: tip, şehir, bulunduğunuz şehri isteyen oyuncu ya da eksik scroll | "Tip bekleniyor: Ali" |
+
+Büyük ikona tıklayın, çubuktaki tuş butonuna tıklayın ya da atadığınız tuşa basın. Üçü de aynı işi yapar.
+
+### 6. Portal açılır
+
+Portal büyünüz tamamlanınca:
+
+- o şehri isteyen gruptaki herkes **Portal açıldı** olarak işaretlenir;
+- **Portal açılınca grup sohbetine yaz** açıksa gruba bir satır gider;
+- portal bugünün sayılarına eklenir;
+- sonra tek tuş, tip vermemiş her oyuncu için "Tip için trade aç" önerir (**Portal müşterisine tip için trade aç**
+  açıkken). Trade penceresi açıkken oyuncu gruptan çıkarılmaz.
+
+### 7. Trade ve tip
+
+Sıradaki bir oyuncuyla trade açılınca:
+
+- su ve yemek stack'leri konur (0,3 saniyede bir);
+- oyuncu **50 gümüş ya da daha fazla** koyarsa, zaten almadığı şeyler için hediye (1 su + 1 yemek stack'i) eklenir;
+- trade tamamlanınca tip, trade sırasında kazandığınız para olarak hesaplanır.
+
+Tip bugünün toplamına ve tip listesine eklenir. Oyuncu `thanks` fısıltısını alır ("Thank you for the 1g tip,
+Ali!").
+
+### 8. Bitti
+
+Oyuncunun başka isteği kalmayınca 45 saniye sonra gruptan çıkarılma zamanı gelir (**İşi biten müşteriyi gruptan
+çıkar** açıksa). Oyun, addonun bir oyuncuyu sadece bir tıklamayla çıkarmasına izin verir; bu yüzden çıkarma tek tuşa
+bir sonraki basışınızla olur: çubuk o basışın işine "+ çıkar: Ali" ekler, basacak başka iş yoksa "Gruptan çıkar:
+Ali" yazar. Aynı oyuncuyla trade açan basış onu asla çıkarmaz. Çoğu oyuncu o zamana kadar kendisi ayrılır. Gruptan
+ayrılınca satırı sıradan silinir.
+
+---
+
+## Hizmetler
+
+### Portallar
+Büyücünüzün bildiği altı ana şehir portalı. Bulunduğunuz şehrin portalı asla önerilmez: butonu gridir ve tek tuş
+onu atlar. Pencere üzerinizdeki Rune of Portals sayısını gösterir.
+
+**Rune azalınca.** Her portal bir Rune of Portals harcar.
+- 2 rune kaldığında ve 1 kaldığında sohbette ve ekranın ortasında, sesle birlikte "Rune of Portals: 2 kaldı" yazar.
+  Çubuğun altındaki portal butonlarında rune sayısı kırmızı olur.
+- 0'da portal istekleri artık alınmaz (su, yemek ve kutu açma istekleri alınır). Grupta bekleyen oyuncular için tek
+  tuş "Rune of Portals bitti! Portal açılamaz: Ali" der; reklam portal sattığı için gönderilmez.
+- Servisi 2 ya da daha az rune ile açınca da uyarı çıkar. Rune alın ya da sadece su ve yemek satmak için Ayarlar
+  sekmesinde **Portal**'ı kapatın.
+
+### Su ve yemek
+Varsayılan olarak müşteri başına 2 stack su ve 1 stack yemek verilir; miktar söyleyen müşteri söylediğini alır.
+Addon bildiğiniz en yüksek rank'la büyü yapar. Varsayılan olarak 2 stack su ve 1 stack yemeği hazır tutar ve trade
+penceresini kendisi doldurur.
+
+### Büyük tipe hediye
+Portallar sekmesinde: `[x] En az [0]a [50]g [0]b tip koyana [1] stack su + [1] stack yemek hediye`.
+Miktarın altın, gümüş ve bakır için ayrı kutusu var: 1 altın için 100 gümüş değil, altın kutusuna 1 yazın.
+Hediye aynı trade penceresine konur, siz sadece kabul edersiniz. Zaten su alan oyuncu sadece yemeği alır, yemek
+alan da sadece suyu.
+
+### Mahsur oyuncular (Scroll of Liminal Passage)
+*"Teleport to a party member. Both you and the target must be resting at an inn or city."*
+
+1. Oyuncu "stuck in Tanaris, hs on cd, any mage port to sw?" gibi bir şey yazar ya da "come" diye fısıldar.
+2. Davet edilir ve bir handa beklemesi istenir.
+3. Durum sütununda nerede olduğu görünür ("Uzakta: Tanaris").
+4. Tek tuş scroll'u onun üzerinde kullanır. Siz dinlenme alanında değilseniz çubuk önce han ya da şehre girmenizi
+   söyler.
+5. Yanına varınca satırda **Yanındasın** yazar ve oyuncu tip isteyen `remoteHere` fısıltısını alır.
+6. Tip gelince (ya da **Yanına varınca portaldan önce tip iste** kapalıysa hemen) tek tuş portalını açar.
+
+Çantada scroll yoksa bu istekler atlanır. Oyun, diğer oyuncunun dinlenme alanında olup olmadığını addonlara
+söylemez; scroll başarısız olursa sebebi genellikle budur. Gösterilen fiyat `{rprice}`'tır, varsayılanı "1g+ tip".
+
+### Kilitli kutular (Scroll of Khadgar's Unlocking)
+*"Magically open a lock of difficulty 125 or lower."*
+
+1. "LF lockpick", "anyone can open my lockbox?" ya da içinde "box" geçen bir fısıltı kutu isteğidir.
+2. Tek tuş trade'i açar ve oyuncuya kutuyu en alt yuvaya (*Will not be traded*) koyması söylenir.
+3. Kutu konunca tek tuş scroll'u kullanır. Sonra trade penceresindeki kutuya siz tıklarsınız; oyun bu tıklamayı
+   addonun yapmasına izin vermez.
+4. Trade tamamlanınca kutu açılmış sayılır.
+
+Çantada scroll yoksa kutu istekleri ve reklamdaki kutu kısmı çıkarılır. Seviye (125) Ayarlar sekmesinden
+ayarlanır.
+
+---
+
+## Çubuk
+
+```
+╭──────────────────────────────────────────────────────────────╮
+│ [ikon]  Portal: Undercity (Ali)              34g 17s 77c  [X] │
+│         ✓ Hazır • Space tuşuna bas             [  Space  ]    │
+│                    Sonraki reklam 3:52                        │
+│ ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬───────────────────────────────────────  │
+╰──────────────────────────────────────────────────────────────╯
+ [Org] [UC] [TB] [Su] [Yemek] [Boru]
+```
+
+<p align="center"><img src="media/shot_bar.png" alt="Oyundaki çubuk ve tek tuşun açıklaması"></p>
+
+- **Büyük ikon:** sıradaki iş. Yapacak iş yokken logo görünür. Tıklayınca işi yapar.
+- **Başlık ve durum:** sıradaki iş. Yeşil ✓ hazır, gri ⏳ bekliyor demektir ("Sırada 2 kişi").
+- **Sağ üst:** bugünkü kazanç ve çubuğu sadece bu oturum için gizleyen **X**. Sonraki girişte çubuk yine açılır;
+  `/pf bar` hemen geri getirir.
+- **Tuş butonu:** atadığınız tuşu ("Space") ya da "Tıkla" yazar; o da işi yapar.
+- **İlerleme çizgisi:** reklam geri sayımı. Sayarken altın, reklamdan hemen sonra mavi, zamanı gelince kırmızıdır.
+- **Çubuğun altındaki butonlar:** her portal için bir buton, sonra su, yemek ve boru.
+  - Bulunduğunuz şehrin portalı gridir.
+  - Köşelerdeki sayılar rune, su ve yemek sayınızdır.
+  - Boru: sol tık normal reklamı, sağ tık mahsur oyuncu reklamını gönderir. Reklam zamanı gelince çerçevesi kırmızı
+    olur.
+- Çubuğu sürükleyerek taşıyın. Sağ tıklayınca ana pencere açılır.
+
+## Ana pencere
+
+`/pf` ile, harita yanındaki addon menüsünden, atadığınız tuşla ya da Esc > Options > AddOns > Portal Forever'dan
+açılır. O sayfada logo, bu pencerenin sekmelerini açan butonlar (Ayarlar, Satış, Portallar, Reklam, Mesajlar) ve
+servisi açıp kapatan bir buton var.
+
+<p align="center"><img src="media/shot_minimap.png" alt="Harita yanındaki addon menüsünde Portal Forever"></p>
+
+Resimlerdeki oyuncu isimleri bulanıklaştırılmıştır.
+
+**Satış**
+<p align="center"><img src="media/shot_sales.png" width="640" alt="Satış sekmesi: kazanç, sıradaki iş, sıra ve son tipler"></p>
+
+**Portallar**
+<p align="center"><img src="media/shot_portals.png" width="640" alt="Portallar sekmesi: portal butonları, portal seçenekleri, su ve yemek, büyük tipe hediye"></p>
+
+**Reklam**
+<p align="center"><img src="media/shot_advert.png" width="640" alt="Reklam sekmesi: reklam metni, fiyat, kanal, önizleme ve mahsur oyuncu reklamı"></p>
+
+**Geçmiş**
+<p align="center"><img src="media/shot_history.png" width="640" alt="Geçmiş sekmesi: günlük toplamlar ve son tipler"></p>
+
+**Ayarlar**
+<p align="center"><img src="media/shot_settings.png" width="640" alt="Ayarlar sekmesi"></p>
+
+**Mesajlar**
+<p align="center"><img src="media/shot_messages.png" width="640" alt="Mesajlar sekmesi: bütün fısıltı şablonları"></p>
+
+| Sekme | İçinde |
+|---|---|
+| **Satış** | **Servis** düğmeli kazanç bandı, sıradaki iş, sıra (oyuncu, istek, durum, tip, Davet / Trade / X butonları) ve son 5 tip. Bir satıra sağ tıklayınca oyuncuya fısıldarsınız; X'e Shift ile tıklarsanız gruptan da çıkarılır. |
+| **Portallar** | Etiketli portal butonları; rune, su, yemek ve scroll sayıları; portal seçenekleri; su ve yemek miktarları; hazır tutulacak stok; büyük tipe hediye. |
+| **Reklam** | Canlı önizlemeli ve karakter sayaçlı reklam metni, fiyat, kanal, hatırlatma dakikası, gönder butonu; fiyatı ve seçenekleriyle mahsur oyuncu reklamı. |
+| **Geçmiş** | Son 14 gün (müşteri, portal, su, yemek, kazanç), son 18 tip ve sıfırlama butonu. |
+| **Ayarlar** | Otomatik işler, çıkarma süresi, ne sattığınız, kutu seviyesi, görünüm, dinlenen kanallar, yok sayılanlar, ekran uyarısı, fısıltı sekmeleri ve seçilebilir sekiz simgesiyle başınızdaki işaret. |
+| **Mesajlar** | Bütün fısıltı şablonları ve `{etiket}` listesi. |
+
+---
+
+## Reklam
+
+Oyun genel satırları (Trade, General, Say) sadece gerçek bir tıklama ya da tuş basışıyla gönderir; bu yüzden reklam
+asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
+
+- metni hazırlar: `{dests}` tıklanabilir portal linklerine dönüşür; linkler 255 karaktere sığmazsa "portals to
+  Orgrimmar / Thunder Bluff" yazılır;
+- bulunduğunuz şehri çıkarır (Undercity'deyken sadece Orgrimmar ve Thunder Bluff önerilir);
+- kutu satıyorsanız ve scroll üzerinizdeyse "+ lockbox opening (up to 125)" ekler;
+- sonraki reklama geri sayar (varsayılan 5 dakika) ve zamanı gelince boruyu kırmızı yapar;
+- iki reklam arasında 30 saniye bekler; böylece sohbet sunucusu sizi spam diye düşürmez.
+
+İki reklam vardır:
+
+| Reklam | Varsayılan metin | Gönderme |
+|---|---|---|
+| Normal | `WTS {dests} + conjured water & food{lockbox}! {price}. /w me 'inv' :)` | boruya sol tık, **Kanala gönder**, `/pf ad` |
+| Mahsur oyuncu | `Stuck somewhere without hearthstone? Wait in an inn, I come to you and open a portal to {dests}. {rprice}. /w me 'come' :)` | boruya sağ tık, **Gönder**, `/pf ad2` |
+
+## Komutlar
+
+`/pf` ile `/portalforever` aynıdır.
+
+| Komut | Ne yapar |
+|---|---|
+| `/pf` | Pencereyi açar ya da kapatır |
+| `/pf on` / `/pf off` | Servisi açar ya da kapatır |
+| `/pf ad` | Reklamı gönderir |
+| `/pf ad2` | Mahsur oyuncu reklamını gönderir |
+| `/pf bar` | Çubuğu gizler ya da gösterir |
+| `/pf stats` | Kazanç ve portal sayısı; `/pf stats reset` sıfırlar |
+| `/pf config` | Ayarlar sekmesini açar |
+| `/pf ignore <isim>` / `/pf unignore <isim>` | Bir oyuncuyu yok sayar ya da yok saymayı bırakır |
+| `/pf clear` | Sırayı boşaltır |
+| `/pf harf` | ş ğ ı harflerini olduğu gibi ya da s g i olarak gösterir |
+| `/pf test <mesaj>` | Bir sohbet satırının nasıl anlaşılacağını gösterir |
+| `/pf log [sayı]`, `/pf log clear` | Addonun son yaptıkları (davet, gruptan çıkarma, trade, fısıltı, harita pini, fısıltı sekmeleri, tuşa basma), saatiyle. Varsayılan 20 satır |
+
+Tuş atamaları (Esc > Key Bindings > Portal Forever): **Sıradaki işlem**, **Pencereyi aç / kapat** ve her
+şehir için bir tane (**Portal: Orgrimmar** gibi). Bir şehrin tuşu o şehrin portalını grup için açar (asla kendi teleport'unu
+değil). Öğrenilmemiş portalda, karşı tarafın şehirlerinde ve içinde durduğunuz şehirde hiçbir şey yapmaz. Makroda:
+`/click PortalForeverActionButton` ya da `/click PortalForeverPortal_OG` (SW, IF, DN, OG, UC, TB).
+
+## Ayarlar
+
+Bütün ayarlar hesap bazında `PortalForeverDB` içinde saklanır. Başlıca varsayılanlar:
+
+| Ayar | Varsayılan | Nerede |
+|---|---|---|
+| Otomatik davet / otomatik fısıltı | açık / açık | Ayarlar |
+| Genel kanalları sadece ana şehirde dinle | açık | Ayarlar |
+| İşi biten müşteriyi şu süre sonra çıkar | 45 sn | Ayarlar / Portallar |
+| Aynı oyuncu tekrar | 120 sn sonra | (kayıtlı ayar) |
+| Müşteri başına su / yemek | 2 / 1 stack | Portallar |
+| Hazır tutulacak stok: su / yemek | 2 / 1 stack | Portallar |
+| Portaldan önce tip iste | kapalı | Portallar |
+| Portal müşterisine tip için trade aç | açık | Portallar |
+| Büyük tipe hediye | açık, 50 gümüş, 1 su + 1 yemek | Portallar |
+| Reklam hatırlatma | 5 dk | Reklam |
+| Reklamda portal linkleri | açık | Reklam |
+| Mahsur oyuncu / varınca tip / fiyat | açık / açık / "1g+ tip" | Reklam |
+| Kutu açma / seviye | açık / 125 | Ayarlar |
+| Ekran uyarısı | açık | Ayarlar |
+| Kendimi işaretle (gruptayken, servis açıkken) | açık, yıldız | Ayarlar |
+| Sessiz fısıltı sekmesini kapat | 45 sn, servis açıkken | Ayarlar |
+| Fiyat `{price}` | "Free, tips welcome" | Reklam |
+
+## Mesaj şablonları
+
+Her fısıltı Mesajlar sekmesinden değiştirilebilir; **Varsayılana dön** eski hallerine getirir. Etiketler:
+
+| Etiket | Yerine gelen |
+|---|---|
+| `{name}` | oyuncunun ilk adı |
+| `{dest}` | istediği şehir |
+| `{dests}` | açabildiğiniz şehirler (bulunduğunuz şehir hariç; mahsur oyuncu mesajlarında hepsi) |
+| `{service}` | istediği şey, İngilizce ("a portal to Undercity and water") |
+| `{price}` | fiyatınız |
+| `{rprice}` | mahsur oyuncu fiyatı |
+| `{lockbox}` | " + lockbox opening (up to 125)" ya da boş |
+| `{gold}` | verdiği tip |
+| `{pin}` | durduğunuz yere harita pini linki |
+| `{mark}` | **Kendimi işaretle** açıkken " - look for the star over my head!", değilse boş |
+
+Şablonlar: `invite`, `whereTo`, `full`, `tipFirst`, `trade`, `thanks`, `portalUp`, `remoteInvite`, `remoteHere`,
+`lockbox`, `mapPin`, `ad`, `remoteAd`. Boş şablon gönderilmez: harita pini fısıltısını durdurmak için `mapPin`'i
+silin.
+
+## Oyunun izin vermedikleri
+
+Bunlar addonun değil, oyunun kurallarıdır:
+
+- **Büyü ve eşya kullanmak sizin tıklamanızı ya da tuşunuzu ister.** Addon tek tuş butonunu hazırlar, basan
+  sizsiniz. Kutunun trade penceresinde sizin tıklamanızı istemesinin sebebi de budur.
+- **Genel sohbet sizin tıklamanızı ister.** Reklam ancak boruya, bir butona ya da `/pf ad`'e basınca gider.
+  Fısıltı ve grup sohbeti kendiliğinden gider (0,6 saniyede bir).
+- **Butonlar savaşta değişemez.** Savaştan sonra güncellenir.
+- **Diğer oyuncuların dinlenme durumu görünmez.** Bu yüzden addon, mahsur oyuncunun handa olup olmadığını kontrol
+  edemez.
+- **Yazı tipleri:** oyun yazı tiplerinde ş ğ ı yoktur, s g i olarak yazılır (`/pf harf` ile değişir).
+- **Yeni dosyalar açılışta okunur.** Yeni dosya içeren bir kurulum ya da güncellemeden sonra oyunu yeniden başlatın.
+
+## Sorun giderme
+
+| Sorun | Ne yapmalı |
+|---|---|
+| Çubuk görünmüyor | Servisi açın (`/pf on`). X ile kapattıysanız `/pf bar` ya da bir sonraki giriş. |
+| Logo yerine yeşil kare | Oyunu yeniden başlatın (yeni dosya). |
+| Bir istek yakalanmadı | `/pf test <mesaj>` ile deneyin. Ana şehirde misiniz? O kanal Ayarlar'da açık mı? |
+| Reklamda "Kanal bulunamadı" | Reklam sekmesinden kanalı seçin; Trade sadece şehirlerde çalışır. |
+| Trade butonu çıkmıyor | Oyuncu grupta ve yanınızda olmalı. Su, yemek ya da kutu isteyende stok yetmeli, yoksa çubukta önce "Su yap" çıkar. Portal müşterisine tip için trade bir kez önerilir (portaldan sonra, önce tip açıksa portaldan önce); sonrası için satırındaki Trade butonunu kullanın. |
+| Harfler yerine kutucuk | `/pf harf` yazıp `/reload` yapın. |
+| Başımda işaret yok | Servis açık ve grupta olmalısınız; işaret tek tuşa bir sonraki basışınızla konur. Raidde işareti sadece lider ya da yardımcı koyabilir. |
+| "PortalForever has been blocked from an action only available to the Blizzard UI" | 0.3.0 sürümü işareti kendiliğinden koymaya çalışıyordu; bu sürüm tuşunuzla koyar. Ignore'a basıp `/reload` yapın. |
+| "Interface action failed because of an AddOn" | Sohbette oyunun durdurduğu işlem ve hemen önceki günlük satırları yazar. Bu satırların ekran görüntüsünü atın ya da `/reload` sonrası `WTF\Account\<hesap>\SavedVariables\PortalForever.lua` içindeki `log` listesini gönderin. `/pf log 50` daha fazlasını gösterir. |
+| Scroll çalışmadı | Siz de oyuncu da dinlenme alanında (han ya da şehir) olmalısınız. |
+
+---
+
+## Geliştiriciler için
+
+### Dosyalar
+
+```
+PortalForever/              addon (bu klasör Interface\AddOns içine gider)
+  PortalForever.toc         arayüz 16001, kayıtlı değişken PortalForeverDB
+  Bindings.xml              tuş atamaları
+  Data.lua                  şehirler, büyü ve eşya ID'leri, varsayılanlar, yazı yardımcısı (ns.T)
+  Parser.lua                sohbet satırı -> istek (oyun çağrısı yok; oyun dışında test edilir)
+  Core.lua                  sıra, davet, fısıltı, trade, tip, reklam, sıradaki iş, olaylar, komutlar
+  UI.lua                    çubuk ve ana pencere
+  Media/Logo.tga            128x128 logo (pencere, addon listesi, boştaki çubuk)
+media/                      proje sayfaları için büyük logo, ikon önizlemesi
+tools/
+  make_logo.py              logoyu ve oyun simgesini çizer (Python, Pillow, numpy)
+  blur_names.ps1            oyun ekran görüntüsünü keser ve oyuncu isimlerini bulanıklaştırır
+  test/                     sözdizimi kontrolü, ayrıştırıcı örnekleri, oyun taklitli çalıştırma
+```
+
+### Parçalar nasıl birlikte çalışır
+
+- **Olaylar** (`Core.lua`): sohbet satırları `Parser.parse`'a, oradan `Core.handleRequest`'e gider. Grup
+  değişiklikleri `Core.onRoster`'a, atılan büyüler `onSpell`'e, trade olayları `onTradeShow`, `snapshotTrade` ve
+  `finishTrade`'e gider. Saniyede bir çalışan sayaç bayat davetleri düşürür, işi bitenleri çıkarır ve sessiz fısıltı
+  sekmelerini kapatır.
+- **Her değişiklikten sonra** `Core.changed()`, `UI.refresh()`'i çağırır. O da `Core.nextAction()`'dan sıradaki
+  adımı alıp güvenli butonların özelliklerine yazar (`type` = spell, item ya da macro, `spell`, `item`, `unit`,
+  işaret için `/tm` `macrotext`). Trade ve işaret sadece böyle bir tıklamayla olur, asla bir olaydan ya da
+  zamanlayıcıdan değil. Özellikler
+  savaşta asla değiştirilmez.
+- **Yazılar:** gösterilen her metin `ns.T`'den geçer; `realLetters` açık değilse ş ğ ı, s g i olarak yazılır.
+- **Dosyalar** BOM'suz UTF-8'dir; oyunun Lua 5.1'i onları bayt olarak okur.
+
+### Testler
+
+```powershell
+cd tools\test
+npm install
+npm test
+```
+
+- `check.js` her Lua dosyasının sözdizimini kontrol eder (Lua 5.1 grameri). Sonra `parser_test.lua`'yı çalıştırır:
+  her biri vermesi gereken istekle birlikte 39 sohbet satırı, artı harf dönüşümü.
+- `sim.js` Data, Parser, Core ve UI'yi taklit bir oyuna yükler. Su isteyen bir müşteriyi, portal isteyen bir
+  müşteriyi ve bir "inv" fısıltısını sıradaki işe ve çubuk yazısına kadar yürütür.
+- `npm run globals` her dosyanın kullandığı global adları listeler; unutulmuş bir `local`'ı bulmaya yarar.
+
+### Logo
+
+Logo, TranslateForever logosuyla aynı ailedendir ve aynı yöntemle, tamamen kodla çizilir (`tools/make_logo.py`,
+TranslateForever'ın `docs/logo/make_logo.py` dosyasından). Arka plan, parlayan madalyon (altın baklava süslü altın ve
+mavi halka, derin mavi disk) ve başlık aynıdır. Madalyonun içinde altın kilit taşlı ve altın basamaklı, altın
+çerçeveli kemerli bir kapı durur; içinde mor-mavi bir portal döner.
+
+```powershell
+python tools\make_logo.py
+```
+
+`media/PortalForever_logo.png` (800 px), `media/PortalForever_logo-400.png`, oyun simgesi
+`PortalForever/Media/Logo.tga` (128 px, sadece madalyon) ve `media/icon_preview.png` dosyalarını yazar. PORTAL /
+FOREVER başlığı *Felix Titling* (`FELIXTI.TTF`, Windows ve Office ile gelir) yazı tipini kalınlaştırarak; altın
+geçiş, koyu kontur, gölge ve üstte ince bir parlaklıkla kullanır. Yeni `Logo.tga`'dan sonra oyunu yeniden başlatın:
+oyun yeni dosyaları sadece açılışta okur.
+
+### Ekran görüntüleri
+
+`media/` içindeki resimler oyunun kendi ekran görüntülerinden (`_forever_\Screenshots`) kesilir, oyuncu isimleri
+bulanıklaştırılır:
+
+```powershell
+powershell -File tools\blur_names.ps1 WoWScrnShot.jpg media\shot_sales.png "410,125,880,612" "100,490,160,108"
+```
+
+Üçüncü değer ekran görüntüsünün saklanacak kısmıdır (x, y, genişlik, yükseklik); dördüncüsü kesilen resimde
+bulanıklaştırılacak bir ya da daha fazla kutudur, `;` ile ayrılır.
