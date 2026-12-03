@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.6
 
 - **Hidden in combat:** the bar and the main window hide while you are in combat and come back after it (the
   game's secure state driver does it, so nothing is blocked). The one-key binding still works. Turn it off on the
