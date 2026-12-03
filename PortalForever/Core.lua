@@ -292,8 +292,41 @@ function Core.runeCount()
 	return ok and tonumber(n) or 0
 end
 
--- Portals on sale right now: switched on, and runes in the bags.
-function Core.portalsOn() return db.sellPortals and Core.runeCount() > 0 end
+-- Can a portal we know be cast right now as far as reagents go? WoW Forever's Legacy talent Reagent Economy removes
+-- the Rune of Portals cost, so the rune count alone is not the answer: the game's own check is (it also says no when
+-- the talent stops working after a death, until a relog). "No mana" still counts as yes: that is not a reagent.
+local function spellUsable(id)
+	local fns = { C_Spell and C_Spell.IsSpellUsable, IsUsableSpell }
+	for i = 1, 2 do
+		local fn = fns[i]
+		if fn then
+			local ok, usable, noMana = pcall(fn, id)
+			if ok and (usable ~= nil or noMana ~= nil) then return usable and true or false, noMana and true or false end
+		end
+	end
+	return nil
+end
+
+local freeSeen -- portals were castable with no rune this session (the talent works, or worked)
+function Core.reagentFree()
+	if Core.runeCount() > 0 then return false end
+	local _, list = Core.knownDests()
+	for _, code in ipairs(list) do
+		local usable, noMana = spellUsable(ns.DEST[code].portal)
+		if usable or noMana then
+			freeSeen = true
+			return true
+		end
+	end
+	return false
+end
+function Core.freeSeen() return freeSeen and true or false end
+
+-- A portal can be opened: runes in the bags, or portals that need none.
+function Core.portalReady() return Core.runeCount() > 0 or Core.reagentFree() end
+
+-- Portals on sale right now: switched on, and a portal can be opened.
+function Core.portalsOn() return db.sellPortals and Core.portalReady() end
 
 -- What the parser may accept: our portals while portals are on sale, nothing otherwise.
 local function parseKnown()
@@ -302,21 +335,41 @@ local function parseKnown()
 end
 
 -- Few runes left: every drop to RUNE_WARN or below is said in chat and on screen, with a sound; 0 also stops the
--- portal requests. Checked when the bags change and at login.
-local lastRunes, runesReady
+-- portal requests, unless the portals need no rune (Legacy talent Reagent Economy). Checked when the bags change, at
+-- login, and after a death (the talent stops working after one, until a relog).
+local lastRunes, lastFree, runesReady
+local function runeWarning(msg, screen)
+	log(msg)
+	Print("|cffff4040" .. msg .. "|r")
+	alert(screen)
+	playSound()
+end
 function Core.checkRunes()
 	if not db or not runesReady then return end -- the bags read empty for a moment at login
 	local n = Core.runeCount()
-	if (lastRunes == nil or n < lastRunes) and n <= ns.RUNE_WARN and db.enabled and db.sellPortals then
-		local msg = n == 0 and L("Rune of Portals bitti! Portal istekleri alınmıyor, reklam gönderilmiyor.",
+	local free = n == 0 and Core.reagentFree()
+	local selling = db.enabled and db.sellPortals
+	if n == 0 and free then
+		if lastFree ~= true and selling then
+			local msg = L("Rune of Portals yok ama portallar rün istemiyor (Reagent Economy): portal satışı sürüyor.",
+				"No Rune of Portals, but the portals need none (Reagent Economy): portal sales go on.")
+			log(msg)
+			Print("|cff40ff40" .. msg .. "|r")
+		end
+	elseif n == 0 and lastFree == true then
+		if selling then
+			runeWarning(L("Portallar yine rün istiyor! (Reagent Economy ölünce bozuluyor, relog düzeltir.) Portal istekleri alınmıyor.",
+				"The portals need runes again! (Reagent Economy breaks on death; a relog fixes it.) Portal requests are not taken."),
+				L("Portallar yine rün istiyor!", "The portals need runes again!"))
+		end
+	elseif (lastRunes == nil or n < lastRunes) and n <= ns.RUNE_WARN and selling then
+		runeWarning(n == 0 and L("Rune of Portals bitti! Portal istekleri alınmıyor, reklam gönderilmiyor.",
 				"Out of Rune of Portals! Portal requests are not taken, no advert is sent.")
-			or string.format(L("Rune of Portals azaldı: %d kaldı.", "Rune of Portals running low: %d left."), n)
-		log(msg)
-		Print("|cffff4040" .. msg .. "|r")
-		alert(n == 0 and L("Rune of Portals bitti!", "Out of Rune of Portals!")
+			or string.format(L("Rune of Portals azaldı: %d kaldı.", "Rune of Portals running low: %d left."), n),
+			n == 0 and L("Rune of Portals bitti!", "Out of Rune of Portals!")
 			or string.format(L("Rune of Portals: %d kaldı", "Rune of Portals: %d left"), n))
-		playSound()
 	end
+	lastFree = n == 0 and free or nil
 	lastRunes = n
 end
 
@@ -1421,11 +1474,12 @@ computeAction = function()
 			text = L("Kutuyu aç: tıkla, sonra trade'deki kutuya tıkla", "Open the lockbox: click, then click the box in the trade") }
 	end
 
-	-- 1. a portal for grouped customers (a stuck one only once we are there); none without runes
-	local runes = Core.runeCount()
+	-- 1. a portal for grouped customers (a stuck one only once we are there); none without runes (unless the portals
+	-- need none: Legacy talent Reagent Economy)
+	local ready = Core.portalReady()
 	local noRunes
 	for _, e in ipairs(queue) do
-		if runes == 0 and e.state == "grouped" and e.dest and not e.ported then
+		if not ready and e.state == "grouped" and e.dest and not e.ported then
 			noRunes = noRunes or { kind = "idle", icon = ns.ICON_RUNE,
 				text = L("Rune of Portals bitti! Portal açılamaz: ", "Out of Rune of Portals! Can't open a portal: ") .. e.short }
 		elseif e.state == "grouped" and e.dest and e.dest ~= here and not e.ported and known[e.dest] and not far(e) and not tipNeeded(e) then
@@ -1598,7 +1652,7 @@ function Core.advertise(remote)
 		Print(string.format(L("Reklamı tekrar yapmak için %d sn bekle.", "Wait %d s before sending the advert again."), 30 - math.floor(now() - lastAd)))
 		return
 	end
-	if db.sellPortals and Core.runeCount() == 0 then
+	if db.sellPortals and not Core.portalReady() then
 		Print("|cffff4040" .. L("Rune of Portals bitti: reklam gönderilmedi (portal satıyor). Rune al ya da Ayarlar'da Portal'ı kapat.",
 			"Out of Rune of Portals: advert not sent (it sells portals). Buy runes or turn Portal off in Settings.") .. "|r")
 		return
@@ -1741,7 +1795,10 @@ function Core.setEnabled(on)
 			Print(L("Servis AÇIK. İstekler dinleniyor.", "Service ON. Listening for requests."))
 		end
 		local runes = Core.runeCount()
-		if db.sellPortals and runes <= ns.RUNE_WARN then
+		if db.sellPortals and runes == 0 and Core.reagentFree() then
+			Print("|cff40ff40" .. L("Rune of Portals yok ama portallar rün istemiyor (Reagent Economy).",
+				"No Rune of Portals, but the portals need none (Reagent Economy).") .. "|r")
+		elseif db.sellPortals and runes <= ns.RUNE_WARN then
 			Print("|cffff4040" .. (runes == 0 and L("Rune of Portals yok: portal istekleri alınmayacak.", "No Rune of Portals: portal requests will not be taken.")
 				or string.format(L("Rune of Portals az: %d kaldı.", "Rune of Portals low: %d left."), runes)) .. "|r")
 		end
@@ -1877,7 +1934,10 @@ local function start()
 		if msg == (ERR_TRADE_COMPLETE or "Trade complete.") then onTradeDone() end
 	end)
 	on("BAG_UPDATE_DELAYED", function() Core.checkRunes(); changed() end)
-	on("SPELLS_CHANGED", changed)
+	on("SPELLS_CHANGED", function() Core.checkRunes(); changed() end)
+	-- Reagent Economy stops working after a death (until a relog): look again once alive
+	on("PLAYER_ALIVE", function() Core.checkRunes(); changed() end)
+	on("PLAYER_UNGHOST", function() Core.checkRunes(); changed() end)
 	on("ZONE_CHANGED_NEW_AREA", changed)
 	on("PLAYER_UPDATE_RESTING", changed)
 	on("PLAYER_REGEN_ENABLED", changed)

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Reagent Economy (WoW Forever Legacy talent):** with 0 Runes of Portals the addon now checks whether the portal
+  spell can still be cast. If it can, portal requests, the advert and the one-key button go on, and the window shows
+  "Rune of Portals: 0 (not needed)". If the talent stops working (it can after a death, until a relog), a red
+  warning says the portals need runes again and portal requests stop.
+
 ## 0.4.5
 
 - The Sales tab has a **Blacklist (N)** button: the bottom block then lists the blacklisted players, newest first,

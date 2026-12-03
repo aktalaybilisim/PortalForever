@@ -321,3 +321,41 @@ Core.unblacklist("buhaj")
 shown = ns.UI.showBlacklist()
 print("  after Remove: " .. table.concat(shown or {}, ", "))
 if #shown ~= 1 then error("blacklist view: Remove did not take Buhaj off") end
+-- Reagent Economy (Legacy talent): 0 runes, but the portal spell is castable, so portals go on; a death that
+-- breaks the talent brings the "runes needed again" warning
+do
+	local said = {}
+	local addMessage = DEFAULT_CHAT_FRAME.AddMessage
+	DEFAULT_CHAT_FRAME.AddMessage = function(self, m) said[#said + 1] = m; addMessage(self, m) end
+	Core.clear()
+	runes = 0
+	IsUsableSpell = function(id) return true, false end
+	Core.checkRunes()
+	print("  free portals: portalsOn=" .. tostring(Core.portalsOn()) .. " free=" .. tostring(Core.reagentFree()))
+	if not Core.portalsOn() then error("reagent economy: portals should be on with 0 runes when the spell is usable") end
+	Core.handleRequest("Can", P.parse("port to og pls", true, Core.knownDests()), "Whisper", true)
+	print("  queue: " .. #Core.queue .. " portal=" .. tostring(Core.queue[1] and Core.queue[1].portal))
+	if not (Core.queue[1] and Core.queue[1].portal) then error("reagent economy: a portal request should be taken") end
+	local main = _G.PortalForeverMain
+	main:Show(); main.pages[2]._shown = true; ns.UI.refresh()
+	print("  window: " .. tostring(main.runes._text))
+	if not tostring(main.runes._text):find("not needed") and not tostring(main.runes._text):find("gerekmiyor") then
+		error("reagent economy: the window should say runes are not needed")
+	end
+	main.pages[2]._shown = false; main:Hide()
+	-- the talent breaks (death): the spell needs a rune again
+	local n = #said
+	IsUsableSpell = function(id) return false, false end
+	Core.checkRunes()
+	local warned = false
+	for i = n + 1, #said do if said[i]:find("again") or said[i]:find("tekrar") then warned = true end end
+	print("  broken: portalsOn=" .. tostring(Core.portalsOn()) .. " warned=" .. tostring(warned))
+	if Core.portalsOn() or not warned then error("reagent economy: losing it should stop portals and warn") end
+	-- out of mana is still castable as far as reagents go
+	IsUsableSpell = function(id) return false, true end
+	if not Core.reagentFree() then error("reagent economy: noMana means the reagent is fine") end
+	IsUsableSpell = nil
+	DEFAULT_CHAT_FRAME.AddMessage = addMessage
+	runes = 21; Core.checkRunes()
+	Core.clear()
+end

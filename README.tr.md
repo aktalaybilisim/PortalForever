@@ -228,6 +228,13 @@ onu atlar. Pencere üzerinizdeki Rune of Portals sayısını gösterir.
   bu arada su ve yemek yapmaya devam eder.
 - Servisi 2 ya da daha az rune ile açınca da uyarı çıkar. Rune alın ya da sadece su ve yemek satmak için Ayarlar
   sekmesinde **Portal**'ı kapatın.
+- **Reagent Economy (WoW Forever Legacy yeteneği).** Bu yetenekle portallar rune istemez. 0 rune'da eklenti portal
+  büyüsünün hâlâ yapılabildiğine bakar; yapılabiliyorsa yeşil "No Rune of Portals, but the portals need none
+  (Reagent Economy): portal sales go on." der, portal istekleri, reklam ve tek tuş her zamanki gibi çalışır. Pencerede
+  "Rune of Portals: 0 (gerekmiyor)" yazar, portal butonlarında sayı görünmez. Bu yetenek ölünce, yeniden girene
+  kadar çalışmayabiliyor: büyü yeniden rune isterse kırmızı uyarı ("The portals need runes again!") çıkar ve
+  yeniden girene ya da rune alana kadar portal isteği alınmaz. Üzerinizde rune varken yeteneğin olup olmadığı
+  anlaşılamaz, o yüzden 2 ve 1 uyarıları yine gelir.
 
 <p align="center"><img src="media/shot_rune_warning.png" alt="Ekranın ortasında rune uyarısı: Rune of Portals: 2 kaldı"></p>
 <p align="center"><img src="media/shot_runes_out.png" alt="Rune bitince: portal butonlarında 0, reklam gönderilmedi uyarısı, tek tuş su yapıyor"></p>

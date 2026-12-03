@@ -233,6 +233,13 @@ is greyed out and the one-key button skips it. The window shows how many Runes o
   buttons show 0, and the one-key button keeps conjuring water and food.
 - Turning the service on with 2 runes or fewer warns you too. Buy runes, or turn **Portal** off on the Settings tab
   to sell only water and food.
+- **Reagent Economy (WoW Forever Legacy talent).** With this talent the portals need no rune. At 0 runes the addon
+  checks whether the portal spell can still be cast; if it can, it says "No Rune of Portals, but the portals need
+  none (Reagent Economy): portal sales go on." in green, and portal requests, the advert and the one-key button work
+  as usual. The window shows "Rune of Portals: 0 (not needed)" and the portal buttons show no count. The talent is
+  known to stop working after a death until you relog: when the spell needs a rune again, you get a red warning
+  ("The portals need runes again!") and portal requests stop until you relog or buy runes. While you still carry
+  runes the addon cannot tell whether you have the talent, so the warnings at 2 and 1 still come.
 
 <p align="center"><img src="media/shot_rune_warning.png" alt="The rune warning in the middle of the screen: Rune of Portals: 2 left"></p>
 <p align="center"><img src="media/shot_runes_out.png" alt="Out of runes: 0 on the portal buttons, the advert not sent, the one-key button conjures water"></p>

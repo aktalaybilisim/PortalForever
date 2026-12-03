@@ -342,7 +342,9 @@ local function spellTooltip(self)
 		end
 		tipLine(Core.spellKnown(d.portal) and L("Tıkla: Portal (grup için)", "Click: Portal (for the group)")
 			or L("Portal büyüsü bilinmiyor", "Portal spell not known"), 1, 1, 1)
-		tipLine(string.format("Rune of Portals: %d", itemCount(RUNE_PORTALS)), 0.8, 0.8, 0.8)
+		local runes = itemCount(RUNE_PORTALS)
+		tipLine(string.format("Rune of Portals: %d", runes) .. ((runes == 0 and Core.reagentFree())
+			and L(" (gerekmiyor: Reagent Economy)", " (not needed: Reagent Economy)") or ""), 0.8, 0.8, 0.8)
 	else
 		local water = s.kind == "water"
 		local id = Core.knownRank(water and ns.CONJURE_WATER or ns.CONJURE_FOOD)
@@ -403,6 +405,7 @@ local portalKeys = {} -- city code -> hidden secure button for that city's key b
 local function refreshSpells()
 	local combat = InCombatLockdown()
 	local runes = itemCount(RUNE_PORTALS)
+	local free = runes == 0 and Core.reagentFree() -- the portals need no rune (Legacy talent Reagent Economy)
 	local water, food = Core.countItems(ns.WATER_ITEMS), Core.countItems(ns.FOOD_ITEMS)
 	local here = Core.currentCity()
 	for _, b in ipairs(spellButtons) do
@@ -415,7 +418,7 @@ local function refreshSpells()
 			-- only the portal, never the self teleport (one wrong click sent the mage away); the city we stand in:
 			-- nothing, so its portal cannot be opened by mistake
 			if not b.here then left = pk and d.portal or nil end
-			b.count:SetText((pk and not b.here) and tostring(runes) or "")
+			b.count:SetText((pk and not b.here and not free) and tostring(runes) or "")
 			-- few runes left: the count turns red
 			if runes <= ns.RUNE_WARN then b.count:SetTextColor(1, 0.25, 0.25) else b.count:SetTextColor(1, 1, 1) end
 		else
@@ -1308,9 +1311,11 @@ local function buildPortalsPage(p)
 end
 
 local function refreshPortals()
-	main.runes:SetText(string.format(L("Rune of Portals: %d     Su: %d     Yemek: %d     Liminal Passage scroll: %d",
-		"Rune of Portals: %d     Water: %d     Food: %d     Liminal Passage scroll: %d"),
-		itemCount(RUNE_PORTALS), Core.countItems(ns.WATER_ITEMS), Core.countItems(ns.FOOD_ITEMS), Core.scrollCount()))
+	local runes = itemCount(RUNE_PORTALS)
+	local runeText = (runes == 0 and Core.reagentFree()) and L("0 (gerekmiyor)", "0 (not needed)") or tostring(runes)
+	main.runes:SetText(string.format(L("Rune of Portals: %s     Su: %d     Yemek: %d     Liminal Passage scroll: %d",
+		"Rune of Portals: %s     Water: %d     Food: %d     Liminal Passage scroll: %d"),
+		runeText, Core.countItems(ns.WATER_ITEMS), Core.countItems(ns.FOOD_ITEMS), Core.scrollCount()))
 end
 
 -- ---------------------------------------------------------------------------------------------

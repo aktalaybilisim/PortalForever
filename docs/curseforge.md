@@ -23,7 +23,7 @@ press next. Every spell and every trade is still your own key press, as the game
   whether to blacklist them. A blacklisted player who whispers again is told why; a tip in a trade clears it.
 - **Housekeeping**: served players are removed from the group with your next key press, quiet whisper tabs are
   closed, the service pauses while you are AFK, and you are warned when your Runes of Portals run low (at 2 and at 1, in the middle of the screen with a sound). Out of runes, portal requests and the advert stop
-  while water and food go on.
+  while water and food go on. With the Legacy talent Reagent Economy the portals need no rune: the addon sees that the spell can still be cast and keeps selling portals.
 - **Adverts**: a ready advert with clickable portal links and your water and food level ("+ lvl 55 water & food"), a reminder when it is time for the next one, and a
   second advert for stuck players.
 
@@ -72,7 +72,7 @@ tuşu söyler. Oyunun kuralı gereği her büyü ve her takas yine sizin tuşunu
   diye sorulur. Kara listedeki tekrar fısıldayınca nedeni söylenir; trade'de tip verirse listeden çıkar.
 - **Düzen**: hizmeti biten oyuncu sonraki tuşunuzla gruptan çıkarılır, sessiz fısıltı sekmeleri kapanır, AFK iken
   hizmet durur, Rune of Portals azalınca (2 ve 1 kaldığında) ekranın ortasında sesli uyarı çıkar. Rune bitince portal
-  istekleri ve reklam durur, su ve yemek satışı sürer.
+  istekleri ve reklam durur, su ve yemek satışı sürer. Legacy yeteneği Reagent Economy ile portallar rune istemez: eklenti büyünün yapılabildiğini görür ve portal satmaya devam eder.
 - **Reklam**: tıklanabilir portal bağlantılı, su ve yemek seviyesini söyleyen ("+ lvl 55 water & food") hazır reklam, sıradaki reklamın vakti gelince hatırlatma ve takılan
   oyuncular için ikinci bir reklam.
 
