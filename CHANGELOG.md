@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.4.7
 
 - Messages tab: the labels no longer overlap the boxes. Each label now sits left of its box, and the longer
   explanation shows when you hover the box.
+- Sales tab: more room between the Blacklist / All history buttons and the Remove buttons under them.
 - A mage who knows no portal yet (below level 40) no longer gets "Out of Rune of Portals!" warnings, and the
   advert is not held back for runes. The advert no longer names SW / IF / Darn when no portal is known.
 
