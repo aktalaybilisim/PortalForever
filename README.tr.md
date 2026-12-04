@@ -292,6 +292,10 @@ ayarlanır.
 
 <p align="center"><img src="media/shot_bar.png" alt="Oyundaki çubuk ve altında portal, su ve yemek butonları"></p>
 
+Aynı çubuk **WoW Classic Era**'da, level 1 bir mage'de: henüz portal ya da su/yemek büyüsü öğrenilmediği için o butonlar gri.
+
+<p align="center"><img src="media/shot_bar_classic.png" alt="WoW Classic Era'da çubuk, level 1 mage, büyü butonları gri"></p>
+
 - **Büyük ikon:** sıradaki iş. Yapacak iş yokken logo görünür. Tıklayınca işi yapar.
 - **Başlık ve durum:** sıradaki iş. Yeşil ✓ hazır, gri ⏳ bekliyor demektir ("Sırada 2 kişi").
 - **Sağ üst:** bugünkü kazanç ve çubuğu sadece bu oturum için gizleyen **X**. Sonraki girişte çubuk yine açılır;

@@ -300,6 +300,10 @@ Lockbox requests, and the lockbox part of the advert, are left out when the scro
 
 <p align="center"><img src="media/shot_bar.png" alt="The bar in the game with the portal, water and food buttons under it"></p>
 
+The same bar on **WoW Classic Era**, on a level 1 mage: no portal or conjure spell is learned yet, so those buttons are grey.
+
+<p align="center"><img src="media/shot_bar_classic.png" alt="The bar on WoW Classic Era, on a level 1 mage with every spell button grey"></p>
+
 - **Big icon**: the next action. When there is nothing to do it shows the logo. A click does the action.
 - **Title and status**: what comes next. A green ✓ means it is ready; a grey ⏳ means it is waiting
   ("2 players in the queue").
