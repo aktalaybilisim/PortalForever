@@ -4,11 +4,17 @@
 
 **English** | [Türkçe](README.tr.md)
 
-A mage's shop for **WoW Forever** (client 1.60, interface 16001) and **WoW Classic Era** (1.15, interface 11509).
-Portal Forever watches city chat for people who
-want a portal, water, food or a lockbox opened. It invites them, whispers them and fills the trade window. It keeps
+A mage's shop for World of Warcraft. Portal Forever watches city chat for people who want a portal, water, food or a lockbox opened. It invites them, whispers them and fills the trade window. It keeps
 track of every tip. One button (or one key) always does the next thing: open the right portal, conjure, open the
 trade or use a scroll.
+
+**Works with all three games:**
+
+| Game | Client | Download |
+|---|---|---|
+| **WoW Forever** | 1.60 (interface 16001) | `PortalForever-<version>.zip` |
+| **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
+| **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>-retail.zip`, see [Retail](#retail-midnight) |
 
 Version 0.4.7. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
@@ -29,7 +35,8 @@ Version 0.4.7. Everything runs inside the game. There is no desktop program and 
 11. [Message templates](#message-templates)
 12. [What the game does not allow](#what-the-game-does-not-allow)
 13. [Troubleshooting](#troubleshooting)
-14. [For developers](#for-developers)
+14. [Retail (Midnight)](#retail-midnight)
+15. [For developers](#for-developers)
 
 ---
 
@@ -68,7 +75,8 @@ Version 0.4.7. Everything runs inside the game. There is no desktop program and 
 ## Installation
 
 1. Copy the `PortalForever` folder (the one with `PortalForever.toc` in it) to
-   `World of Warcraft\_forever_\Interface\AddOns\`.
+   `World of Warcraft\_forever_\Interface\AddOns\` (WoW Forever), `_classic_era_\Interface\AddOns\` (Classic Era)
+   or `_retail_\Interface\AddOns\` (retail, from the `-retail` zip).
 2. Start the game, or restart it if it was running. The game only finds new files, the logo among them, when it
    starts, so `/reload` is not enough after a fresh install.
 3. On the character screen, under AddOns, make sure **Portal Forever** is ticked.
@@ -489,12 +497,38 @@ These are rules of the game, not of the addon:
 
 ---
 
+## Retail (Midnight)
+
+Retail World of Warcraft has its own build of Portal Forever, made from the same addon: the
+`PortalForever-<version>-retail.zip` file, the `retail/PortalForever` folder here. The name, the window, the bar,
+the commands (`/pf`) and the settings are the same. What is different, because the game is different:
+
+- **Every retail portal**: Silvermoon City, Dornogal, Valdrakken, Oribos, both Dalarans, Boralus / Dazar'alor,
+  Shattrath, Stormshield / Warspear, the Vale of Eternal Blossoms, Tol Barad, Theramore / Stonard and the old
+  capitals. Only the portals your mage knows get a button (most are learned from a portal trainer), in rows under
+  the bar, the busiest cities first. A mage who knows none yet sees them all, grey.
+- **Mana Buns** in place of water and food: retail has one Conjure Refreshment spell. "water", "food", "table" and
+  "mana buns" requests all become a Mana Bun request. The big-tip gift is a stack of Mana Buns for 20 gold or more.
+- **No Rune of Portals, no lockboxes, no stuck-player service**: retail portals need no reagent, and the scrolls
+  are WoW Forever items.
+- **The advert goes to Trade (Services)**, the city channel for service adverts.
+- **Midnight chat rules**: during a boss encounter, Mythic+ or PvP the game hides chat from addons, so requests are
+  not seen then.
+- `/pf spells` shows what the game says about each portal being known, for a button that stays grey.
+
+<p align="center"><img src="media/retail_bar.png" alt="The bar in retail: the next action, the portal and Mana Bun buttons and the advert horn"></p>
+<p align="center"><img src="media/retail_sales.png" width="640" alt="Retail Sales tab"></p>
+<p align="center"><img src="media/retail_settings.png" width="640" alt="Retail Settings tab"></p>
+<p align="center"><img src="media/retail_messages.png" width="640" alt="Retail Messages tab"></p>
+
 ## For developers
 
 ### Files
 
 ```
-PortalForever/              the addon (this folder goes into Interface\AddOns)
+PortalForever/              the addon for WoW Forever and Classic Era (this folder goes into Interface\AddOns)
+retail/PortalForever/       the addon for retail WoW (same name; Mana Buns, retail portals)
+retail/test/                its tests (npm install; npm test)
   PortalForever.toc         interface 16001 and 11509, saved variable PortalForeverDB
   Bindings.xml              key bindings
   Data.lua                  cities, spell and item IDs, defaults, text helpers (ns.T)

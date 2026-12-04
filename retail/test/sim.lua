@@ -1,0 +1,439 @@
+-- Loads Data, Parser and Core with a fake game and walks a water customer and a portal customer through.
+local dir = "%DIR%"
+local clock = 1000
+local handlers, sent, timers = {}, {}, {}
+
+local function frameStub()
+	local f = {}
+	return setmetatable(f, { __index = function(_, k)
+		if k == "SetScript" then return function(self, name, fn) self["_" .. name] = fn end end
+		if k == "GetFrameLevel" then return function() return 1 end end
+		if k == "CreateTexture" or k == "CreateFontString" then return function() return frameStub() end end
+		if k == "SetText" then return function(self, s) self._text = s end end
+		if k == "GetText" then return function(self) return self._text end end
+		if k == "SetAttribute" then return function(self, a, v) self["@" .. a] = v end end
+		if k == "GetAttribute" then return function(self, a) return self["@" .. a] end end
+		if k == "GetPoint" then return function() return "CENTER", nil, "CENTER", 0, 0 end end
+		if k == "IsShown" then return function(self) return self._shown end end
+		if k == "Show" then return function(self) self._shown = true end end
+		if k == "Hide" then return function(self) self._shown = false end end
+		if k == "SetShown" then return function(self, v) self._shown = v and true or false end end
+		if k == "Text" or k == "TabSystem" then return nil end -- template fields, not methods
+		if not k:match("^%u") then return nil end
+		return function() end
+	end })
+end
+
+GetTime = function() return clock end
+local runes = 21
+GetItemCount = function(id) if id == 17032 then return runes end return 0 end
+time = os.time
+date = os.date
+allFrames = {}
+CreateFrame = function(_, name, parent) local f = frameStub(); f._parent = parent; allFrames[#allFrames + 1] = f; if not handlers.frame then handlers.frame = f end; if name then _G[name] = f end; return f end
+CreateFont = function() return frameStub() end
+UIParent = frameStub()
+local drivers = {}
+RegisterStateDriver = function(f, kind, cond) drivers[#drivers + 1] = { f = f, kind = kind, cond = cond } end
+UnregisterStateDriver = function(f, kind) drivers[#drivers + 1] = { f = f, kind = kind, cond = false } end
+Minimap = frameStub()
+local ctrlDown = false
+IsControlKeyDown = function() return ctrlDown end
+GameTooltip = frameStub()
+UISpecialFrames = {}
+tinsert = table.insert
+unpack = unpack or table.unpack
+InCombatLockdown = function() return false end
+BackdropTemplateMixin = {}
+StaticPopupDialogs = {}
+UnitFactionGroup = function() return "Horde" end
+C_Timer = { After = function(s, fn) timers[#timers + 1] = fn end, NewTicker = function(s, fn) handlers.tick = fn end }
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) print("  [chat] " .. m) end }
+SendChatMessage = function(msg, kind, _, target) sent[#sent + 1] = kind .. " " .. tostring(target) .. ": " .. msg end
+IsInGroup = function() return true end
+IsInRaid = function() return false end
+GetNumGroupMembers = function() return 2 end
+UnitExists = function(u) return u == "party1" end
+UnitIsUnit = function() return false end
+UnitName = function(u) if u == "party1" then return "Ali" end if u == "player" then return "Mage" end end
+UnitIsGroupLeader = function() return true end
+CheckInteractDistance = function() return true end
+-- a Horde mage: Orgrimmar, Undercity, Thunder Bluff, Dornogal and Conjure Refreshment (Mana Buns)
+IsSpellKnown = function(id) return id == 11417 or id == 11418 or id == 11420 or id == 446534 or id == 190336 end
+GetSpellInfo = function(id) return "Spell" .. id end
+IsResting = function() return true end
+NUM_BAG_SLOTS = 0
+C_Container = {
+	GetContainerNumSlots = function(bag) return 8 end,
+	GetContainerItemID = function(bag, slot) return slot <= 5 and 8079 or 22895 end,
+	GetContainerItemInfo = function() return { stackCount = 20 } end,
+}
+GetItemInfo = function(id) return "Item" .. id end
+GetMoney = function() return 0 end
+GetRealZoneText = function() return "Undercity" end
+SlashCmdList = {}
+
+local ns = {}
+assert(loadfile(dir .. "/Data.lua"))("PortalForever", ns)
+assert(loadfile(dir .. "/Parser.lua"))("PortalForever", ns)
+assert(loadfile(dir .. "/Core.lua"))("PortalForever", ns)
+assert(loadfile(dir .. "/UI.lua"))("PortalForever", ns)
+local Core = ns.Core
+handlers.frame._OnEvent(nil, "PLAYER_LOGIN")
+local db = Core.db()
+db.enabled = true
+
+local function show(label)
+	local okUI, err = pcall(ns.UI.applyAction)
+	if not okUI then print("UI ERROR: " .. tostring(err)) end
+	local bar = _G.PortalForeverBar
+	if bar and bar.title then print("  bar title: " .. tostring(bar.title._text) .. " | status: " .. tostring(bar.status._text)) end
+	local ok, a = pcall(Core.nextAction)
+	print(label .. ": " .. (ok and (a.kind .. "  " .. tostring(a.text)) or ("ERROR " .. tostring(a))))
+end
+
+local P = ns.Parser
+local mark
+GetRaidTargetIndex = function() return mark end
+show("isaretsiz grupta (isaret adimi bekleniyor)")
+print("  macrotext: " .. tostring(_G.PortalForeverActionButton["@macrotext"]) .. "  type: " .. tostring(_G.PortalForeverActionButton["@type"]))
+mark = 1 -- the /tm click worked
+show("isaretli (isaret adimi yok)")
+mark = nil
+Core.markClicked() -- clicked but the icon did not come: not offered again in this group
+show("tiklandi ama isaret yok (adim yok)")
+show("bos")
+Core.handleRequest("Ali", P.parse("wtb water pls", true, Core.knownDests()), "Fısıltı", true)
+show("su isteyen grupta")
+for _, e in ipairs(Core.queue) do print("  entry", e.short, e.state, "water", tostring(e.water), "remote", tostring(e.remote), "lockbox", tostring(e.lockbox)) end
+Core.clear()
+Core.handleRequest("Ali", P.parse("port to og pls", true, Core.knownDests()), "Fısıltı", true)
+show("portal isteyen grupta")
+handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417)
+show("portal açıldı, tip yok")
+db.tipFirst = true
+Core.clear()
+Core.handleRequest("Ali", P.parse("port to og pls", true, Core.knownDests()), "Fısıltı", true)
+show("önce tip, portal isteyen grupta")
+Core.clear()
+db.tipFirst = false
+Core.handleRequest("Ali", P.parse("inv", true, Core.knownDests()), "Fısıltı", true)
+show("sadece inv")
+-- a water customer who joins far from us: the map pin whisper, and the bar waits for them before the trade
+Core.clear()
+local here
+C_Map = {
+	GetBestMapForUnit = function() return 1458 end,
+	GetMapInfo = function() return { name = "Undercity" } end,
+	GetPlayerMapPosition = function() return { GetXY = function() return 0.6612, 0.4401 end } end,
+	SetUserWaypoint = function(p) here = p end,
+	GetUserWaypointHyperlink = function() return "|cffffff00|Hworldmap:" .. here.map .. ":" .. math.floor(here.x * 10000) .. ":" .. math.floor(here.y * 10000) .. "|h[Map Pin Location]|h|r" end,
+	ClearUserWaypoint = function() here = nil end,
+}
+UiMapPoint = { CreateFromCoordinates = function(map, x, y) return { map = map, x = x, y = y } end }
+CheckInteractDistance = function() return false end
+Core.handleRequest("Ali", P.parse("water pls", true, Core.knownDests()), "Fısıltı", true)
+show("su isteyen uzakta")
+CheckInteractDistance = function() return true end
+show("su isteyen yanimizda")
+handlers.tick() -- the whisper queue
+for _, f in ipairs(timers) do pcall(f) end
+for _, s in ipairs(sent) do if s:find("here", 1, true) then print("  pin " .. s) end end
+for _, s in ipairs(sent) do print("  sent " .. s) end
+
+-- the mark rides along with the next click: a new group, no icon yet, a portal customer
+IsInGroup = function() return false end
+Core.onRoster()
+IsInGroup = function() return true end
+mark = nil
+Core.clear()
+Core.handleRequest("Ali", P.parse("port to og pls", true, Core.knownDests()), "Whisper", true)
+db.tipFirst = false
+show("isaretsiz, portal isteyen grupta (isaret portalla birlikte)")
+print("  macrotext: " .. tostring(_G.PortalForeverActionButton["@macrotext"]):gsub("\n", " | ") .. "  type: " .. tostring(_G.PortalForeverActionButton["@type"]))
+-- a key binding per city: the known portals, nothing for the city we stand in (Undercity here)
+for _, code in ipairs(ns.DEST_ORDER) do
+	local b = _G["PortalForeverPortal_" .. code]
+	print("  key " .. code .. ": " .. (b and (tostring(b["@type"]) .. " " .. tostring(b["@spell"])) or "NO BUTTON") .. "  (" .. tostring(_G["BINDING_NAME_CLICK PortalForeverPortal_" .. code .. ":LeftButton"]) .. ")")
+end
+-- the action log and /pf log
+handlers.frame._OnEvent(nil, "ADDON_ACTION_BLOCKED", "PortalForever", "UNKNOWN()")
+print("  log lines: " .. #db.log)
+SlashCmdList.PORTALFOREVER("log 6")
+-- AFK: no new requests, no invites; back: taken again
+Core.clear()
+UnitIsAFK = function() return true end
+handlers.frame._OnEvent(nil, "PLAYER_FLAGS_CHANGED", "player")
+Core.handleRequest("Veli", P.parse("port to og pls", true, Core.knownDests()), "Whisper", true)
+print("  afk queue: " .. #Core.queue)
+show("afk, bos")
+UnitIsAFK = function() return false end
+handlers.frame._OnEvent(nil, "PLAYER_FLAGS_CHANGED", "player")
+Core.handleRequest("Veli", P.parse("port to og pls", true, Core.knownDests()), "Whisper", true)
+print("  back queue: " .. #Core.queue)
+-- a served customer: the ticker only marks the removal, the next key press does it (UninviteUnit from a click)
+local kicked
+UninviteUnit = function(n) kicked = n end
+InitiateTrade = function() end
+UnitExists = function() return true end
+Core.clear()
+UnitIsAFK = function() return false end
+db.tipFirst = false
+CheckInteractDistance = function() return true end
+Core.handleRequest("Ali", P.parse("port to og pls", true, Core.knownDests()), "Whisper", true)
+Core.onRoster()
+handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417)
+clock = clock + 100
+handlers.tick()
+print("  kicked by the timer: " .. tostring(kicked))
+show("cikarma zamani")
+local btn = _G.PortalForeverActionButton
+btn._PostClick(btn, "LeftButton", true)
+print("  kicked with the tip trade click: " .. tostring(kicked))
+clock = clock + 1
+show("tip trade acildi, sonra")
+btn._PostClick(btn, "LeftButton", true)
+print("  kicked by the next click: " .. tostring(kicked))
+-- retail has no Rune of Portals: a portal request is always taken, with Mana Buns too
+for _, f in ipairs(timers) do pcall(f) end
+Core.clear()
+runes = 0
+Core.handleRequest("Can", P.parse("buns and port to og pls", true, Core.knownDests()), "Whisper", true)
+print("  portal + buns: " .. #Core.queue .. " portal=" .. tostring(Core.queue[1] and Core.queue[1].portal)
+	.. " food=" .. tostring(Core.queue[1] and Core.queue[1].food))
+if not (Core.queue[1] and Core.queue[1].portal and Core.queue[1].food) then error("retail: portal + Mana Buns not taken") end
+if Core.queue[1].water then error("retail: no water in retail") end
+Core.handleRequest("Dan", P.parse("port to dornogal", true, Core.knownDests()), "Whisper", true)
+print("  dornogal: " .. tostring(Core.queue[2] and Core.queue[2].dest))
+if not (Core.queue[2] and Core.queue[2].dest == "DOR") then error("retail: a Dornogal portal request should be taken") end
+Core.advertise()
+-- the small bar: minimize leaves only the icon, a click on it brings the bar back, not in combat
+local bar = _G.PortalForeverBar
+ns.UI.setMini(true)
+print("  mini: full shown=" .. tostring(bar.full._shown) .. " icon shown=" .. tostring(bar.mini._shown) .. " saved=" .. tostring(db.ui.barMini))
+bar.mini._OnClick(bar.mini, "LeftButton")
+print("  icon click: full shown=" .. tostring(bar.full._shown) .. " icon shown=" .. tostring(bar.mini._shown) .. " saved=" .. tostring(db.ui.barMini))
+InCombatLockdown = function() return true end
+ns.UI.setMini(true)
+print("  in combat: full shown=" .. tostring(bar.full._shown) .. " saved=" .. tostring(db.ui.barMini))
+InCombatLockdown = function() return false end
+-- a whisper that only asks the price gets the price message, once a minute
+Core.clear()
+local before = #sent
+handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "50s?", "Buhaj")
+handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "how much?", "Buhaj")
+for _, f in ipairs(timers) do pcall(f) end
+print("  price answers: " .. (#sent - before) .. "  queue: " .. #Core.queue)
+for i = before + 1, #sent do print("  sent: " .. sent[i]) end
+
+-- {conj}: " + Mana Buns" when we sell them and know Conjure Refreshment
+local conjCases = {
+	{ { 190336 }, true, " + Mana Buns" },
+	{ { 190336 }, false, "" },
+	{ {}, true, "" },
+}
+local knownBefore, sf = IsSpellKnown, db.sellFood
+for _, c in ipairs(conjCases) do
+	local set = {}
+	for _, id in ipairs(c[1]) do set[id] = true end
+	IsSpellKnown = function(id) return set[id] or false end
+	db.sellFood = c[2]
+	local got = Core.fill("{conj}")
+	print(string.format("  conj %-12s sell=%-5s -> %q", table.concat(c[1], ","), tostring(c[2]), got))
+	if got ~= c[3] then error("conj: expected " .. c[3] .. ", got " .. got) end
+end
+IsSpellKnown, db.sellFood = knownBefore, sf
+print("  ad: " .. Core.fill(db.msg.ad))
+-- the blacklist: a portal customer who leaves without a tip, then whispers again; a tip in a trade clears it
+Core.clear()
+db.tipFirst, db.blacklistAsk = false, true
+db.blacklist = {}
+local popups = {}
+StaticPopup_Show = function(which, a1, a2, data) popups[#popups + 1] = { which = which, name = a1, data = data } end
+Core.handleRequest("Ali", P.parse("port to og pls", true, Core.knownDests()), "Whisper", true)
+handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417)
+local unitExists = UnitExists
+UnitExists = function() return false end
+Core.onRoster()
+UnitExists = unitExists
+print("  left without a tip, blacklisted: " .. tostring(Core.isBlacklisted("ali")) .. "  popups: " .. #popups
+	.. (popups[1] and ("  (" .. popups[1].which .. " " .. tostring(popups[1].name) .. ")") or ""))
+if Core.isBlacklisted("ali") or #popups ~= 1 then error("blacklist: expected a question, not a blacklisting") end
+StaticPopupDialogs[popups[1].which].OnAccept(nil, popups[1].data) -- "Kara listeye al"
+print("  after Blacklist: " .. tostring(Core.isBlacklisted("ali")))
+if not Core.isBlacklisted("ali") then error("blacklist: the popup's yes should blacklist") end
+local before2 = #sent
+handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "inv pls sw", "Ali")
+handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "inv", "Ali")
+handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "50s?", "Ali")
+for _, f in ipairs(timers) do pcall(f) end
+print("  blacklist answers: " .. (#sent - before2) .. "  queue: " .. #Core.queue)
+for i = before2 + 1, #sent do print("  sent: " .. sent[i]) end
+if #sent - before2 ~= 1 or #Core.queue ~= 0 then error("blacklist: expected one answer and no queue entry") end
+-- a customer who tipped leaves: not blacklisted
+Core.clear()
+Core.handleRequest("Veli", P.parse("water pls", true, Core.knownDests()), "Whisper", true)
+Core.queue[1].tip = 5000
+Core.queue[1].served = true
+UnitExists = function() return false end
+Core.onRoster()
+UnitExists = unitExists
+print("  tipped and left, blacklisted: " .. tostring(Core.isBlacklisted("veli")) .. "  popups: " .. #popups)
+if Core.isBlacklisted("veli") or #popups ~= 1 then error("blacklist: a tipping customer was asked about") end
+-- Ali comes back and tips in a trade: off the blacklist
+local money = 0
+GetMoney = function() return money end
+local unitName = UnitName
+UnitName = function(u) if u == "NPC" then return "Ali" end return unitName(u) end
+handlers.frame._OnEvent(nil, "TRADE_SHOW")
+money = 5000
+handlers.frame._OnEvent(nil, "UI_INFO_MESSAGE", 0, "Trade complete.")
+for _, f in ipairs(timers) do pcall(f) end
+UnitName = unitName
+print("  after the tip, blacklisted: " .. tostring(Core.isBlacklisted("ali")))
+if Core.isBlacklisted("ali") then error("blacklist: a tip should clear it") end
+-- a group member with no row (they invited us) takes Mana Buns in a trade without a tip, then leaves: we are asked
+Core.clear()
+db.blacklist = {}
+popups = {}
+money = 0
+UnitName = function(u) if u == "NPC" or u == "party1" then return "Demon" end return unitName(u) end
+handlers.frame._OnEvent(nil, "TRADE_SHOW")
+GetTradePlayerItemLink = function(i) if i == 1 then return "|Hitem:113509::|h[Conjured Mana Bun]|h" end end
+GetTradePlayerItemInfo = function(i) return "Conjured Mana Bun", nil, 20 end
+TradeFrame = { IsShown = function() return true end }
+handlers.frame._OnEvent(nil, "TRADE_ACCEPT_UPDATE")
+handlers.frame._OnEvent(nil, "UI_INFO_MESSAGE", 0, "Trade complete.")
+for _, f in ipairs(timers) do pcall(f) end
+print("  unlisted member got buns, queue: " .. #Core.queue .. "  " .. tostring(Core.queue[1] and Core.queue[1].short))
+UnitExists = function() return false end
+Core.onRoster()
+UnitExists = unitExists
+UnitName = unitName
+GetTradePlayerItemLink, TradeFrame = nil, nil
+print("  left: popups " .. #popups .. (popups[1] and (" (" .. tostring(popups[1].name) .. ")") or ""))
+if #popups ~= 1 then error("blacklist: an unlisted member who took Mana Buns without a tip should be asked about") end
+-- the blacklist in the window: the Sales tab's bottom block, newest first; Remove takes one off
+db.blacklist = {}
+Core.addBlacklist("demon skull", "Demon Skull")
+db.blacklist["demon skull"].at = 100
+Core.addBlacklist("buhaj", "Buhaj")
+db.blacklist["buhaj"].at = 200
+local shown, btn = ns.UI.showBlacklist()
+print("  window blacklist: " .. table.concat(shown or {}, ", ") .. "  button: " .. tostring(btn))
+if not shown or shown[1] ~= "Buhaj" or shown[2] ~= "Demon Skull" then error("blacklist view: expected Buhaj, Demon Skull") end
+Core.unblacklist("buhaj")
+shown = ns.UI.showBlacklist()
+print("  after Remove: " .. table.concat(shown or {}, ", "))
+if #shown ~= 1 then error("blacklist view: Remove did not take Buhaj off") end
+-- the Portals tab: the known portals in rows and the Mana Bun count
+do
+	local main = _G.PortalForeverMain
+	main:Show(); main.pages[2]._shown = true; ns.UI.refresh()
+	print("  window: " .. tostring(main.runes._text))
+	if not tostring(main.runes._text):find("Mana Bun") then error("portals tab: the Mana Bun count is missing") end
+	main.pages[2]._shown = false; main:Hide()
+end
+-- the bar's portal buttons: only the known portals; none known (a new mage): all of them; laid out again when the
+-- spell book changes, never in combat
+do
+	local full = _G.PortalForeverBar.full
+	local function shownPortals()
+		local n, total = 0, 0
+		for _, f in ipairs(allFrames) do
+			if f._parent == full and f.slot and f.slot.kind == "portal" then
+				total = total + 1
+				if f._shown then n = n + 1 end
+			end
+		end
+		return n, total
+	end
+	local n, total = shownPortals()
+	print("  bar portals: " .. n .. " of " .. total)
+	if n ~= 4 then error("bar: expected the 4 known portals (OG, UC, TB, Dornogal), got " .. n) end
+	local knownBefore = IsSpellKnown
+	IsSpellKnown = function(id) return id == 190336 end
+	InCombatLockdown = function() return true end
+	ns.UI.refresh()
+	if shownPortals() ~= 4 then error("bar: the buttons must not move in combat") end
+	InCombatLockdown = function() return false end
+	ns.UI.refresh()
+	n = shownPortals()
+	print("  none known: " .. n .. " of " .. total)
+	if n ~= total then error("bar: with no portal known every portal button should show") end
+	IsSpellKnown = knownBefore
+	ns.UI.refresh()
+	if shownPortals() ~= 4 then error("bar: back to the known portals") end
+	print("  advert cities: " .. Core.destList())
+end
+-- the minimap icon: shown, a click opens the window, Ctrl+left click hides it, /pf minimap brings it back
+do
+	local mb = _G.PortalForeverMinimapButton
+	if not mb then error("minimap: no icon") end
+	print("  minimap icon shown: " .. tostring(mb._shown))
+	if not mb._shown then error("minimap: the icon should show by default") end
+	local main = _G.PortalForeverMain
+	main:Hide()
+	mb._OnClick(mb, "LeftButton")
+	print("  click: window shown=" .. tostring(main._shown))
+	if not main._shown then error("minimap: a left click should open the window") end
+	mb._OnClick(mb, "LeftButton")
+	if main._shown then error("minimap: a second left click should close the window") end
+	ctrlDown = true
+	mb._OnClick(mb, "LeftButton")
+	ctrlDown = false
+	print("  ctrl+click: icon shown=" .. tostring(mb._shown) .. " saved hidden=" .. tostring(db.ui.minimapHidden))
+	if mb._shown or not db.ui.minimapHidden or main._shown then error("minimap: Ctrl+left click should only hide the icon") end
+	SlashCmdList.PORTALFOREVER("minimap")
+	print("  /pf minimap: icon shown=" .. tostring(mb._shown))
+	if not mb._shown or db.ui.minimapHidden then error("minimap: /pf minimap should bring the icon back") end
+end
+-- moving the bar: the game blocks StopMovingOrSizing on it in combat, so a drag that ends in combat waits for the end
+-- of combat, and a drag that never started (begun in combat) stops nothing
+do
+	local bar = _G.PortalForeverBar
+	local stops = {}
+	bar.StartMoving = function() stops[#stops + 1] = "start" end
+	bar.StopMovingOrSizing = function()
+		if InCombatLockdown() then error("bar: StopMovingOrSizing called in combat (the game blocks it)") end
+		stops[#stops + 1] = "stop"
+	end
+	local panelDrag = bar.mini
+	InCombatLockdown = function() return true end
+	panelDrag._OnDragStart(panelDrag); panelDrag._OnDragStop(panelDrag)
+	print("  drag in combat: " .. table.concat(stops, ","))
+	if #stops ~= 0 then error("bar: a drag in combat should do nothing") end
+	InCombatLockdown = function() return false end
+	panelDrag._OnDragStart(panelDrag)
+	InCombatLockdown = function() return true end
+	panelDrag._OnDragStop(panelDrag)
+	print("  drag into combat: " .. table.concat(stops, ","))
+	InCombatLockdown = function() return false end
+	ns.UI.refresh() -- PLAYER_REGEN_ENABLED
+	print("  after combat: " .. table.concat(stops, ","))
+	if table.concat(stops, ",") ~= "start,stop" then error("bar: the drag should stop after combat") end
+	bar.StartMoving, bar.StopMovingOrSizing = nil, nil
+end
+-- hidden in combat: the bar and the window sit in a holder that the game's state driver hides in combat
+do
+	local holder = _G.PortalForeverCombatHolder
+	local last = drivers[#drivers]
+	print("  combat driver: " .. tostring(last and last.kind) .. " " .. tostring(last and last.cond))
+	if not (last and last.f == holder and last.kind == "visibility" and last.cond == "[combat] hide; show") then
+		error("combat hide: the holder should get the visibility driver at login")
+	end
+	if _G.PortalForeverBar._parent ~= holder or _G.PortalForeverMain._parent ~= holder then
+		error("combat hide: the bar and the window should sit in the holder")
+	end
+	local n = #drivers
+	InCombatLockdown = function() return true end
+	db.hideInCombat = false; ns.UI.refresh()
+	if #drivers ~= n then error("combat hide: the driver cannot change in combat") end
+	InCombatLockdown = function() return false end
+	ns.UI.refresh()
+	last = drivers[#drivers]
+	print("  setting off: " .. tostring(last.cond) .. " holder shown=" .. tostring(holder._shown))
+	if last.cond ~= false or not holder._shown then error("combat hide: turning it off should remove the driver") end
+	db.hideInCombat = true; ns.UI.refresh()
+	if drivers[#drivers].cond ~= "[combat] hide; show" then error("combat hide: turning it on again should set the driver") end
+end

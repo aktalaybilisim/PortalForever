@@ -1,0 +1,2123 @@
+local ADDON, ns = ...
+
+-- Windows: the action bar (one-key button, spell buttons, advert button) and the main window, a Blizzard portrait
+-- frame with tabs: Sales, Portals, Advert, History, Settings, Messages.
+local UI = {}
+ns.UI = UI
+
+local Core, db
+local bar, main
+local actionButtons = {}  -- the bar's and the Sales page's one-key buttons (same attributes)
+local rows, checks, edits = {}, {}, {}
+local currentAction
+local lastTradeClick = 0
+local selectTab = function() end
+
+local ROWS = 6
+local TIP_ROWS = 5
+local HIST_DAYS = 14
+local HIST_TIPS = 18
+local WIDTH, HEIGHT = 700, 500
+local INSET_X, INSET_TOP, INSET_BOTTOM, PAGE_PAD = 12, 86, 14, 10
+local PAGE_W = WIDTH - 2 * INSET_X - 2 * PAGE_PAD
+local WINDOW_ICON = ns.LOGO
+
+local FONT = "Fonts\\ARIALN.TTF"
+local T = ns.T
+local L = ns.L
+
+-- built when the window is built (the language is known only at login, after this file loads)
+local function tabTitles()
+	return { L("Satış", "Sales"), L("Portallar", "Portals"), L("Reklam", "Advert"), L("Geçmiş", "History"),
+		L("Ayarlar", "Settings"), L("Mesajlar", "Messages") }
+end
+
+-- Every SetText of our own texts and buttons goes through ns.T (see Data.lua).
+local function translit(widget)
+	local setText = widget.SetText
+	widget.SetText = function(self, s) return setText(self, T(s)) end
+	return widget
+end
+
+local function tipLine(s, r, g, b)
+	GameTooltip:AddLine(T(s), r, g, b)
+end
+
+local function makeFont(name, size, r, g, b, flags)
+	local f = CreateFont(name)
+	f:SetFont(FONT, size, flags or "")
+	f:SetTextColor(r, g, b)
+	return f
+end
+local F_GOLD = makeFont("PortalForeverFontGold", 13, 1, 0.82, 0)
+local F_WHITE = makeFont("PortalForeverFontWhite", 13, 1, 1, 1)
+local F_SMALL = makeFont("PortalForeverFontSmall", 12, 0.75, 0.75, 0.75)
+local F_GRAY = makeFont("PortalForeverFontGray", 13, 0.5, 0.5, 0.5)
+local F_HEAD = makeFont("PortalForeverFontHead", 14, 1, 0.82, 0)
+local F_EARN = makeFont("PortalForeverFontEarn", 16, 1, 0.82, 0)
+local F_COUNT = makeFont("PortalForeverFontCount", 13, 1, 1, 1, "OUTLINE")
+-- the bar
+local F_BAR_TITLE = makeFont("PortalForeverFontBarTitle", 17, 1, 0.88, 0.56)
+local F_BAR_IDLE = makeFont("PortalForeverFontBarIdle", 17, 0.72, 0.72, 0.72)
+local F_BAR_OK = makeFont("PortalForeverFontBarOk", 13, 0.42, 0.9, 0.42)
+local F_BAR_WAIT = makeFont("PortalForeverFontBarWait", 13, 0.75, 0.75, 0.75)
+local F_BAR_KEY = makeFont("PortalForeverFontBarKey", 13, 0.92, 0.96, 1)
+local F_BAR_TINY = makeFont("PortalForeverFontBarTiny", 11, 0.85, 0.85, 0.85)
+
+local GOLD = { 0.86, 0.68, 0.3 }
+local ROUND_EDGE = "Interface\\Tooltips\\UI-Tooltip-Border"
+local WHITE8 = "Interface\\Buttons\\WHITE8X8"
+
+-- A rounded border (and an optional fill) on a frame of its own, so it draws over the owner's textures.
+local function roundBorder(owner, pad, edgeSize, color, fill)
+	local f = CreateFrame("Frame", nil, owner, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	f:SetPoint("TOPLEFT", owner, "TOPLEFT", -pad, pad)
+	f:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", pad, -pad)
+	if f.SetBackdrop then
+		f:SetBackdrop({ bgFile = fill and WHITE8 or nil, edgeFile = ROUND_EDGE, edgeSize = edgeSize,
+			insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+		f:SetBackdropBorderColor(color[1], color[2], color[3], color[4] or 1)
+		if fill then f:SetBackdropColor(fill[1], fill[2], fill[3], fill[4] or 1) end
+	end
+	return f
+end
+
+-- The framed look: a soft shadow, a dark outer rim, the gold line and a faint inner hairline, from the outside in.
+-- Returns the gold frame (its level is the highest of the rings: put text over the owner on it).
+local function goldFrame(owner, edgeSize, opts)
+	opts = opts or {}
+	local base = owner:GetFrameLevel()
+	local rings = {}
+	if opts.shadow then
+		rings[#rings + 1] = roundBorder(owner, opts.shadow, edgeSize + 4, { 0, 0, 0, 0.45 })
+	end
+	rings[#rings + 1] = roundBorder(owner, (opts.pad or 0) + 2, edgeSize, { 0.02, 0.02, 0.03, 1 })
+	local gold = roundBorder(owner, opts.pad or 0, edgeSize, opts.color or GOLD, opts.fill)
+	rings[#rings + 1] = gold
+	local hair = CreateFrame("Frame", nil, owner, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	local inset = math.floor(edgeSize / 3) - (opts.pad or 0)
+	hair:SetPoint("TOPLEFT", owner, "TOPLEFT", inset, -inset)
+	hair:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -inset, inset)
+	if hair.SetBackdrop then
+		hair:SetBackdrop({ edgeFile = WHITE8, edgeSize = 1 })
+		hair:SetBackdropBorderColor(1, 0.86, 0.5, opts.hairAlpha or 0.22)
+	end
+	rings[#rings + 1] = hair
+	-- the rings sit just above the owner, outermost lowest; the owner's own children (if any) go above them
+	for i, f in ipairs(rings) do
+		f:EnableMouse(false)
+		f:SetFrameLevel(base + i)
+	end
+	return gold, base + #rings
+end
+
+-- A vertical gradient texture (newer and older API), a flat colour where neither exists.
+local function gradient(tex, top, bottom)
+	tex:SetTexture(WHITE8)
+	local ok = CreateColor and pcall(tex.SetGradient, tex, "VERTICAL", CreateColor(unpack(bottom)), CreateColor(unpack(top)))
+	if not ok and tex.SetGradientAlpha then
+		ok = pcall(tex.SetGradientAlpha, tex, "VERTICAL", bottom[1], bottom[2], bottom[3], bottom[4], top[1], top[2], top[3], top[4])
+	end
+	if not ok then tex:SetColorTexture(bottom[1], bottom[2], bottom[3], bottom[4]) end
+end
+
+local function text(parent, fontObject, justify)
+	local fs = parent:CreateFontString(nil, "OVERLAY")
+	fs:SetFontObject(fontObject or F_WHITE)
+	fs:SetJustifyH(justify or "LEFT")
+	return translit(fs)
+end
+
+local function at(widget, parent, x, y)
+	widget:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+	return widget
+end
+
+local BACKDROP_THIN = {
+	bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+	edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+	tile = true, tileSize = 16, edgeSize = 16,
+	insets = { left = 4, right = 4, top = 4, bottom = 4 },
+}
+
+local function savePosition(frame, key)
+	local point, _, relPoint, x, y = frame:GetPoint(1)
+	db.ui[key] = { point = point, relPoint = relPoint, x = x, y = y }
+end
+
+local function restorePosition(frame, key, default)
+	local p = db.ui[key]
+	frame:ClearAllPoints()
+	if type(p) == "table" and p.point then
+		frame:SetPoint(p.point, UIParent, p.relPoint or p.point, p.x or 0, p.y or 0)
+	else
+		frame:SetPoint(unpack(default))
+	end
+end
+
+local function button(parent, label, w, h, onClick)
+	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	b:SetSize(w, h or 22)
+	b:SetNormalFontObject(F_GOLD)
+	b:SetHighlightFontObject(F_WHITE)
+	b:SetDisabledFontObject(F_GRAY)
+	translit(b)
+	b:SetText(label)
+	if onClick then b:SetScript("OnClick", onClick) end
+	return b
+end
+
+local function setEnabled(b, on)
+	if on then b:Enable() else b:Disable() end
+end
+
+local function hideTip() GameTooltip:Hide() end
+
+-- A check box with its label. get/set default to the setting `key`.
+local function check(parent, label, x, y, key, get, set)
+	local c = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+	c:SetSize(24, 24)
+	at(c, parent, x, y)
+	if c.text then c.text:SetText("") end
+	if c.Text then c.Text:SetText("") end
+	local t = text(c, F_WHITE)
+	t:SetPoint("LEFT", c, "RIGHT", 2, 0)
+	t:SetText(label)
+	get = get or function() return db[key] end
+	set = set or function(v) db[key] = v end
+	c:SetScript("OnClick", function(self)
+		set(self:GetChecked() and true or false)
+		Core.changed()
+	end)
+	c.load = function() c:SetChecked(get() and true or false) end
+	checks[#checks + 1] = c
+	return c
+end
+
+-- An edit box. onChange (optional) runs on every keystroke, for live previews.
+local function edit(parent, w, x, y, get, set, numeric, onChange)
+	local e = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+	e:SetSize(w, 20)
+	at(e, parent, x, y)
+	e:SetAutoFocus(false)
+	e:SetFontObject(F_WHITE)
+	e:SetMaxLetters(255)
+	if numeric then e:SetNumeric(true) end
+	local function save(self)
+		set(self:GetText())
+		Core.changed()
+	end
+	e:SetScript("OnEnterPressed", function(self) save(self); self:ClearFocus() end)
+	e:SetScript("OnEscapePressed", function(self) self:SetText(tostring(get() or "")); self:ClearFocus() end)
+	e:SetScript("OnEditFocusLost", save)
+	if onChange then
+		e:SetScript("OnTextChanged", function(self, user) if user then onChange(self:GetText()) end end)
+	end
+	e.load = function()
+		if e:HasFocus() then return end
+		e:SetText(tostring(get() or ""))
+		e:SetCursorPosition(0)
+	end
+	edits[#edits + 1] = e
+	return e
+end
+
+local function label(parent, s, x, y, fontObject)
+	local fs = text(parent, fontObject or F_WHITE)
+	at(fs, parent, x, y)
+	fs:SetText(s)
+	return fs
+end
+
+-- "label [ 2 ]" for a whole-number setting.
+local function numberSetting(parent, s, key, x, y, min, max, boxX)
+	label(parent, s, x, y - 3)
+	edit(parent, 40, x + (boxX or 190), y, function() return db[key] end, function(v)
+		local n = tonumber(v)
+		if n then db[key] = math.max(min, math.min(max, math.floor(n))) end
+	end, true)
+end
+
+-- A small list that opens under a button. options() = { { label, value } }.
+local function dropdown(parent, w, x, y, options, get, set)
+	local b = button(parent, "", w, 22)
+	at(b, parent, x, y)
+	local menu = CreateFrame("Frame", nil, b, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	menu:SetFrameStrata("DIALOG")
+	menu:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2)
+	if menu.SetBackdrop then menu:SetBackdrop(BACKDROP_THIN); menu:SetBackdropColor(0, 0, 0, 0.95) end
+	menu:EnableMouse(true)
+	menu:Hide()
+	menu.items = {}
+	local function labelOf(v)
+		for _, o in ipairs(options()) do if o.value == v then return o.label end end
+		return tostring(v or "")
+	end
+	b.load = function() b:SetText(labelOf(get())) end
+	b:SetScript("OnClick", function()
+		if menu:IsShown() then menu:Hide() return end
+		local opts = options()
+		for i, o in ipairs(opts) do
+			local it = menu.items[i]
+			if not it then
+				it = CreateFrame("Button", nil, menu)
+				it:SetSize(w - 12, 20)
+				it:SetPoint("TOPLEFT", menu, "TOPLEFT", 6, -6 - (i - 1) * 20)
+				local hl = it:CreateTexture(nil, "HIGHLIGHT")
+				hl:SetAllPoints()
+				hl:SetColorTexture(1, 1, 1, 0.15)
+				it.label = text(it, F_WHITE)
+				it.label:SetPoint("LEFT", it, "LEFT", 4, 0)
+				menu.items[i] = it
+			end
+			it.label:SetText(o.label)
+			it:SetScript("OnClick", function()
+				set(o.value)
+				menu:Hide()
+				b.load()
+				Core.changed()
+			end)
+			it:Show()
+		end
+		for i = #opts + 1, #menu.items do menu.items[i]:Hide() end
+		menu:SetSize(w, 12 + #opts * 20)
+		menu:Show()
+	end)
+	edits[#edits + 1] = b
+	return b
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Spell buttons: the faction's three portals (left click: Portal for the group, right click: Teleport for yourself),
+-- Conjure Refreshment (Mana Buns).
+
+local spellButtons = {}
+
+-- Every portal of the mage's faction in SHOW_ORDER, then Mana Buns; built once, shared by the bar and the Portals
+-- tab. slot.show says whether its button is on screen (see updateShown).
+local allSlots
+
+local function spellSlots()
+	if allSlots then return allSlots end
+	local faction
+	if UnitFactionGroup then
+		local ok, f = pcall(UnitFactionGroup, "player")
+		if ok then faction = f end
+	end
+	allSlots = {}
+	for _, code in ipairs(ns.SHOW_ORDER) do
+		local d = ns.DEST[code]
+		if not (faction == "Alliance" or faction == "Horde") or d.faction == "Both" or d.faction == faction then
+			allSlots[#allSlots + 1] = { kind = "portal", code = code }
+		end
+	end
+	allSlots[#allSlots + 1] = { kind = "food", show = true }
+	return allSlots
+end
+
+-- Only the portals the mage knows get a button (a mage learns most of them from a portal trainer); none known yet:
+-- all of them, greyed. The spell book can come in after login, so this runs again whenever the spells change.
+-- Returns a signature of what is shown.
+local function updateShown()
+	local any = false
+	for _, slot in ipairs(spellSlots()) do
+		if slot.kind == "portal" then
+			slot.known = Core.spellKnown(ns.DEST[slot.code].portal)
+			any = any or slot.known
+		end
+	end
+	local sig = {}
+	for _, slot in ipairs(allSlots) do
+		if slot.kind == "portal" then slot.show = slot.known or not any end
+		sig[#sig + 1] = slot.show and "1" or "0"
+	end
+	return table.concat(sig)
+end
+
+local function slotIcon(slot)
+	if slot.kind == "portal" then return ns.DEST[slot.code].icon end
+	return ns.ICON_FOOD
+end
+
+local function slotName(slot)
+	if slot.kind == "portal" then return ns.DEST[slot.code].short end
+	return "Mana Buns"
+end
+
+local function spellTooltip(self)
+	local s = self.slot
+	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	if s.kind == "portal" then
+		local d = ns.DEST[s.code]
+		tipLine(d.name)
+		if self.here then
+			tipLine(L("Şu an bu şehirdesin: buton pasif.", "You are in this city: button off."), 1, 0.5, 0.3)
+			GameTooltip:Show()
+			return
+		end
+		tipLine(Core.spellKnown(d.portal) and L("Tıkla: Portal (grup için)", "Click: Portal (for the group)")
+			or L("Portal büyüsü bilinmiyor", "Portal spell not known"), 1, 1, 1)
+	else
+		local id = Core.knownRank(ns.CONJURE_FOOD)
+		tipLine(L("Mana Bun yap", "Conjure Mana Buns"))
+		tipLine(id and (Core.spellName(id) or "") or L("Büyü bilinmiyor", "Spell not known"), 1, 1, 1)
+		tipLine(L("Çantada: ", "In bags: ") .. Core.countItems(ns.FOOD_ITEMS), 0.8, 0.8, 0.8)
+	end
+	GameTooltip:Show()
+end
+
+-- An icon button: dark tile, cropped icon, rounded gold frame, count in the corner.
+local function iconFrame(b)
+	local bg = b:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(0.02, 0.04, 0.07, 1)
+	local icon = b:CreateTexture(nil, "ARTWORK")
+	icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+	icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	b.icon = icon
+	local hl = b:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetPoint("TOPLEFT", icon, "TOPLEFT")
+	hl:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT")
+	hl:SetColorTexture(1, 0.9, 0.6, 0.18)
+	b.border = goldFrame(b, 12, { pad = 3, hairAlpha = 0.14 })
+	b.count = text(b.border, F_COUNT, "RIGHT")
+	b.count:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
+end
+
+-- Spell buttons on `parent` from (x, y), perRow to a row, rowStep pixels between rows. withLabels: a name under
+-- each. onLayout(n) is called with the number of buttons shown after every layout.
+local spellRows = {}
+
+local function layoutSpellRow(row)
+	local n = 0
+	for _, b in ipairs(row.buttons) do
+		b:ClearAllPoints()
+		if b.slot.show then
+			local col, line = n % row.perRow, math.floor(n / row.perRow)
+			at(b, row.parent, row.x + col * (row.size + row.gap), row.y - line * row.rowStep)
+			b:Show()
+			n = n + 1
+		else
+			b:Hide()
+		end
+		if b.label then b.label:SetShown(b.slot.show and true or false) end
+	end
+	row.count = n
+	if row.onLayout then row.onLayout(n) end
+	return n
+end
+
+local function buildSpellRow(parent, x, y, size, gap, withLabels, perRow, rowStep, onLayout)
+	local row = { parent = parent, x = x, y = y, size = size, gap = gap, perRow = perRow, rowStep = rowStep,
+		onLayout = onLayout, buttons = {} }
+	updateShown()
+	for _, slot in ipairs(spellSlots()) do
+		local b = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
+		b:SetSize(size, size)
+		b:RegisterForClicks("LeftButtonUp", "LeftButtonDown") -- right click does nothing
+		b.slot = slot
+		iconFrame(b)
+		b.icon:SetTexture(slotIcon(slot))
+		if withLabels then
+			local l = text(parent, F_SMALL, "CENTER")
+			l:SetPoint("TOP", b, "BOTTOM", 0, -3)
+			l:SetWidth(size + gap)
+			l:SetWordWrap(false)
+			l:SetText(slotName(slot))
+			b.label = l
+		end
+		b:SetScript("OnEnter", spellTooltip)
+		b:SetScript("OnLeave", hideTip)
+		spellButtons[#spellButtons + 1] = b
+		row.buttons[#row.buttons + 1] = b
+	end
+	spellRows[#spellRows + 1] = row
+	return layoutSpellRow(row)
+end
+
+local portalKeys = {} -- city code -> hidden secure button for that city's key binding
+
+-- Counts and greying every refresh; the spells themselves only out of combat and only when they change.
+local shownSig
+local function refreshSpells()
+	local combat = InCombatLockdown()
+	if not combat then
+		local sig = updateShown()
+		if sig ~= shownSig then
+			if shownSig then Core.log(L("Portal butonları yeniden dizildi: ", "Portal buttons laid out again: ") .. sig) end
+			shownSig = sig
+			for _, row in ipairs(spellRows) do layoutSpellRow(row) end
+		end
+	end
+	local food = Core.countItems(ns.FOOD_ITEMS)
+	local here = Core.currentCity()
+	for _, b in ipairs(spellButtons) do
+		local s = b.slot
+		local left, right
+		b.here = s.kind == "portal" and s.code == here
+		if s.kind == "portal" then
+			local d = ns.DEST[s.code]
+			local pk = Core.spellKnown(d.portal)
+			-- only the portal, never the self teleport (one wrong click sent the mage away); the city we stand in:
+			-- nothing, so its portal cannot be opened by mistake
+			if not b.here then left = pk and d.portal or nil end
+			b.count:SetText("")
+		else
+			left = Core.knownRank(ns.CONJURE_FOOD)
+			b.count:SetText(tostring(food))
+		end
+		b.icon:SetDesaturated(left == nil)
+		b:SetAlpha(b.here and 0.35 or 1)
+		local sig = tostring(left) .. ":" .. tostring(right)
+		if not combat and b.sig ~= sig then
+			local leftName, rightName = left and Core.spellName(left), right and Core.spellName(right)
+			Core.log(L("Büyü butonu ayarı: ", "Spell button set: ") .. tostring(s.code or s.kind) .. " -> " .. tostring(leftName or "-"))
+			b:SetAttribute("type1", leftName and "spell" or nil)
+			b:SetAttribute("spell1", leftName)
+			b:SetAttribute("type2", rightName and "spell" or nil)
+			b:SetAttribute("spell2", rightName)
+			b.sig = sig
+		end
+	end
+	-- the key binding of each city (hidden buttons): the portal when known, nothing for the city we stand in
+	for code, b in pairs(portalKeys) do
+		local d = ns.DEST[code]
+		local name = code ~= here and Core.spellKnown(d.portal) and Core.spellName(d.portal) or nil
+		if not combat and b:GetAttribute("spell") ~= name then
+			Core.log(L("Şehir tuşu ayarı: ", "City key set: ") .. code .. " -> " .. tostring(name or "-"))
+			b:SetAttribute("type", name and "spell" or nil)
+			b:SetAttribute("spell", name)
+		end
+	end
+end
+
+-- One hidden button per city, PortalForeverPortal_SW and so on, for Esc > Options > Keybindings > AddOns > Portal Forever
+-- (Bindings.xml). A key press is a click, so the portal is still cast only by the player's press.
+local function buildPortalKeys()
+	for _, code in ipairs(ns.DEST_ORDER) do
+		local b = CreateFrame("Button", "PortalForeverPortal_" .. code, UIParent, "SecureActionButtonTemplate")
+		b:RegisterForClicks("AnyUp", "AnyDown") -- works with either "cast on key down" setting
+		b:Hide()
+		portalKeys[code] = b
+	end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Advert buttons (plain buttons: a click sends the advert). The corner shows minutes since the last advert, or a red
+-- "!" when the reminder time has passed.
+
+local adButtons = {}
+local AD_ICON = "Interface\\Icons\\INV_Misc_Horn_01"
+local AD_WAIT = 30
+
+local function adDue()
+	local every = tonumber(db.adRemind) or 0
+	if every <= 0 or not db.enabled then return false end
+	local ago = Core.lastAdAgo()
+	return ago == nil or ago >= every * 60
+end
+
+local function clock(seconds)
+	seconds = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+-- What the advert button counts down to: ("wait", seconds) during the 30 s pause after an advert, ("next", seconds)
+-- until the reminder, ("due") when it is time, ("ago", seconds) with the reminder off, or nil before the first advert.
+local function adState()
+	local ago = Core.lastAdAgo()
+	if ago and ago < AD_WAIT then return "wait", AD_WAIT - ago end
+	if adDue() then return "due" end
+	local every = (tonumber(db.adRemind) or 0) * 60
+	if ago and every > 0 then return "next", every - ago end
+	if ago then return "ago", ago end
+	return nil
+end
+
+local function adTooltip(self)
+	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	tipLine(L("Reklam yap", "Advertise"))
+	tipLine(L("Kanal: ", "Channel: ") .. tostring(db.adChannel or "trade"), 1, 1, 1)
+	tipLine(L("Tıkla: reklamı kanala gönder", "Click: send the advert to the channel"), 1, 1, 1)
+	local ago = Core.lastAdAgo()
+	tipLine(ago and string.format(L("Son reklam: %s önce", "Last advert: %s ago"), clock(ago))
+		or L("Bu oturumda reklam yapılmadı", "No advert this session"), 0.8, 0.8, 0.8)
+	local state, secs = adState()
+	if state == "wait" then tipLine(string.format(L("Tekrar gönderebilmek için: %d sn", "Can send again in: %d s"), math.ceil(secs)), 0.8, 0.8, 0.8)
+	elseif state == "next" then tipLine(L("Sonraki reklama: ", "Next advert in: ") .. clock(secs), 0.8, 0.8, 0.8)
+	elseif state == "due" then tipLine(L("Reklam zamanı!", "Advert time!"), 1, 0.3, 0.3)
+	elseif (tonumber(db.adRemind) or 0) <= 0 then
+		tipLine(L("Hatırlatma kapalı (Reklam sekmesinden açılır).", "Reminder off (turn it on in the Advert tab)."), 0.8, 0.8, 0.8)
+	end
+	GameTooltip:Show()
+end
+
+local function buildAdButton(parent, x, y, size)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(size, size)
+	at(b, parent, x, y)
+	iconFrame(b)
+	b.icon:SetTexture(AD_ICON)
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b:SetScript("OnClick", function(self, mouse)
+		Core.advertise()
+		adTooltip(self)
+	end)
+	b:SetScript("OnEnter", adTooltip)
+	b:SetScript("OnLeave", hideTip)
+	adButtons[#adButtons + 1] = b
+	return b
+end
+
+-- The corner: grey seconds during the pause, a white m:ss countdown to the next advert, a red "!" when it is due,
+-- the time since the last advert when the reminder is off. Refreshed every second.
+local function refreshAdButtons()
+	local state, secs = adState()
+	local corner = ""
+	if state == "wait" then corner = "|cffaaaaaa" .. math.ceil(secs) .. "|r"
+	elseif state == "next" then corner = clock(secs)
+	elseif state == "due" then corner = "|cffff3333!|r"
+	elseif state == "ago" then corner = "|cffaaaaaa" .. clock(secs) .. "|r"
+	end
+	for _, b in ipairs(adButtons) do
+		b.icon:SetDesaturated(state == "wait")
+		b.count:SetText(corner)
+		if b.border.SetBackdropBorderColor then
+			if state == "due" then b.border:SetBackdropBorderColor(1, 0.25, 0.2) else b.border:SetBackdropBorderColor(unpack(GOLD)) end
+		end
+	end
+
+	-- the bar's progress line: the advert countdown
+	if not (bar and bar.progress) then return end
+	local value, label, r, g, b = 0, L("Bu oturumda reklam yapılmadı", "No advert this session"), 0.5, 0.5, 0.5
+	local every = (tonumber(db.adRemind) or 0) * 60
+	if state == "wait" then
+		value, label, r, g, b = 1 - secs / AD_WAIT, string.format(L("Reklam gönderildi  •  %d sn", "Advert sent  •  %d s"), math.ceil(secs)), 0.45, 0.6, 0.75
+	elseif state == "next" then
+		value, label, r, g, b = 1 - secs / every, L("Sonraki reklam  ", "Next advert  ") .. clock(secs), 0.86, 0.66, 0.24
+	elseif state == "due" then
+		value, label, r, g, b = 1, L("Reklam zamanı!  Borazana tıkla", "Advert time!  Click the horn"), 0.9, 0.22, 0.18
+	elseif state == "ago" then
+		label = L("Son reklam ", "Last advert ") .. clock(secs) .. L(" önce", " ago")
+	end
+	bar.progress:SetValue(math.max(0, math.min(1, value)))
+	bar.progress:SetStatusBarColor(r, g, b)
+	bar.progressText:SetText(label)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- One-key buttons: cast the next portal or conjure spell (a click or the key binding), or open the next trade.
+
+local function actionTooltip(self)
+	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	tipLine("Portal Forever")
+	tipLine(currentAction and currentAction.text or "", 1, 1, 1)
+	tipLine(" ")
+	tipLine(L("Tıkla ya da atadığın tuşa bas: sıradaki portalı açar,", "Click or press your bound key: opens the next portal,"), 0.8, 0.8, 0.8)
+	tipLine(L("Mana Bun yapar ya da trade açar.", "conjures Mana Buns or opens a trade."), 0.8, 0.8, 0.8)
+	tipLine(L("Tuş atama: Esc > Options > Keybindings > AddOns > Portal Forever", "Key binding: Esc > Options > Keybindings > AddOns > Portal Forever"), 0.8, 0.8, 0.8)
+	tipLine(L("Makro: /click PortalForeverActionButton", "Macro: /click PortalForeverActionButton"), 0.8, 0.8, 0.8)
+	if self == bar.panel then tipLine(L("Sürükle: taşı   Sağ tık: ana pencere", "Drag: move   Right click: main window"), 0.8, 0.8, 0.8) end
+	GameTooltip:Show()
+end
+
+-- The key bound to the one-key button, as the game writes it ("Space"), or nil.
+local function boundKey()
+	if not GetBindingKey then return nil end
+	local ok, key = pcall(GetBindingKey, "CLICK PortalForeverActionButton:LeftButton")
+	if not (ok and key) then return nil end
+	if GetBindingText then
+		local ok2, s = pcall(GetBindingText, key)
+		if ok2 and type(s) == "string" and s ~= "" then return s end
+	end
+	return key
+end
+
+-- After a click on a one-key button (a key press is a click too). The trade step is not a spell: it runs here. A key
+-- press clicks twice (down and up), hence the half second guard.
+local lastMarkClick, lastKickClick = 0, 0
+local function afterClick(_, _, down)
+	local a = currentAction
+	if not a then return end
+	Core.log(L("Tuşa basıldı (", "Key pressed (") .. (down and L("aşağı", "down") or L("yukarı", "up")) .. "): " .. tostring(a.kind) .. " - " .. tostring(a.text))
+	if (a.kind == "mark" or a.markWith) and GetTime() - lastMarkClick > 0.5 then
+		lastMarkClick = GetTime()
+		Core.markClicked()
+	end
+	if a.kind == "trade" and GetTime() - lastTradeClick > 0.5 then
+		lastTradeClick = GetTime()
+		Core.openTrade(a.entry)
+	end
+	-- served customers: the game allows the removal only from a click like this one
+	if (a.kind == "kick" or a.kickWith) and GetTime() - lastKickClick > 0.5 then
+		lastKickClick = GetTime()
+		Core.kickDue(a.entry)
+	end
+end
+
+-- Before the secure click: a key press clicks twice (down and up), and /tm a second time could take the icon off
+-- again. Out of combat the second click gets the macro without its /tm line (applyAction puts it back later).
+local function beforeClick(b)
+	local m = b:GetAttribute("type") == "macro" and b:GetAttribute("macrotext")
+	if not m or InCombatLockdown() or GetTime() - lastMarkClick > 0.5 then return end
+	local rest = m:match("^/tm[^\n]*\n(.*)$")
+	Core.log(L("İkinci basış: /tm satırı çıkarıldı", "Second press: /tm line removed"))
+	if rest then
+		b:SetAttribute("macrotext", rest)
+	elseif m:match("^/tm") then
+		b:SetAttribute("type", nil)
+		b:SetAttribute("macrotext", nil)
+	end
+end
+
+local function buildActionButton(parent, name, size)
+	local b = CreateFrame("Button", name, parent, "SecureActionButtonTemplate")
+	b:SetSize(size, size)
+	b:RegisterForClicks("AnyUp", "AnyDown") -- works with either "cast on key down" setting
+	iconFrame(b)
+	b.icon:SetTexture(ns.ICON_IDLE)
+	b:SetScript("OnEnter", actionTooltip)
+	b:SetScript("OnLeave", hideTip)
+	b:SetScript("PreClick", beforeClick)
+	b:SetScript("PostClick", afterClick)
+	actionButtons[#actionButtons + 1] = b
+	return b
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The bar
+
+-- A secure one-key button drawn as a key cap: "Space" (the bound key) or "Tıkla".
+local KEY_EDGE = { 0.36, 0.64, 0.82 }
+local function buildKeyButton(parent, name, w, h)
+	local b = CreateFrame("Button", name, parent, "SecureActionButtonTemplate")
+	b:SetSize(w, h)
+	b:RegisterForClicks("AnyUp", "AnyDown")
+	local skin = goldFrame(b, 12, { color = KEY_EDGE, fill = { 0.04, 0.1, 0.16, 0.95 }, hairAlpha = 0.12 })
+	b.label = text(skin, F_BAR_KEY, "CENTER")
+	b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+	b:SetScript("OnEnter", function(self)
+		if skin.SetBackdropBorderColor then skin:SetBackdropBorderColor(0.6, 0.85, 1) end
+		actionTooltip(self)
+	end)
+	b:SetScript("OnLeave", function()
+		if skin.SetBackdropBorderColor then skin:SetBackdropBorderColor(unpack(KEY_EDGE)) end
+		hideTip()
+	end)
+	b:SetScript("PreClick", beforeClick)
+	b:SetScript("PostClick", afterClick)
+	actionButtons[#actionButtons + 1] = b
+	return b
+end
+
+-- The bar: a navy panel with a gold frame (big action icon, what comes next, key cap, today's money, the advert
+-- countdown), and the portal / Mana Bun / advert buttons in rows under it.
+local PANEL_W, PANEL_H = 430, 100
+
+-- Moving a window. The bar and the main window hold secure spell buttons, so the game blocks StartMoving and
+-- StopMovingOrSizing on them in combat: a drag is not started in combat, and one still going when combat began is
+-- stopped only after combat (UI.refresh runs on PLAYER_REGEN_ENABLED). Returns the start and stop handlers.
+local movers = {}
+local function mover(getFrame, key, after)
+	local m = {}
+	function m.start()
+		if InCombatLockdown() or m.moving then return end
+		m.moving = true
+		getFrame():StartMoving()
+	end
+	function m.stop()
+		if not m.moving then return end
+		if InCombatLockdown() then m.pending = true return end
+		m.moving, m.pending = nil, nil
+		local f = getFrame()
+		f:StopMovingOrSizing()
+		if after then after(f) end
+		savePosition(f, key)
+	end
+	movers[#movers + 1] = m
+	return m.start, m.stop
+end
+local startBarMove, stopBarMove = mover(function() return bar end, "bar")
+
+-- Hidden in combat (setting hideInCombat). The bar and the window hold secure buttons, so only the game's secure state
+-- driver may hide them in combat: both sit in this full-screen holder, which the driver hides while in combat. The
+-- driver can be set only out of combat; UI.refresh sets it when the setting and the driver differ.
+local combatHolder, combatHideSet
+local function getCombatHolder()
+	if not combatHolder then
+		combatHolder = CreateFrame("Frame", "PortalForeverCombatHolder", UIParent)
+		combatHolder:SetAllPoints(UIParent)
+	end
+	return combatHolder
+end
+local function applyCombatHide()
+	local want = db.hideInCombat and true or false
+	if not combatHolder or combatHideSet == want or InCombatLockdown() then return end
+	if not (RegisterStateDriver and UnregisterStateDriver) then return end
+	if want then
+		RegisterStateDriver(combatHolder, "visibility", "[combat] hide; show")
+	else
+		UnregisterStateDriver(combatHolder, "visibility")
+		combatHolder:Show()
+	end
+	combatHideSet = want
+end
+
+local function buildBar()
+	bar = CreateFrame("Frame", "PortalForeverBar", getCombatHolder())
+	bar:SetFrameStrata("MEDIUM")
+	bar:SetClampedToScreen(true)
+	bar:SetMovable(true)
+	restorePosition(bar, "bar", { "CENTER", UIParent, "CENTER", 0, -180 })
+	-- everything of the full bar sits in one frame, so the small bar (only the icon) can hide it at once
+	local full = CreateFrame("Frame", nil, bar)
+	full:SetAllPoints(bar)
+	bar.full = full
+
+	local panel = CreateFrame("Frame", nil, full, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	panel:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+	panel:SetSize(PANEL_W, PANEL_H)
+	if panel.SetBackdrop then
+		panel:SetBackdrop({ bgFile = WHITE8, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+		panel:SetBackdropColor(0.03, 0.05, 0.09, 0.96)
+	end
+	local shade = panel:CreateTexture(nil, "BACKGROUND", nil, 2)
+	shade:SetPoint("TOPLEFT", panel, "TOPLEFT", 3, -3)
+	shade:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -3, 3)
+	gradient(shade, { 0.1, 0.18, 0.28, 0.75 }, { 0.02, 0.04, 0.07, 0.2 })
+	-- shadow, dark rim, gold line, inner hairline
+	goldFrame(panel, 16, { shadow = 6 })
+	panel:EnableMouse(true)
+	panel:RegisterForDrag("LeftButton")
+	panel:SetScript("OnDragStart", startBarMove)
+	panel:SetScript("OnDragStop", stopBarMove)
+	panel:SetScript("OnMouseUp", function(_, mouse) if mouse == "RightButton" then UI.toggle() end end)
+	panel:SetScript("OnEnter", actionTooltip)
+	panel:SetScript("OnLeave", hideTip)
+	bar.panel = panel
+
+	local btn = buildActionButton(panel, "PortalForeverActionButton", 54)
+	at(btn, panel, 13, -13)
+
+	bar.title = text(panel, F_BAR_TITLE)
+	bar.title:SetPoint("TOPLEFT", panel, "TOPLEFT", 80, -16)
+	bar.title:SetPoint("RIGHT", panel, "RIGHT", -132, 0)
+	bar.title:SetWordWrap(false)
+	bar.status = text(panel, F_BAR_OK)
+	bar.status:SetPoint("TOPLEFT", panel, "TOPLEFT", 80, -42)
+	bar.status:SetPoint("RIGHT", panel, "RIGHT", -132, 0)
+	bar.status:SetWordWrap(false)
+
+	bar.money = text(panel, F_WHITE, "RIGHT")
+	bar.money:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -62, -13)
+
+	local close = CreateFrame("Button", nil, panel)
+	close:SetSize(20, 20)
+	close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -9, -9)
+	local closeSkin = goldFrame(close, 10, { fill = { 0.3, 0.06, 0.04, 0.95 }, hairAlpha = 0 })
+	local x = text(closeSkin, F_GOLD, "CENTER")
+	x:SetPoint("CENTER", close, "CENTER", 0, 0)
+	x:SetText("X")
+	close:SetScript("OnClick", function()
+		Core.log(L("Çubuğun X'ine tıklandı", "Bar X clicked"))
+		db.ui.barHidden = true
+		UI.applyAction()
+		ns.Print(L("Çubuk bu oturum için gizlendi, sonraki girişte yine açılır. Hemen geri açmak için /pf bar.",
+			"Bar hidden for this session; it is back at the next login. /pf bar brings it back now."))
+	end)
+	close:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		tipLine(L("Çubuğu gizle (/pf bar ile geri gelir)", "Hide the bar (/pf bar brings it back)"))
+		GameTooltip:Show()
+	end)
+	close:SetScript("OnLeave", hideTip)
+
+	-- minimize, left of the X: only the big icon stays, a click on it brings the bar back
+	local shrink = CreateFrame("Button", nil, panel)
+	shrink:SetSize(20, 20)
+	shrink:SetPoint("RIGHT", close, "LEFT", -4, 0)
+	local shrinkSkin = goldFrame(shrink, 10, { fill = { 0.06, 0.12, 0.2, 0.95 }, hairAlpha = 0 })
+	local dash = text(shrinkSkin, F_GOLD, "CENTER")
+	dash:SetPoint("CENTER", shrink, "CENTER", 0, 1)
+	dash:SetText("-")
+	shrink:SetScript("OnClick", function() UI.setMini(true) end)
+	shrink:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		tipLine(L("Küçült: sadece simge kalır", "Minimize: only the icon stays"))
+		tipLine(L("Simgeye tıkla: çubuk geri açılır", "Click the icon: the bar comes back"), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	shrink:SetScript("OnLeave", hideTip)
+
+	bar.key = buildKeyButton(panel, "PortalForeverKeyButton", 108, 30)
+	bar.key:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -38)
+
+	-- the advert countdown along the bottom
+	bar.progressText = text(panel, F_BAR_TINY, "CENTER")
+	bar.progressText:SetPoint("BOTTOM", panel, "BOTTOM", 0, 17)
+	local track = panel:CreateTexture(nil, "ARTWORK")
+	track:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 13, 10)
+	track:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -13, 10)
+	track:SetHeight(5)
+	track:SetColorTexture(0, 0, 0, 0.55)
+	bar.progress = CreateFrame("StatusBar", nil, panel)
+	bar.progress:SetPoint("TOPLEFT", track, "TOPLEFT", 0, 0)
+	bar.progress:SetPoint("BOTTOMRIGHT", track, "BOTTOMRIGHT", 0, 0)
+	bar.progress:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+	bar.progress:SetMinMaxValues(0, 1)
+	bar.progress:SetValue(0)
+
+	-- portal and Mana Bun buttons in rows of PER_ROW, then the advert button
+	local SIZE, GAP, PER_ROW = 34, 5, 11
+	local rowY = -(PANEL_H + 8)
+	local adBtn = buildAdButton(full, 3, rowY, SIZE)
+	-- after each layout: the advert button after the last spell button, the bar as big as the rows
+	buildSpellRow(full, 3, rowY, SIZE, GAP, false, PER_ROW, SIZE + GAP, function(n)
+		local rows = math.floor(n / PER_ROW) + 1 -- the advert button is slot n + 1
+		adBtn:ClearAllPoints()
+		at(adBtn, full, 3 + (n % PER_ROW) * (SIZE + GAP), rowY - (rows - 1) * (SIZE + GAP))
+		local cols = math.min(n + 1, PER_ROW)
+		bar.fullW = math.max(PANEL_W, 6 + cols * (SIZE + GAP) - GAP)
+		bar.fullH = PANEL_H + 8 + rows * (SIZE + GAP) - GAP + 3
+		if not db.ui.barMini then bar:SetSize(bar.fullW, bar.fullH) end
+	end)
+
+	-- the small bar: the action icon alone, where the big icon is. It is not the secure button (a click on that
+	-- would cast): a click opens the bar again, and the key binding keeps working on the hidden one-key button.
+	local mini = CreateFrame("Button", nil, bar)
+	mini:SetSize(54, 54)
+	at(mini, bar, 13, -13)
+	iconFrame(mini)
+	mini.icon:SetTexture(ns.ICON_IDLE)
+	mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	mini:RegisterForDrag("LeftButton")
+	mini:SetScript("OnDragStart", startBarMove)
+	mini:SetScript("OnDragStop", stopBarMove)
+	mini:SetScript("OnClick", function(_, mouse)
+		if mouse == "RightButton" then UI.toggle() else UI.setMini(false) end
+	end)
+	mini:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		tipLine("Portal Forever")
+		tipLine(currentAction and currentAction.text or "", 1, 1, 1)
+		tipLine(" ")
+		tipLine(L("Tıkla: çubuğu aç   Sağ tık: ana pencere", "Click: open the bar   Right click: main window"), 0.8, 0.8, 0.8)
+		tipLine(L("Atadığın tuş sıradaki işi yapmaya devam eder.", "Your bound key still does the next action."), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	mini:SetScript("OnLeave", hideTip)
+	mini:Hide()
+	bar.mini = mini
+	if db.ui.barMini then UI.setMini(true, true) end
+	bar:Hide()
+end
+
+-- Minimize the bar to its icon (true) or bring the whole bar back (false). The full bar holds secure buttons, which
+-- cannot be shown or hidden in combat: then it waits for the end of combat.
+function UI.setMini(on, quiet)
+	if not bar then return end
+	if InCombatLockdown() then
+		ns.Print(L("Savaşta çubuk değiştirilemez, savaştan sonra tekrar dene.", "The bar cannot change in combat; try again after combat."))
+		return
+	end
+	db.ui.barMini = on and true or nil
+	bar.full:SetShown(not on)
+	bar.mini:SetShown(on and true or false)
+	-- the frame shrinks with it, so the small icon can go right to the screen edge. Pinned by its top left corner
+	-- first: a resize around a centre point would move the icon.
+	local left, top = bar:GetLeft(), bar:GetTop()
+	if left and top then
+		bar:ClearAllPoints()
+		bar:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+		savePosition(bar, "bar")
+	end
+	if on then bar:SetSize(80, 80) else bar:SetSize(bar.fullW, bar.fullH) end
+	if not quiet then Core.log(on and L("Çubuk küçültüldü", "Bar minimized") or L("Çubuk açıldı", "Bar opened")) end
+	hideTip()
+end
+
+-- Sets the one-key buttons to the next action. Attributes cannot change in combat: then it is done after combat
+-- (the Core refreshes on PLAYER_REGEN_ENABLED).
+function UI.applyAction()
+	if not bar then return end
+	local a = Core.nextAction()
+	currentAction = a
+	local ready = a.kind ~= "idle"
+	local key = boundKey()
+	local queued = #Core.queue
+	bar.title:SetFontObject(ready and F_BAR_TITLE or F_BAR_IDLE)
+	bar.title:SetText(a.text or "")
+	bar.status:SetFontObject(ready and F_BAR_OK or F_BAR_WAIT)
+	if ready then
+		bar.status:SetText("|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t  " .. L("Hazır", "Ready") .. "  •  "
+			.. (key and string.format(L("%s tuşuna bas", "press %s"), key) or L("tıkla", "click")))
+	else
+		bar.status:SetText("|TInterface\\RaidFrame\\ReadyCheck-Waiting:14|t  "
+			.. (queued > 0 and string.format(L("Sırada %d kişi", "%d in queue"), queued)
+				or L("Servis açık  •  kanallar dinleniyor", "Service on  •  listening to channels")))
+	end
+	bar.money:SetText(Core.moneyIcons(Core.stats().today.gold))
+	bar.key.label:SetText(key or L("Tıkla", "Click"))
+	for _, b in ipairs(actionButtons) do
+		if b.icon then
+			local icon = a.icon or ns.ICON_IDLE
+			b.icon:SetTexture(icon)
+			-- a waiting spell icon goes grey; the logo keeps its colours
+			b.icon:SetDesaturated(not ready and icon ~= ns.LOGO)
+			-- the logo is drawn edge to edge, a game icon has a border to crop
+			if icon == ns.LOGO then b.icon:SetTexCoord(0, 1, 0, 1) else b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+		end
+	end
+	if bar.mini then -- the small bar shows the same icon: in colour when a press would do something
+		local icon = a.icon or ns.ICON_IDLE
+		bar.mini.icon:SetTexture(icon)
+		bar.mini.icon:SetDesaturated(not ready and icon ~= ns.LOGO)
+		if icon == ns.LOGO then bar.mini.icon:SetTexCoord(0, 1, 0, 1) else bar.mini.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+	end
+	refreshSpells()
+	refreshAdButtons()
+	if InCombatLockdown() then return end
+	-- a spell (portal, conjure) or an item on a group member (the scroll to a stuck customer)
+	-- or our own mark, through the secure /tm command (the client blocks a mark set by addon code)
+	local kind = (a.kind == "spell" and a.spell and "spell") or (a.kind == "item" and a.item and "item")
+		or (a.kind == "mark" and a.marker and "macro") or nil
+	local spell = kind == "spell" and a.spell or nil
+	local item = kind == "item" and a.item or nil
+	local unit = kind == "item" and a.unit or nil
+	local macro = kind == "macro" and ("/tm [@player] " .. a.marker) or nil
+	if a.markWith then
+		-- our mark rides along: /tm first (instant), then the action itself; a trade runs in PostClick
+		local line = (kind == "spell" and ("\n/cast " .. spell))
+			or (kind == "item" and ("\n/use " .. (unit and ("[@" .. unit .. "] ") or "") .. item)) or ""
+		kind, spell, item, unit = "macro", nil, nil, nil
+		macro = "/tm [@player] " .. a.markWith .. line
+	end
+	local logged
+	for _, b in ipairs(actionButtons) do
+		if b:GetAttribute("type") ~= kind or b:GetAttribute("spell") ~= spell or b:GetAttribute("item") ~= item
+			or b:GetAttribute("unit") ~= unit or b:GetAttribute("macrotext") ~= macro then
+			if not logged then -- one line for both buttons (the big icon and the key cap)
+				logged = true
+				Core.log(L("Tuş ayarı: ", "Key set: ") .. tostring(kind) .. " "
+					.. tostring(spell or item or (macro and macro:gsub("\n", " | ")) or "-") .. (unit and (" @" .. unit) or ""))
+			end
+			b:SetAttribute("type", kind)
+			b:SetAttribute("spell", spell)
+			b:SetAttribute("item", item)
+			b:SetAttribute("unit", unit)
+			b:SetAttribute("macrotext", macro)
+		end
+	end
+	local show = db.enabled and not db.ui.barHidden
+	if show and not bar:IsShown() then
+		Core.log(L("Çubuk göster", "Show bar"))
+		bar:Show()
+	elseif not show and bar:IsShown() then
+		Core.log(L("Çubuk gizle", "Hide bar"))
+		bar:Hide()
+	end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Main window: frame, tabs
+
+local function newPage(parent)
+	local page = CreateFrame("Frame", nil, parent)
+	page:SetPoint("TOPLEFT", parent, "TOPLEFT", PAGE_PAD, -PAGE_PAD)
+	page:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -PAGE_PAD, PAGE_PAD)
+	page:SetScript("OnShow", function() UI.refresh() end) -- a tab just opened: fill it now, not at the next tick
+	return page
+end
+
+local function tabsFromTemplate(host, defs)
+	local tabs = CreateFrame("Frame", nil, host, "TabSystemTemplate")
+	tabs.tabTemplate = "TabSystemTopButtonTemplate"
+	TabSystemMixin.OnLoad(tabs)
+	tabs:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 18, 0)
+	host.TabSystem = tabs
+	Mixin(host, TabSystemOwnerMixin)
+	TabSystemOwnerMixin.OnLoad(host)
+	host:SetTabSystem(tabs)
+	local ids = {}
+	for i, d in ipairs(defs) do ids[i] = host:AddNamedTab(T(d.title), d.page) end
+	host:SetTab(ids[1])
+	selectTab = function(i) host:SetTab(ids[i]) end
+end
+
+-- Plain buttons when the tab template is missing.
+local function tabsFallback(host, defs, parent)
+	if host.TabSystem then host.TabSystem:Hide() end
+	local function choose(i)
+		for j, d in ipairs(defs) do
+			d.page:SetShown(j == i)
+			if d.button then d.button:SetAlpha(j == i and 1 or 0.65) end
+		end
+	end
+	for i, d in ipairs(defs) do
+		d.button = button(parent, d.title, 96, 22, function() choose(i) end)
+		d.button:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 8 + (i - 1) * 100, 3)
+	end
+	choose(1)
+	selectTab = choose
+end
+
+local function makeChrome(frame)
+	local ok, content = pcall(CreateFrame, "Frame", nil, frame, "PortraitFrameTemplateNoCloseButton")
+	if ok and content then
+		content:SetAllPoints(frame)
+		if content.SetTitle then content:SetTitle("Portal Forever v" .. ns.VERSION) end
+		if content.SetPortraitToAsset then pcall(content.SetPortraitToAsset, content, WINDOW_ICON) end
+		return content
+	end
+	content = CreateFrame("Frame", nil, frame, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	content:SetAllPoints(frame)
+	if content.SetBackdrop then
+		content:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+			tile = true, tileSize = 32, edgeSize = 32, insets = { left = 11, right = 12, top = 12, bottom = 11 } })
+	end
+	local fill = content:CreateTexture(nil, "BACKGROUND", nil, -8)
+	fill:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -8)
+	fill:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -8, 8)
+	fill:SetColorTexture(0.05, 0.05, 0.07, 0.94)
+	local t = text(content, F_HEAD, "CENTER")
+	t:SetPoint("TOP", content, "TOP", 0, -14)
+	t:SetText("Portal Forever v" .. ns.VERSION)
+	return content
+end
+
+local function makeInset(content)
+	local ok, inset = pcall(CreateFrame, "Frame", nil, content, "InsetFrameTemplate")
+	if not (ok and inset) then
+		inset = CreateFrame("Frame", nil, content)
+		local bg = inset:CreateTexture(nil, "BACKGROUND")
+		bg:SetAllPoints()
+		bg:SetColorTexture(0, 0, 0, 0.5)
+	end
+	inset:SetPoint("TOPLEFT", content, "TOPLEFT", INSET_X, -INSET_TOP)
+	inset:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -INSET_X, INSET_BOTTOM)
+	return inset
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Sales page: earnings, next action, queue, last tips
+
+-- (a function: the language is known only at login)
+local function stateTexts()
+	return {
+		new = "|cffaaaaaa" .. L("Yeni", "New") .. "|r",
+		invited = "|cffffff00" .. L("Davet edildi", "Invited") .. "|r",
+		waiting = "|cffff8800" .. L("Sırada (grup dolu)", "Waiting (full)") .. "|r",
+		grouped = "|cff00ff00" .. L("Grupta", "In group") .. "|r",
+	}
+end
+
+local function stateText(e)
+	if e.kickAt then return "|cff888888" .. L("Çıkarılacak", "To kick") .. "|r" end
+	if e.ported and not (e.water or e.food) then return "|cff66ccff" .. L("Portal açıldı", "Portal opened") .. "|r" end
+	if e.remote and e.state == "grouped" then
+		if e.arrived then return "|cff00ff00" .. L("Yanındasın", "With them") .. "|r" end
+		return "|cffff8800" .. L("Uzakta: ", "Away: ") .. (Core.zoneOf(e.unit) or "?") .. "|r"
+	end
+	return stateTexts()[e.state] or e.state
+end
+
+-- queue columns; the buttons sit at the right edge of the page
+local COLS = { name = 4, req = 150, state = 340, tip = PAGE_W - 206, inv = PAGE_W - 138, trade = PAGE_W - 84, del = PAGE_W - 30 }
+
+local function buildRow(page, i, top)
+	local row = CreateFrame("Button", nil, page)
+	row:SetSize(PAGE_W, 22)
+	at(row, page, 0, top - (i - 1) * 24)
+	row:RegisterForClicks("RightButtonUp")
+	local bg = row:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.03 or 0.06)
+	local hl = row:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 1, 1, 0.08)
+	local function cell(font, x, w)
+		local fs = text(row, font)
+		fs:SetPoint("LEFT", row, "LEFT", x, 0)
+		fs:SetWidth(w)
+		fs:SetWordWrap(false)
+		return fs
+	end
+	row.name = cell(F_WHITE, COLS.name, 140)
+	row.req = cell(F_GOLD, COLS.req, 184)
+	row.state = cell(F_WHITE, COLS.state, COLS.tip - COLS.state - 6)
+	row.tip = cell(F_WHITE, COLS.tip, 64)
+	row.inv = button(row, L("Davet", "Invite"), 50, 20, function(self) local e = self:GetParent().entry; if e then Core.invite(e); Core.changed() end end)
+	row.inv:SetPoint("LEFT", row, "LEFT", COLS.inv, 0)
+	row.trade = button(row, "Trade", 50, 20, function(self) Core.openTrade(self:GetParent().entry) end)
+	row.trade:SetPoint("LEFT", row, "LEFT", COLS.trade, 0)
+	row.del = button(row, "X", 28, 20, function(self)
+		local e = self:GetParent().entry
+		if not e then return end
+		if e.state == "grouped" and IsShiftKeyDown() then Core.kick(e) end
+		Core.remove(e)
+	end)
+	row.del:SetPoint("LEFT", row, "LEFT", COLS.del, 0)
+	row.del:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		tipLine(L("Sıradan sil", "Remove from queue"))
+		tipLine(L("Shift+tıkla: gruptan da çıkar", "Shift+click: also kick from group"), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	row.del:SetScript("OnLeave", hideTip)
+	row:SetScript("OnClick", function(self) -- right click: whisper the player
+		local e = self.entry
+		local tell = (ChatFrameUtil and ChatFrameUtil.SendTell) or ChatFrame_SendTell
+		if e and tell then pcall(tell, e.name) end
+	end)
+	row:SetScript("OnEnter", function(self)
+		local e = self.entry
+		if not e then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		tipLine(e.short)
+		tipLine(L("İstek: ", "Request: ") .. ns.Parser.describe(e, not ns.isTr()), 1, 1, 1)
+		tipLine(L("Nereden: ", "From: ") .. tostring(e.source or "?"), 0.8, 0.8, 0.8)
+		tipLine(string.format(L("%d sn önce", "%d s ago"), math.floor(GetTime() - (e.at or GetTime()))), 0.8, 0.8, 0.8)
+		tipLine(L("Sağ tık: fısılda", "Right click: whisper"), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	row:SetScript("OnLeave", hideTip)
+	row:Hide()
+	return row
+end
+
+local function buildSalesPage(p)
+	local earnBg = p:CreateTexture(nil, "BACKGROUND")
+	earnBg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+	earnBg:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+	earnBg:SetHeight(48)
+	earnBg:SetColorTexture(1, 0.82, 0, 0.09)
+	main.earn = at(text(p, F_EARN), p, 10, -7)
+	main.earn:SetWidth(PAGE_W - 160)
+	main.earnSub = at(text(p, F_SMALL), p, 10, -29)
+	main.earnSub:SetWidth(PAGE_W - 160)
+	-- the service switch, at the right end of the earnings band
+	main.service = button(p, "", 136, 28, function() Core.setEnabled(not db.enabled) end)
+	at(main.service, p, PAGE_W - 144, -10)
+
+	local act = buildActionButton(p, "PortalForeverMainActionButton", 36)
+	at(act, p, 0, -58)
+	main.status = at(text(p, F_SMALL), p, 44, -58)
+	main.status:SetWidth(380)
+	main.next = at(text(p, F_WHITE), p, 44, -76)
+	main.next:SetWidth(380)
+	main.next:SetWordWrap(false)
+	local ad = button(p, L("Reklam Yap", "Advertise"), 104, 24, function() Core.advertise() end)
+	at(ad, p, PAGE_W - 214, -62)
+	local clear = button(p, L("Sırayı temizle", "Clear queue"), 104, 24, function() Core.clear() end)
+	at(clear, p, PAGE_W - 104, -62)
+
+	local queueTop = -122
+	for _, h in ipairs({ { L("Oyuncu", "Player"), COLS.name }, { L("İstek", "Request"), COLS.req },
+		{ L("Durum", "Status"), COLS.state }, { L("Tip", "Tip"), COLS.tip } }) do
+		label(p, h[1], h[2], queueTop + 18, F_GOLD)
+	end
+	main.more = text(p, F_SMALL, "RIGHT")
+	main.more:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, queueTop + 18)
+	for i = 1, ROWS do rows[i] = buildRow(p, i, queueTop) end
+	main.empty = text(p, F_GRAY, "CENTER")
+	main.empty:SetPoint("TOP", p, "TOP", 0, queueTop - 50)
+	main.empty:SetText(L("Sırada kimse yok. Servisi aç, şehirde bekle ya da reklam yap.",
+		"Queue is empty. Turn the service on, wait in a city or advertise."))
+
+	-- the header (title and buttons) a little higher, the rows a little lower: room between the header buttons and the
+	-- Remove buttons of the first row
+	local tipsTop = queueTop - ROWS * 24 - 10
+	-- the bottom block shows the last tips, or the blacklist (its button switches between them)
+	main.tipsTitle = label(p, L("Son tipler", "Last tips"), 0, tipsTop, F_GOLD)
+	local all = button(p, L("Tüm geçmiş", "All history"), 100, 20, function() selectTab(4) end)
+	at(all, p, PAGE_W - 100, tipsTop + 3)
+	main.blackBtn = button(p, "", 120, 20, function()
+		main.showBlack = not main.showBlack
+		UI.refresh()
+	end)
+	at(main.blackBtn, p, PAGE_W - 228, tipsTop + 3)
+	main.blackBtn:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		tipLine(L("Kara liste", "Blacklist"))
+		tipLine(L("Tip vermeden gidenler. İstekleri alınmaz; fısıldarlarsa nedeni söylenir. Trade'de tip verince listeden çıkarlar.",
+			"Players who left without a tip. Their requests are not taken; when they whisper, they are told why. A tip in a trade takes them off."), 0.8, 0.8, 0.8)
+		tipLine(L("Elle ekle: /pf black <isim>", "Add by hand: /pf black <name>"), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	main.blackBtn:SetScript("OnLeave", hideTip)
+	main.tips = {}
+	for i = 1, TIP_ROWS do
+		local y = tipsTop - 22 - (i - 1) * 17
+		local line = {}
+		line.at = at(text(p, F_SMALL), p, 4, y); line.at:SetWidth(40)
+		line.name = at(text(p, F_WHITE), p, 50, y); line.name:SetWidth(170); line.name:SetWordWrap(false)
+		line.money = at(text(p, F_WHITE), p, 226, y); line.money:SetWidth(130); line.money:SetWordWrap(false)
+		line.what = at(text(p, F_SMALL), p, 362, y); line.what:SetWidth(280); line.what:SetWordWrap(false)
+		-- in the blacklist view: takes this player off the list
+		line.remove = button(p, L("Çıkar", "Remove"), 60, 16, function(self)
+			if self.key then Core.unblacklist(self.key) end
+		end)
+		at(line.remove, p, PAGE_W - 60, y + 1)
+		line.remove:Hide()
+		main.tips[i] = line
+	end
+	main.noTips = at(text(p, F_GRAY), p, 4, tipsTop - 22)
+	main.noTips:SetText(L("Henüz tip yok.", "No tips yet."))
+end
+
+local function refreshSales()
+	local s = Core.stats()
+	main.earn:SetText(string.format(L("Bugün: %s      Bu oturum: %s      Toplam: %s", "Today: %s      Session: %s      Total: %s"),
+		Core.moneyIcons(s.today.gold), Core.moneyIcons(Core.session.gold), Core.moneyIcons(s.gold)))
+	main.earnSub:SetText(string.format(L("Bugün %d müşteri, %d portal, %d Mana Bun   |   Toplam %d müşteri, %d portal",
+		"Today %d customers, %d portals, %d Mana Buns   |   Total %d customers, %d portals"),
+		s.today.customers, s.today.portals, s.today.food, s.customers, s.portals))
+
+	local zone = (GetRealZoneText and GetRealZoneText()) or "?"
+	local ago = Core.lastAdAgo()
+	main.status:SetText(string.format(L("%s (%s)   |   Son reklam: %s", "%s (%s)   |   Last advert: %s"), zone,
+		Core.inCity() and ("|cff00ff00" .. L("ana şehir", "capital") .. "|r") or ("|cffff8800" .. L("şehir dışı", "out of city") .. "|r"),
+		ago and (math.floor(ago / 60) .. L(" dk önce", " min ago")) or L("yok", "none")))
+	main.next:SetText(L("Sıradaki: ", "Next: ") .. (currentAction and currentAction.text or "-"))
+
+	local queue = Core.queue
+	for i = 1, ROWS do
+		local row, e = rows[i], queue[i]
+		if e then
+			row.entry = e
+			row.name:SetText(e.short)
+			row.req:SetText(ns.Parser.describe(e, not ns.isTr()))
+			row.state:SetText(stateText(e))
+			row.tip:SetText((e.tip or 0) > 0 and Core.money(e.tip) or "-")
+			setEnabled(row.inv, e.state ~= "grouped" and e.state ~= "invited")
+			setEnabled(row.trade, e.state == "grouped")
+			row:Show()
+		else
+			row.entry = nil
+			row:Hide()
+		end
+	end
+	main.more:SetText(#queue > ROWS and string.format(L("+%d kişi daha", "+%d more"), #queue - ROWS) or "")
+	main.empty:SetShown(#queue == 0)
+	main.empty:SetText(db.enabled and L("Sırada kimse yok. İstekler dinleniyor: reklam yap ya da bekle.",
+			"Queue is empty. Listening for requests: advertise or wait.")
+		or L("Sırada kimse yok. Servisi aç, şehirde bekle ya da reklam yap.",
+			"Queue is empty. Turn the service on, wait in a city or advertise."))
+
+	local black = Core.blacklistList()
+	main.blackBtn:SetText(main.showBlack and L("Son tipler", "Last tips")
+		or (L("Kara liste", "Blacklist") .. (#black > 0 and (" (" .. #black .. ")") or "")))
+	if main.showBlack then
+		main.tipsTitle:SetText(L("Kara liste", "Blacklist") .. (#black > TIP_ROWS
+			and string.format(L("  (+%d kişi daha: /pf black)", "  (+%d more: /pf black)"), #black - TIP_ROWS) or ""))
+		for i = 1, TIP_ROWS do
+			local line, b = main.tips[i], black[i]
+			line.at:SetText(b and b.at > 0 and date and date("%d.%m", b.at) or "")
+			line.name:SetText(b and b.name or "")
+			line.money:SetText("")
+			line.what:SetText(b and L("tip vermeden gitti", "left without a tip") or "")
+			line.remove.key = b and b.key or nil
+			line.remove:SetShown(b ~= nil)
+		end
+		main.noTips:SetText(L("Kara liste boş. Tip vermeden gideni sorar; /pf black <isim> ile elle eklenir.",
+			"The blacklist is empty. You are asked about who leaves without a tip; /pf black <name> adds by hand."))
+		main.noTips:SetShown(#black == 0)
+		return
+	end
+	main.tipsTitle:SetText(L("Son tipler", "Last tips"))
+	local log = Core.tipLog()
+	for i = 1, TIP_ROWS do
+		local line, t = main.tips[i], log[i]
+		line.at:SetText(t and t.at or "")
+		line.name:SetText(t and t.name or "")
+		line.money:SetText(t and Core.moneyIcons(t.copper) or "")
+		line.what:SetText(t and t.what or "")
+		line.remove.key = nil
+		line.remove:Hide()
+	end
+	main.noTips:SetText(L("Henüz tip yok.", "No tips yet."))
+	main.noTips:SetShown(#log == 0)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Portals page
+
+local function buildPortalsPage(p)
+	label(p, L("Tıkla: grup için portal açar (teleport yok, yanlışlıkla gitmezsin).  Sadece bildiğin portallar.",
+		"Click: opens a group portal (no teleport, so you never leave by mistake).  Only the portals you know."), 0, -2, F_SMALL)
+	buildSpellRow(p, 10, -24, 40, 26, true, 10, 60)
+	main.runes = label(p, "", 0, -150, F_SMALL)
+
+	label(p, "Portal", 0, -172, F_HEAD)
+	check(p, L("Portal açılınca grup sohbetine yaz:", "On portal, say in group chat:"), 0, -190, "partyAnnounce")
+	check(p, L("Portal müşterisine tip için trade aç", "Open a tip trade after the portal"), 300, -190, "tipTrade")
+	edit(p, 600, 30, -214, function() return db.msg.portalUp end, function(v) db.msg.portalUp = v end)
+	check(p, L("Portaldan önce tip iste", "Ask for a tip before the portal"), 0, -236, "tipFirst")
+	check(p, L("İşi biten müşteriyi gruptan çıkar", "Kick served customers from group"), 300, -236, "autoKick")
+
+	label(p, "Mana Buns", 0, -270, F_HEAD)
+	numberSetting(p, L("Müşteri başına (stack, 20'lik)", "Per customer (stacks of 20)"), "foodStacks", 0, -290, 0, 6, 200)
+	numberSetting(p, L("Hazırda tut (stack)", "Keep ready (stacks)"), "keepFood", 320, -290, 0, 20, 200)
+	-- (no "open trade by itself": the client allows a trade only from a click; the one-key button offers it)
+	check(p, L("Mana Bun'ları trade penceresine kendisi koysun", "Put the Mana Buns in the trade window by itself"), 0, -310, "autoFillTrade")
+
+	-- gift for a big tip: [x] Min [50] silver tip gets [1] stack of Mana Buns
+	local function num(key, min, max)
+		return function() return db[key] end, function(v)
+			local n = tonumber(v)
+			if n then db[key] = math.max(min, math.min(max, math.floor(n))) end
+		end
+	end
+	local bonus = check(p, "", 0, -332, "bonusOn")
+	bonus:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(ns.T(L("Hediye Mana Bun", "Gift Mana Buns")))
+		GameTooltip:AddLine(ns.T(L("Trade'e bu kadar ya da daha fazla para koyan oyuncuya, almadığı Mana Bun aynı pencereye eklenir. Sen sadece kabul edersin.",
+			"A player who puts this much money or more in the trade gets the Mana Buns they did not take added to the same window. You only accept.")), 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	bonus:SetScript("OnLeave", hideTip)
+	local function box(w, x, key, min, max)
+		local get, set = num(key, min, max)
+		edit(p, w, x, -332, get, set, true)
+	end
+	-- the smallest tip in gold, silver and copper, kept as copper (bonusMinCopper)
+	label(p, L("En az", "Min"), 28, -335)
+	local COIN = { 10000, 100, 1 }
+	local COIN_MAX = { 9999, 99, 99 }
+	local COIN_ICON = { "Interface\\MoneyFrame\\UI-GoldIcon", "Interface\\MoneyFrame\\UI-SilverIcon", "Interface\\MoneyFrame\\UI-CopperIcon" }
+	local cx = 68
+	for i = 1, 3 do
+		local w = i == 1 and 34 or 26
+		edit(p, w, cx, -332, function()
+			local total = tonumber(db.bonusMinCopper) or 0
+			return math.floor(total / COIN[i]) % (i == 1 and 1000000 or 100)
+		end, function(v)
+			local n = math.max(0, math.min(COIN_MAX[i], math.floor(tonumber(v) or 0)))
+			local total = tonumber(db.bonusMinCopper) or 0
+			local old = math.floor(total / COIN[i]) % (i == 1 and 1000000 or 100)
+			db.bonusMinCopper = math.max(1, total + (n - old) * COIN[i])
+		end, true)
+		label(p, "|T" .. COIN_ICON[i] .. ":13:13|t", cx + w + 3, -335)
+		cx = cx + w + 22
+	end
+	label(p, L("tip koyana", "tip gets"), cx, -335)
+	box(30, cx + 66, "bonusFood", 0, 6)
+	label(p, L("stack Mana Bun hediye", "stacks of Mana Buns as a gift"), cx + 102, -335)
+end
+
+local function refreshPortals()
+	main.runes:SetText(string.format(L("Çantada Mana Bun: %d", "Mana Buns in bags: %d"), Core.countItems(ns.FOOD_ITEMS)))
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Advert page
+
+local function buildAdvertPage(p)
+	label(p, L("Reklam mesajın", "Your advert"), 0, -2, F_HEAD)
+	edit(p, 520, 6, -22, function() return db.msg.ad end, function(v) db.msg.ad = v end, false,
+		function(v) db.msg.ad = v; UI.refreshAdvert() end)
+	local fillBtn = button(p, L("Otomatik doldur", "Auto-fill"), 116, 22, function()
+		db.msg.ad = ns.DEFAULTS.msg.ad
+		UI.loadSettings()
+		UI.refreshAdvert()
+	end)
+	at(fillBtn, p, 540, -21)
+	main.adCount = label(p, "", 6, -48, F_SMALL)
+	label(p, L("{dests} açabildiğin şehirler, {price} fiyat. Satır 255 karakteri geçemez.",
+		"{dests} cities you can open, {price} the price. A line takes max 255 characters."), 80, -48, F_SMALL)
+
+	check(p, L("Şehir adlarını tıklanabilir portal linki yap ({dests})", "Make city names clickable portal links ({dests})"), 0, -70, "adLinks")
+
+	label(p, L("Fiyat ({price})", "Price ({price})"), 4, -106)
+	edit(p, 220, 130, -102, function() return db.price end, function(v) db.price = v end, false,
+		function(v) db.price = v; UI.refreshAdvert() end)
+	label(p, L("Kanal", "Channel"), 4, -138)
+	dropdown(p, 240, 126, -134, Core.channelOptions, function() return db.adChannel end, function(v) db.adChannel = v end)
+	label(p, L("Hatırlatma (dakika, 0 = kapalı)", "Reminder (minutes, 0 = off)"), 4, -170)
+	edit(p, 40, 210, -166, function() return db.adRemind end, function(v)
+		local n = tonumber(v)
+		if n then db.adRemind = math.max(0, math.min(120, math.floor(n))) end
+	end, true)
+
+	local send = button(p, L("Kanala gönder", "Send to channel"), 160, 26, function() Core.advertise() end)
+	at(send, p, 0, -196)
+	send:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		tipLine(L("Reklam yalnızca senin tıklamanla gönderilir (oyun kuralı).", "The advert is sent only by your click (game rule)."), 1, 1, 1)
+		tipLine(L("Çubuktaki borazan da bu reklamı gönderir.", "The horn on the bar sends this advert too."), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	send:SetScript("OnLeave", hideTip)
+	main.adLast = label(p, "", 172, -203, F_SMALL)
+
+	label(p, L("Nasıl görünecek", "Preview"), 0, -232, F_HEAD)
+	main.adPreview = at(text(p, F_WHITE), p, 4, -250)
+	main.adPreview:SetWidth(PAGE_W - 8)
+	main.adPreview:SetJustifyV("TOP")
+
+	label(p, L("Kanal: \"Services\" = Trade (Services), şehirlerde hizmet reklamı için olan kanal.",
+		"Channel: \"Services\" = Trade (Services), the city channel meant for service adverts."), 0, -300, F_SMALL)
+end
+
+function UI.refreshAdvert()
+	if not (main and main.adPreview) then return end
+	local textOut, length = Core.adText()
+	main.adPreview:SetText(textOut)
+	local color = length > 255 and "|cffff3333" or "|cff00ff00"
+	main.adCount:SetText(color .. length .. "/255|r")
+	local ago = Core.lastAdAgo()
+	local state, secs = adState()
+	local nextText = (state == "next" and ("   |   " .. L("Sonraki reklama: ", "Next advert in: ") .. clock(secs)))
+		or (state == "due" and ("   |   |cffff3333" .. L("Reklam zamanı!", "Advert time!") .. "|r"))
+		or (state == "wait" and string.format(L("   |   %d sn bekle", "   |   wait %d s"), math.ceil(secs))) or ""
+	main.adLast:SetText((ago and (L("Son reklam: ", "Last advert: ") .. clock(ago) .. L(" önce", " ago"))
+		or L("Bu oturumda reklam yapılmadı", "No advert this session")) .. nextText)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- History page: days on the left, tips on the right
+
+local function buildHistoryPage(p)
+	label(p, L("Günlük", "Daily"), 0, -2, F_HEAD)
+	local dayCols = { { L("Tarih", "Date"), 0 }, { L("Müşteri", "Customers"), 86 }, { L("Portal", "Portals"), 146 },
+		{ "Mana Buns", 206 }, { L("Kazanç", "Earned"), 290, wide = true } }
+	for _, c in ipairs(dayCols) do label(p, c[1], c[2], -22, F_GOLD) end
+	main.days = {}
+	for i = 1, HIST_DAYS do
+		local y = -40 - (i - 1) * 18
+		local line = {}
+		for _, c in ipairs(dayCols) do
+			local fs = at(text(p, F_WHITE), p, c[2], y)
+			fs:SetWidth(c.wide and 110 or 80)
+			fs:SetWordWrap(false)
+			line[#line + 1] = fs
+		end
+		main.days[i] = line
+	end
+
+	local x = 420
+	label(p, L("Tipler", "Tips"), x, -2, F_HEAD)
+	label(p, L("Saat", "Time"), x, -22, F_GOLD)
+	label(p, L("Oyuncu", "Player"), x + 44, -22, F_GOLD)
+	label(p, L("Tip", "Tip"), x + 160, -22, F_GOLD)
+	main.histTips = {}
+	for i = 1, HIST_TIPS do
+		local y = -40 - (i - 1) * 16
+		local line = {}
+		line.at = at(text(p, F_SMALL), p, x, y)
+		line.name = at(text(p, F_WHITE), p, x + 44, y); line.name:SetWidth(112); line.name:SetWordWrap(false)
+		line.money = at(text(p, F_WHITE), p, x + 160, y); line.money:SetWidth(76); line.money:SetWordWrap(false)
+		main.histTips[i] = line
+	end
+
+	main.histTotal = at(text(p, F_GOLD), p, 0, -344)
+	main.histTotal:SetWidth(500)
+	local reset = button(p, L("Sıfırla", "Reset"), 90, 22, function()
+		if StaticPopupDialogs and StaticPopup_Show then
+			StaticPopupDialogs.PORTALFOREVER_RESET = StaticPopupDialogs.PORTALFOREVER_RESET or {
+				text = T(L("Portal Forever: tüm kazanç, portal sayıları ve tip geçmişi silinsin mi?",
+					"Portal Forever: delete all earnings, portal counts and tip history?")),
+				button1 = YES or "Yes", button2 = NO or "No",
+				OnAccept = function() Core.resetStats() end,
+				timeout = 0, whileDead = true, hideOnEscape = true,
+			}
+			StaticPopup_Show("PORTALFOREVER_RESET")
+		end
+	end)
+	at(reset, p, PAGE_W - 90, -340)
+end
+
+local function refreshHistory()
+	local days = Core.history()
+	for i = 1, HIST_DAYS do
+		local line, d = main.days[i], days[i]
+		local values = d and { d.day, d.customers, d.portals, d.food, Core.moneyIcons(d.gold) } or { "", "", "", "", "" }
+		for j, fs in ipairs(line) do fs:SetText(tostring(values[j])) end
+	end
+	local log = Core.tipLog()
+	for i = 1, HIST_TIPS do
+		local line, t = main.histTips[i], log[i]
+		line.at:SetText(t and t.at or "")
+		line.name:SetText(t and t.name or "")
+		line.money:SetText(t and Core.moneyIcons(t.copper) or "")
+	end
+	local s = Core.stats()
+	main.histTotal:SetText(string.format(L("Toplam: %s   |   %d müşteri, %d portal, %d Mana Bun teslimi",
+		"Total: %s   |   %d customers, %d portals, %d Mana Bun deliveries"),
+		Core.moneyIcons(s.gold), s.customers, s.portals, s.food))
+end
+
+-- After a language change: the windows are built once, so the new language shows only after a reload. A popup in the
+-- new language offers it; its Yes is the player's click, which ReloadUI needs. Without the popup (or on No) chat says
+-- how to do it by hand.
+function UI.askReload(lang)
+	local tr = lang == "tr"
+	if not (StaticPopupDialogs and StaticPopup_Show and ReloadUI) then
+		ns.Print(tr and T("Arayüz dili: Türkçe. Uygulamak için /reload yaz.") or "Interface language: English. Type /reload to apply.")
+		return
+	end
+	StaticPopupDialogs.PORTALFOREVER_RELOAD = {
+		text = tr and T("Portal Forever: arayüz dili Türkçe olacak. Arayüz şimdi yeniden yüklensin mi?")
+			or "Portal Forever: the interface language will be English. Reload the interface now?",
+		button1 = tr and T("Yeniden yükle") or "Reload",
+		button2 = tr and T("Sonra") or "Later",
+		OnAccept = function() ReloadUI() end,
+		OnCancel = function()
+			ns.Print(tr and T("Dil değişikliği bir sonraki /reload ile uygulanır.") or "The language changes at the next /reload.")
+		end,
+		timeout = 0, whileDead = true, hideOnEscape = true,
+	}
+	StaticPopup_Show("PORTALFOREVER_RELOAD")
+end
+
+-- A customer left without a tip: a popup asks whether to blacklist them. More of them wait their turn, one popup
+-- at a time.
+local blackAsks = {}
+local function nextBlackAsk()
+	if not (StaticPopupDialogs and StaticPopup_Show) then return end
+	local item = table.remove(blackAsks, 1)
+	if not item then return end
+	StaticPopupDialogs.PORTALFOREVER_BLACKLIST = {
+		text = T(L("Portal Forever: %s tip vermeden gitti.\nKara listeye alınsın mı?",
+			"Portal Forever: %s left without a tip.\nPut them on the blacklist?")),
+		button1 = T(L("Kara listeye al", "Blacklist")),
+		button2 = T(L("Alma", "No")),
+		OnAccept = function(_, data) if data then Core.addBlacklist(data.key, data.name) end end,
+		OnHide = function() if C_Timer then C_Timer.After(0.2, nextBlackAsk) end end,
+		timeout = 0, whileDead = true, hideOnEscape = true,
+	}
+	StaticPopup_Show("PORTALFOREVER_BLACKLIST", item.name, nil, item)
+end
+
+function UI.askBlacklist(key, name)
+	for _, item in ipairs(blackAsks) do
+		if item.key == key then return end
+	end
+	blackAsks[#blackAsks + 1] = { key = key, name = name or key }
+	local shown = StaticPopup_Visible and StaticPopup_Visible("PORTALFOREVER_BLACKLIST")
+	if not shown then nextBlackAsk() end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Settings and Messages pages
+
+local function buildSettingsPage(p)
+	label(p, L("Otomatik işler", "Automation"), 0, -2, F_HEAD)
+	local left = {
+		{ "autoInvite", L("İstek görünce otomatik davet et", "Auto-invite on a request") },
+		{ "autoWhisper", L("Otomatik fısıltı gönder", "Send auto whispers") },
+		{ "citiesOnly", L("Genel kanalları sadece ana şehirde dinle", "Listen to public channels only in capitals") },
+		{ "autoRaid", L("Grup dolunca raide çevir", "Convert to raid when the group is full") },
+		{ "sound", L("Yeni istekte ve tipte ses çal", "Play a sound on new requests and tips") },
+	}
+	for i, item in ipairs(left) do check(p, item[2], 0, -22 - (i - 1) * 26, item[1]) end
+	numberSetting(p, L("Gruptan çıkarma süresi (sn)", "Kick delay (s)"), "kickDelay", 4, -158, 5, 600, 190)
+
+	label(p, L("Ne satıyorsun", "What you sell"), 0, -196, F_HEAD)
+	check(p, L("Portal", "Portals"), 0, -216, "sellPortals")
+	check(p, "Mana Buns", 130, -216, "sellFood")
+
+	label(p, L("Görünüm", "Look"), 0, -276, F_HEAD)
+	check(p, L("Tek tuş çubuğunu göster", "Show the one-key bar"), 0, -294, nil,
+		function() return not db.ui.barHidden end, function(v) db.ui.barHidden = not v end)
+	-- the font letters matter only for the Turkish texts: greyed out in English
+	local letters = check(p, L("Türkçe harfler (ş ğ ı)", "Turkish letters (ş ğ ı)"), 0, -318, nil,
+		function() return db.realLetters end, function(v) db.realLetters = v end)
+	letters:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		tipLine(L("Oyun fontunda kutucuk görünüyorsa kapalı bırakın. /reload gerekir.",
+			"Leave off if the game font shows boxes. Needs /reload."), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	letters:SetScript("OnLeave", hideTip)
+	check(p, L("Savaşta çubuğu ve pencereyi gizle", "Hide the bar and window in combat"), 0, -342, "hideInCombat")
+	-- the minimap icon, under the language button (Ctrl+left click on the icon hides it too)
+	check(p, L("Minimap simgesi", "Minimap icon"), 206, -318, nil,
+		function() return not db.ui.minimapHidden end, function(v) UI.setMinimapShown(v) end)
+	if not ns.isTr() then
+		letters:Disable()
+		letters:SetAlpha(0.5)
+	end
+	-- interface language, right of the bar check box (the right column starts at 340): the saved choice in its own
+	-- language; the windows are built once, so it applies after /reload
+	local lang = button(p, "", 124, 22, function(self)
+		db.lang = db.lang == "tr" and "en" or "tr"
+		self.load()
+		UI.askReload(db.lang)
+	end)
+	at(lang, p, 206, -293)
+	lang.load = function() lang:SetText(db.lang == "tr" and "Dil: Türkçe" or "Language: English") end
+	lang:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		tipLine(L("Arayüz dili (Türkçe / English)", "Interface language (English / Türkçe)"))
+		tipLine(L("Tıkla: değiştir, arayüz yeniden yüklenir.", "Click: switch, then the interface reloads."), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	lang:SetScript("OnLeave", hideTip)
+	checks[#checks + 1] = lang -- refreshed with the check boxes
+
+	local x = 340
+	label(p, L("Dinlenen kanallar", "Channels to listen"), x, -2, F_HEAD)
+	local channels = {
+		{ "listenTrade", "Trade" },
+		{ "listenGeneral", "General" },
+		{ "listenOther", "Services / LFG / World" },
+		{ "listenSay", "Say / Yell" },
+		{ "listenWhisper", L("Fısıltı (her yerde)", "Whisper (anywhere)") },
+	}
+	for i, item in ipairs(channels) do check(p, item[2], x, -22 - (i - 1) * 26, item[1]) end
+
+	label(p, L("Yok sayılanlar ve kara liste", "Ignored and blacklist"), x, -158, F_HEAD)
+	check(p, L("Tip vermeden gideni sor: kara listeye alayım mı?", "Ask about who leaves without a tip"), x, -174, "blacklistAsk")
+	main.ignored = at(text(p, F_SMALL), p, x, -201)
+	main.ignored:SetWidth(PAGE_W - x)
+	main.ignored:SetJustifyV("TOP")
+	if main.ignored.SetMaxLines then main.ignored:SetMaxLines(2) end
+	label(p, L("/pf ignore, unignore, black, unblack <isim>", "/pf ignore, unignore, black, unblack <name>"), x, -229, F_SMALL)
+
+	check(p, L("Yeni istek ve şehir ekranın ortasında yazsın", "Show new requests and cities mid-screen"), x, -302, "screenAlert")
+
+	label(p, L("Fısıltı sekmeleri", "Whisper tabs"), x, -256, F_HEAD)
+	check(p, L("Servis açıkken sessiz kalanı kapat, sn:", "Close idle tabs while on, after s:"), x, -274, "closeWhispers")
+	edit(p, 40, x + 250, -274, function() return db.closeWhisperDelay end, function(v)
+		local n = tonumber(v)
+		if n then db.closeWhisperDelay = math.max(10, math.min(600, math.floor(n))) end
+	end, true)
+
+	-- the mark over our head: [x] Kendimi işaretle  [star][circle]...[skull]  (the right column is 316 wide)
+	check(p, L("Kendimi işaretle", "Mark myself"), x, -326, "selfMark", nil, function(v)
+		db.selfMark = v
+		Core.changed()
+	end)
+	local marks = {}
+	for i = 1, 8 do
+		local b = CreateFrame("Button", nil, p)
+		b:SetSize(18, 18)
+		at(b, p, x + 140 + (i - 1) * 21, -329)
+		local glow = b:CreateTexture(nil, "BACKGROUND")
+		glow:SetTexture(WHITE8)
+		glow:SetPoint("TOPLEFT", -2, 2)
+		glow:SetPoint("BOTTOMRIGHT", 2, -2)
+		glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.55)
+		b.glow = glow
+		local icon = b:CreateTexture(nil, "ARTWORK")
+		icon:SetAllPoints()
+		icon:SetTexture(ns.MARK_TEXTURE .. i)
+		b.icon = icon
+		b:SetScript("OnClick", function()
+			db.selfMarkIcon = i
+			for _, m in ipairs(marks) do m.load() end
+			Core.changed()
+		end)
+		b:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText(ns.T(ns.markName(i)))
+			GameTooltip:AddLine(ns.T(L("Servis açıkken grupta bu işaret senin başında durur; müşteriler seni kalabalıkta bulur.",
+				"While the service is on, this mark stays over your head in the group; customers find you in a crowd.")), 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", hideTip)
+		b.load = function()
+			local on = (tonumber(db.selfMarkIcon) or 1) == i
+			b.glow:SetShown(on)
+			b.icon:SetAlpha(on and 1 or 0.4)
+		end
+		marks[i] = b
+		checks[#checks + 1] = b -- refreshed with the check boxes
+	end
+
+	local note = at(text(p, F_SMALL), p, 0, -366)
+	note:SetWidth(PAGE_W)
+	note:SetText(L("Portal ve büyüler oyun kuralı gereği senin tıklamanla (ya da tuşunla) yapılır; davet, fısıltı, trade ve tip otomatiktir.",
+		"By game rule, portals and spells need your click (or key); invites, whispers, the trade and tips are automatic."))
+end
+
+-- (a function: the language is known only at login)
+local function messageList()
+	-- { key, short label, explanation (tooltip, optional) }
+	return {
+		{ "invite", L("Davet", "Invite"), L("Davet edilen oyuncuya fısıltı.", "Whisper to the invited player.") },
+		{ "whereTo", L("Davet, şehir belirsiz", "Invite, no city"), L("Davet, oyuncu nereye gideceğini söylemediyse.", "Invite, when the player did not say where to.") },
+		{ "full", L("Grup dolu", "Group full") },
+		{ "tipFirst", L("Önce tip", "Tip first"), L("Portallar sekmesinde açıksa, portaldan önce.", "When on in the Portals tab, before the portal.") },
+		{ "priceAnswer", L("Fiyat sorana", "Price question"), L("\"50s?\", \"how much?\" gibi fısıltılara. Boş = cevap yok.", "To whispers like \"50s?\" or \"how much?\". Empty = no answer.") },
+		{ "blacklisted", L("Kara listedeki", "Blacklisted player"), L("Kara listedeki oyuncu fısıldayınca. Boş = cevap yok.", "When a blacklisted player whispers. Empty = no answer.") },
+		{ "trade", L("Trade açılırken", "Opening the trade") },
+		{ "thanks", L("Tip teşekkürü", "Thanks for the tip") },
+		{ "mapPin", L("Gruba girene yerin", "Your spot, on join"), L("Gruba girene: {pin} harita pini, {mark} başındaki işaret. Boş = gönderme.", "To who joins: {pin} map pin, {mark} your head mark. Empty = don't send.") },
+	}
+end
+
+local function buildMessagesPage(p)
+	local MESSAGES = messageList()
+	label(p, L("Fısıltılar (portal ve reklam kendi sekmesinde). Açıklama: kutunun üzerine gelin.",
+		"Whispers (portal and advert messages: their own tabs). Hover a box for details."), 0, -2, F_SMALL)
+	-- one row per message: the short label on the left, the box on its right (twelve rows of 28 px in the 380 px page)
+	local LABEL_W = 150
+	for i, item in ipairs(MESSAGES) do
+		local key, name, hint = item[1], item[2], item[3]
+		local y = -26 - (i - 1) * 28
+		local l = label(p, name, 0, y - 3, F_GOLD)
+		l:SetWidth(LABEL_W)
+		l:SetJustifyH("LEFT")
+		local e = edit(p, PAGE_W - LABEL_W - 12, LABEL_W + 8, y, function() return db.msg[key] end, function(v) db.msg[key] = v end)
+		e:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			tipLine(name)
+			if hint then GameTooltip:AddLine(T(hint), 0.8, 0.8, 0.8, true) end
+			GameTooltip:Show()
+		end)
+		e:SetScript("OnLeave", hideTip)
+	end
+	-- the header line: the {tokens} list as a tooltip, and the reset (twelve messages leave no room below)
+	local tokens = button(p, "{ }", 44, 20, function() end)
+	at(tokens, p, PAGE_W - 176, 1)
+	tokens:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+		tipLine(L("Etiketler", "Tokens"))
+		GameTooltip:AddLine(T(ns.tokensHelp()), 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	tokens:SetScript("OnLeave", hideTip)
+	local reset = button(p, L("Varsayılana dön", "Reset to default"), 124, 20, function()
+		for _, item in ipairs(MESSAGES) do db.msg[item[1]] = ns.DEFAULTS.msg[item[1]] end
+		UI.loadSettings()
+	end)
+	at(reset, p, PAGE_W - 124, 1)
+end
+
+local function refreshSettings()
+	local names = {}
+	for name in pairs(db.ignore or {}) do names[#names + 1] = name end
+	table.sort(names)
+	local black = {}
+	for key, v in pairs(db.blacklist or {}) do black[#black + 1] = type(v) == "table" and v.name or key end
+	table.sort(black)
+	main.ignored:SetText(L("Yok sayılan: ", "Ignored: ") .. (#names > 0 and table.concat(names, ", ") or L("kimse", "nobody"))
+		.. "\n" .. L("Kara liste: ", "Blacklist: ") .. (#black > 0 and table.concat(black, ", ") or L("boş", "empty")))
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Building the window
+
+local function serviceLabel()
+	return db.enabled and (L("Servis: ", "Service: ") .. "|cff00ff00" .. L("AÇIK", "ON") .. "|r")
+		or (L("Servis: ", "Service: ") .. "|cffff4444" .. L("KAPALI", "OFF") .. "|r")
+end
+
+-- The highest frame level under `frame` (itself included).
+local function highestLevel(frame, best)
+	best = math.max(best or 0, frame:GetFrameLevel())
+	for _, child in ipairs({ frame:GetChildren() }) do best = highestLevel(child, best) end
+	return best
+end
+
+-- The portrait frame draws its title bar on child frames with fixed, high levels, which covered the service and
+-- close buttons (they still took clicks). Puts their frame above every piece of the window.
+local function raiseTitleButtons()
+	if not (main and main.top and main.content) then return end
+	local level = highestLevel(main.content) + 5
+	main.top:SetFrameLevel(level)
+	main.close:SetFrameLevel(level + 2)
+end
+
+local function buildMain()
+	main = CreateFrame("Frame", "PortalForeverMain", getCombatHolder())
+	main:SetSize(WIDTH, HEIGHT)
+	main:SetToplevel(true)
+	main:EnableMouse(true)
+	main:SetMovable(true)
+	main:SetClampedToScreen(true)
+	main:SetFrameStrata("MEDIUM")
+	main:Hide()
+	restorePosition(main, "main", { "CENTER", UIParent, "CENTER", 0, 40 })
+
+	local content = makeChrome(main)
+	-- drag by the title bar
+	local drag = CreateFrame("Frame", nil, main)
+	drag:SetPoint("TOPLEFT", main, "TOPLEFT", 60, 0)
+	drag:SetPoint("TOPRIGHT", main, "TOPRIGHT", -30, 0)
+	drag:SetHeight(28)
+	drag:SetFrameLevel(content:GetFrameLevel() + 5)
+	drag:EnableMouse(true)
+	drag:RegisterForDrag("LeftButton")
+	local startMove, stopMove = mover(function() return main end, "main", function(f)
+		if f.SetUserPlaced then f:SetUserPlaced(false) end
+	end)
+	drag:SetScript("OnDragStart", startMove)
+	drag:SetScript("OnDragStop", stopMove)
+
+	-- the service switch in the title bar, left of the close button (the six tabs fill the row below); on a raised
+	-- frame, since the portrait frame's children cover the rest
+	local top = CreateFrame("Frame", nil, main)
+	top:SetAllPoints(main)
+	top:SetFrameLevel(content:GetFrameLevel() + 6)
+	-- (the service switch sits on the Sales page: the title bar is too thin for a readable button)
+
+	-- the close button, well above the frame's border pieces (on a lower level the border covered it)
+	local ok, close = pcall(CreateFrame, "Button", "PortalForeverMainClose", top, "UIPanelCloseButton")
+	if not (ok and close) then
+		close = button(top, "X", 24, 22)
+	end
+	close:SetSize(19, 19)
+	close:ClearAllPoints()
+	close:SetPoint("TOPRIGHT", main, "TOPRIGHT", -4, -1)
+	close:SetScript("OnClick", function() main:Hide() end)
+	close:Show()
+	main.top, main.close, main.content = top, close, content
+
+	local inset = makeInset(content)
+	local titles = tabTitles()
+	local pages = {}
+	for i = 1, #titles do pages[i] = newPage(inset) end
+	buildSalesPage(pages[1])
+	buildPortalsPage(pages[2])
+	buildAdvertPage(pages[3])
+	buildHistoryPage(pages[4])
+	buildSettingsPage(pages[5])
+	buildMessagesPage(pages[6])
+	main.pages = pages
+
+	local defs = {}
+	for i, page in ipairs(pages) do defs[i] = { title = titles[i], page = page } end
+	local ok = TabSystemMixin and TabSystemOwnerMixin and Mixin and pcall(tabsFromTemplate, inset, defs)
+	if not ok then tabsFallback(inset, defs, top) end
+
+	raiseTitleButtons()
+	main:SetScript("OnShow", function()
+		raiseTitleButtons()
+		UI.loadSettings()
+		UI.refresh()
+	end)
+	tinsert(UISpecialFrames, "PortalForeverMain")
+end
+
+local function refreshMain()
+	if not (main and main:IsShown()) then return end
+	main.service:SetText(serviceLabel())
+	local p = main.pages
+	if p[1]:IsShown() then refreshSales() end
+	if p[2]:IsShown() then refreshPortals() end
+	if p[3]:IsShown() then UI.refreshAdvert() end
+	if p[4]:IsShown() then refreshHistory() end
+	if p[5]:IsShown() then refreshSettings() end
+end
+
+-- ---------------------------------------------------------------------------------------------
+
+function UI.loadSettings()
+	for _, c in ipairs(checks) do c.load() end
+	for _, e in ipairs(edits) do e.load() end
+end
+
+function UI.refresh()
+	if not db then return end
+	if not InCombatLockdown() then
+		for _, m in ipairs(movers) do if m.pending then m.stop() end end
+		applyCombatHide()
+	end
+	UI.applyAction()
+	refreshMain()
+end
+
+function UI.tick()
+	if not db then return end
+	UI.applyAction()
+	refreshMain()
+end
+
+function UI.toggle()
+	if not main then return end
+	-- the window holds secure portal buttons: the game blocks showing or hiding it in combat
+	if InCombatLockdown() then
+		ns.Print(L("Savaşta pencere açılıp kapanamaz; savaştan sonra deneyin.", "The window cannot open or close in combat; try after the fight."))
+		return
+	end
+	if main:IsShown() then main:Hide() else main:Show() end
+end
+
+function UI.showSettings()
+	if not main then return end
+	main:Show()
+	selectTab(5)
+end
+
+-- The Sales tab with the blacklist in its bottom block (/pf black). Returns the shown rows' names, for the tests.
+function UI.showBlacklist()
+	if not main then return end
+	main:Show()
+	selectTab(1)
+	main.showBlack = true
+	UI.refresh()
+	local names = {}
+	for i = 1, TIP_ROWS do
+		local t = main.tips[i] and main.tips[i].name and main.tips[i].name:GetText()
+		if t and t ~= "" then names[#names + 1] = t end
+	end
+	return names, main.blackBtn and main.blackBtn:GetText()
+end
+
+-- A page in the game's Options > AddOns list: the logo, a few words and buttons into our own window (all the settings
+-- live there). Opening a tab closes the Options window, so the two do not stack.
+local optionsCategory
+local function buildOptionsPanel()
+	if not (Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory) and not InterfaceOptions_AddCategory then
+		return
+	end
+	local panel = CreateFrame("Frame")
+	panel.name = "Portal Forever"
+
+	local logo = panel:CreateTexture(nil, "ARTWORK")
+	logo:SetSize(96, 96)
+	logo:SetPoint("TOPLEFT", 16, -16)
+	logo:SetTexture(ns.LOGO)
+
+	local title = text(panel, F_BAR_TITLE)
+	title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 16, -8)
+	title:SetText("Portal Forever  v" .. ns.VERSION)
+	local about = text(panel, F_WHITE)
+	about:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
+	about:SetWidth(460)
+	about:SetJustifyH("LEFT")
+	about:SetText(L("Şehirde portal ve Mana Bun satar: istekleri yakalar, davet eder, trade'i doldurur, tipleri sayar. ",
+			"Sells portals and Mana Buns in cities: catches requests, invites, fills the trade, counts tips. ")
+		.. L("Bütün ayarlar addonun kendi penceresinde.", "All settings are in the addon's own window."))
+
+	local function open(tab)
+		if SettingsPanel and SettingsPanel:IsShown() then pcall(HideUIPanel, SettingsPanel) end
+		if InterfaceOptionsFrame and InterfaceOptionsFrame:IsShown() then pcall(HideUIPanel, InterfaceOptionsFrame) end
+		if not main then return end
+		main:Show()
+		selectTab(tab)
+	end
+	local tabs = { { L("Ayarlar", "Settings"), 5 }, { L("Satış", "Sales"), 1 }, { L("Portallar", "Portals"), 2 },
+		{ L("Reklam", "Advert"), 3 }, { L("Mesajlar", "Messages"), 6 } }
+	for i, t in ipairs(tabs) do
+		local b = button(panel, t[1], 120, 24, function() open(t[2]) end)
+		b:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", (i - 1) % 3 * 130, -24 - math.floor((i - 1) / 3) * 32)
+	end
+
+	local service = button(panel, "", 250, 24, function()
+		Core.setEnabled(not db.enabled)
+		Core.changed()
+	end)
+	service:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -100)
+	local function refreshService()
+		service:SetText(ns.T(db.enabled and L("Servis: AÇIK (kapatmak için tıkla)", "Service: ON (click to turn off)")
+			or L("Servis: KAPALI (açmak için tıkla)", "Service: OFF (click to turn on)")))
+	end
+	panel:SetScript("OnShow", refreshService)
+	service:HookScript("OnClick", refreshService)
+
+	local help = text(panel, F_SMALL)
+	help:SetPoint("TOPLEFT", service, "BOTTOMLEFT", 0, -16)
+	help:SetWidth(560)
+	help:SetJustifyH("LEFT")
+	help:SetText(L("Komutlar: /pf pencere, /pf on | off servis, /pf bar çubuk, /pf ad reklam, /pf help hepsi.\n",
+			"Commands: /pf window, /pf on | off service, /pf bar bar, /pf ad advert, /pf help all.\n")
+		.. L("Tuş atama: Esc > Options > Keybindings > AddOns > Portal Forever.", "Key binding: Esc > Options > Keybindings > AddOns > Portal Forever."))
+
+	if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+		local ok, category = pcall(Settings.RegisterCanvasLayoutCategory, panel, "Portal Forever")
+		if ok and category then
+			pcall(Settings.RegisterAddOnCategory, category)
+			optionsCategory = category
+		end
+	else
+		pcall(InterfaceOptions_AddCategory, panel)
+	end
+end
+
+-- Opens the game's Options window on our page (false when the client has none).
+function UI.openOptions()
+	if optionsCategory and Settings and Settings.OpenToCategory then
+		return pcall(Settings.OpenToCategory, optionsCategory.GetID and optionsCategory:GetID() or optionsCategory.ID)
+	end
+	return false
+end
+
+-- The minimap icon: left click opens/closes the window, right click the Settings tab, Ctrl+left click hides it
+-- (Settings or /pf minimap bring it back), drag moves it round the minimap.
+local minimapButton
+local function placeMinimapButton()
+	local angle = math.rad(tonumber(db.ui.minimapAngle) or 200)
+	local radius = (Minimap:GetWidth() or 140) / 2 + 6
+	minimapButton:ClearAllPoints()
+	minimapButton:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+end
+
+function UI.setMinimapShown(on)
+	db.ui.minimapHidden = (not on) and true or nil
+	if minimapButton then minimapButton:SetShown(on and true or false) end
+end
+
+local function buildMinimapButton()
+	if not Minimap then return end
+	local b = CreateFrame("Button", "PortalForeverMinimapButton", Minimap)
+	minimapButton = b
+	b:SetSize(31, 31)
+	b:SetFrameStrata("MEDIUM")
+	b:SetFrameLevel(8)
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b:RegisterForDrag("LeftButton")
+	b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+	local icon = b:CreateTexture(nil, "BACKGROUND")
+	icon:SetTexture(ns.LOGO)
+	icon:SetSize(21, 21)
+	icon:SetPoint("CENTER")
+	local ring = b:CreateTexture(nil, "OVERLAY")
+	ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	ring:SetSize(53, 53)
+	ring:SetPoint("TOPLEFT")
+	local function follow()
+		local mx, my = Minimap:GetCenter()
+		local cx, cy = GetCursorPosition()
+		local scale = Minimap:GetEffectiveScale()
+		db.ui.minimapAngle = math.deg(math.atan2(cy / scale - my, cx / scale - mx))
+		placeMinimapButton()
+	end
+	b:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", follow) end)
+	b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+	b:SetScript("OnClick", function(_, mouse)
+		if mouse == "LeftButton" and IsControlKeyDown and IsControlKeyDown() then
+			hideTip()
+			UI.setMinimapShown(false)
+			Core.changed()
+			ns.Print(L("Minimap simgesi gizlendi. Geri getirmek için: /pf minimap ya da Ayarlar sekmesi.",
+				"Minimap icon hidden. To bring it back: /pf minimap or the Settings tab."))
+		elseif mouse == "RightButton" then
+			UI.showSettings()
+		else
+			UI.toggle()
+		end
+	end)
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		GameTooltip:AddLine("Portal Forever", 1, 0.82, 0)
+		tipLine(L("Sol tık: pencereyi aç/kapat", "Left click: open/close the window"), 1, 1, 1)
+		tipLine(L("Sağ tık: ayarlar", "Right click: settings"), 1, 1, 1)
+		tipLine(L("Ctrl + sol tık: simgeyi gizle", "Ctrl + left click: hide the icon"), 1, 1, 1)
+		tipLine(L("Sürükle: simgeyi taşı", "Drag: move the icon"), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", hideTip)
+	placeMinimapButton()
+	b:SetShown(not db.ui.minimapHidden)
+end
+
+function UI.init(savedDb)
+	db = savedDb
+	Core = ns.Core
+	buildPortalKeys()
+	buildBar()
+	buildMain()
+	buildOptionsPanel()
+	buildMinimapButton()
+	applyCombatHide()
+	UI.applyAction()
+end
+
+function PortalForever_Toggle() UI.toggle() end
+function PortalForever_OnAddonCompartmentClick() UI.toggle() end

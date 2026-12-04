@@ -4,10 +4,18 @@
 
 [English](README.md) | **Türkçe**
 
-**WoW Forever** (istemci 1.60, arayüz 16001) ve **WoW Classic Era** (1.15, arayüz 11509) için büyücü dükkânı. Portal Forever şehir sohbetinde portal, su, yemek
+World of Warcraft için büyücü dükkânı. Portal Forever şehir sohbetinde portal, su, yemek
 ya da kutu açma isteyenleri yakalar. Onları davet eder, fısıldar ve trade penceresini doldurur. Her tipi kaydeder.
 Tek bir buton (ya da tek bir tuş) her zaman sıradaki işi yapar: doğru portalı açar, büyüyle su ve yemek yapar,
 trade açar ya da scroll kullanır.
+
+**Üç oyunla da uyumlu:**
+
+| Oyun | İstemci | İndirilecek dosya |
+|---|---|---|
+| **WoW Forever** | 1.60 (arayüz 16001) | `PortalForever-<sürüm>.zip` |
+| **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
+| **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>-retail.zip`, bkz. [Retail](#retail-midnight) |
 
 Sürüm 0.4.7. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
@@ -28,7 +36,8 @@ Sürüm 0.4.7. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
 11. [Mesaj şablonları](#mesaj-şablonları)
 12. [Oyunun izin vermedikleri](#oyunun-izin-vermedikleri)
 13. [Sorun giderme](#sorun-giderme)
-14. [Geliştiriciler için](#geliştiriciler-için)
+14. [Retail (Midnight)](#retail-midnight)
+15. [Geliştiriciler için](#geliştiriciler-için)
 
 ---
 
@@ -66,7 +75,8 @@ Sürüm 0.4.7. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
 ## Kurulum
 
 1. İçinde `PortalForever.toc` olan `PortalForever` klasörünü
-   `World of Warcraft\_forever_\Interface\AddOns\` içine kopyalayın.
+   `World of Warcraft\_forever_\Interface\AddOns\` (WoW Forever), `_classic_era_\Interface\AddOns\` (Classic Era)
+   ya da `_retail_\Interface\AddOns\` (retail, `-retail` zip'inden) içine kopyalayın.
 2. Oyunu açın; açıksa kapatıp yeniden açın. Oyun yeni dosyaları (logo dahil) sadece açılışta bulur, ilk kurulumda
    `/reload` yetmez.
 3. Karakter ekranında AddOns altında **Portal Forever**'ın işaretli olduğundan emin olun.
@@ -481,12 +491,38 @@ Bunlar addonun değil, oyunun kurallarıdır:
 
 ---
 
+## Retail (Midnight)
+
+Retail World of Warcraft için Portal Forever'ın ayrı bir derlemesi var, aynı addondan yapılır:
+`PortalForever-<sürüm>-retail.zip` dosyası, burada `retail/PortalForever` klasörü. Adı, penceresi, çubuğu,
+komutları (`/pf`) ve ayarları aynıdır. Oyun farklı olduğu için farklı olanlar:
+
+- **Bütün retail portalları**: Silvermoon City, Dornogal, Valdrakken, Oribos, iki Dalaran, Boralus / Dazar'alor,
+  Shattrath, Stormshield / Warspear, Vale of Eternal Blossoms, Tol Barad, Theramore / Stonard ve eski başkentler.
+  Sadece büyücünüzün bildiği portallara buton çıkar (çoğu portal eğitmeninden öğrenilir); çubuğun altında satırlar
+  halinde, en kalabalık şehirler önce. Hiç portal bilmeyen büyücü hepsini gri görür.
+- **Su ve yemek yerine Mana Bun**: retail'de tek bir Conjure Refreshment büyüsü var. "water", "food", "table" ve
+  "mana buns" isteklerinin hepsi Mana Bun isteği sayılır. Büyük tip hediyesi 20 altın ve üstüne bir stack Mana Bun.
+- **Rune of Portals, kutu açma ve mahsur oyuncu servisi yok**: retail portalları reagent istemez, scroll'lar WoW
+  Forever eşyalarıdır.
+- **Reklam Trade (Services) kanalına gider**; şehirlerde hizmet reklamı için olan kanal.
+- **Midnight sohbet kuralları**: boss savaşında, Mythic+'da ve PvP'de oyun sohbeti addonlardan gizler; o sırada
+  istekler görülmez.
+- `/pf spells` her portal için oyunun "biliniyor mu" cevabını gösterir; gri kalan buton için.
+
+<p align="center"><img src="media/retail_bar.png" alt="Retail'de çubuk: sıradaki iş, portal ve Mana Bun butonları, reklam borazanı"></p>
+<p align="center"><img src="media/retail_sales.png" width="640" alt="Retail Satış sekmesi"></p>
+<p align="center"><img src="media/retail_settings.png" width="640" alt="Retail Ayarlar sekmesi"></p>
+<p align="center"><img src="media/retail_messages.png" width="640" alt="Retail Mesajlar sekmesi"></p>
+
 ## Geliştiriciler için
 
 ### Dosyalar
 
 ```
-PortalForever/              addon (bu klasör Interface\AddOns içine gider)
+PortalForever/              WoW Forever ve Classic Era addonu (bu klasör Interface\AddOns içine gider)
+retail/PortalForever/       retail WoW addonu (aynı ad; Mana Bun, retail portalları)
+retail/test/                onun testleri (npm install; npm test)
   PortalForever.toc         arayüz 16001 ve 11509, kayıtlı değişken PortalForeverDB
   Bindings.xml              tuş atamaları
   Data.lua                  şehirler, büyü ve eşya ID'leri, varsayılanlar, yazı yardımcısı (ns.T)

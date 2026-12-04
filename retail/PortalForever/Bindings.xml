@@ -1,0 +1,61 @@
+<Bindings>
+	<Binding name="CLICK PortalForeverActionButton:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="PORTALFOREVER_TOGGLE" category="BINDING_HEADER_PORTALFOREVER">
+		PortalForever_Toggle()
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_SMC:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_DOR:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_VAL:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_SW:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_OG:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_ORI:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_CRA:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_DLN:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_DAL:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_IF:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_DN:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_EXO:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_UC:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_TB:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_SMB:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_BOR:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_DAZ:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_SHA:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_SHH:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_SSH:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_WSP:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_VEA:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_VEH:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_TBA:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_TBH:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_THE:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+	<Binding name="CLICK PortalForeverPortal_STO:LeftButton" category="BINDING_HEADER_PORTALFOREVER">
+	</Binding>
+</Bindings>

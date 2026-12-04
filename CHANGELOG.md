@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Retail WoW (Midnight 12.x) support:** a retail build of Portal Forever (`PortalForever-<version>-retail.zip`),
+  same name, window and `/pf` commands. Every retail portal (only the ones you know get a button, in rows), Mana
+  Buns in place of water and food, adverts to Trade (Services), and the Midnight chat rules respected. No Rune of
+  Portals, lockboxes or stuck-player service there. `/pf spells` shows what the game says about each portal.
+
 ## 0.4.7
 
 - Messages tab: the labels no longer overlap the boxes. Each label now sits left of its box, and the longer
