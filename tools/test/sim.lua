@@ -205,6 +205,23 @@ Core.handleRequest("Can", P.parse("water and port to og pls", true, Core.knownDe
 print("  water still taken: " .. #Core.queue .. " portal=" .. tostring(Core.queue[1] and Core.queue[1].portal))
 Core.advertise()
 runes = 21; Core.checkRunes()
+-- a mage below level 40 knows no portal: 0 runes brings no warning and does not stop the advert
+do
+	local said = {}
+	local addMessage = DEFAULT_CHAT_FRAME.AddMessage
+	DEFAULT_CHAT_FRAME.AddMessage = function(self, m) said[#said + 1] = m; addMessage(self, m) end
+	local knownBefore = IsSpellKnown
+	IsSpellKnown = function(id) return id == 10140 or id == 28612 end -- conjure only
+	runes = 0; Core.checkRunes()
+	Core.advertise()
+	local warned = false
+	for _, m in ipairs(said) do if m:find("Rune of Portals") then warned = true end end
+	print("  no portals known: rune warning=" .. tostring(warned) .. "  advert cities: " .. Core.destList())
+	if warned then error("runes: no warning for a mage who knows no portal") end
+	IsSpellKnown = knownBefore
+	DEFAULT_CHAT_FRAME.AddMessage = addMessage
+	runes = 21; Core.checkRunes()
+end
 -- the small bar: minimize leaves only the icon, a click on it brings the bar back, not in combat
 local bar = _G.PortalForeverBar
 ns.UI.setMini(true)

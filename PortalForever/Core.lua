@@ -348,7 +348,8 @@ function Core.checkRunes()
 	if not db or not runesReady then return end -- the bags read empty for a moment at login
 	local n = Core.runeCount()
 	local free = n == 0 and Core.reagentFree()
-	local selling = db.enabled and db.sellPortals
+	-- a mage who knows no portal yet (below level 40) sells none: no rune warnings for them
+	local selling = db.enabled and db.sellPortals and #select(2, Core.knownDests()) > 0
 	if n == 0 and free then
 		if lastFree ~= true and selling then
 			local msg = L("Rune of Portals yok ama portallar rün istemiyor (Reagent Economy): portal satışı sürüyor.",
@@ -415,7 +416,7 @@ end
 function Core.destList(full, all)
 	local out = {}
 	for _, code in ipairs(Core.offerDests(all)) do out[#out + 1] = full and ns.DEST[code].name or ns.DEST[code].short end
-	if #out == 0 then return "SW / IF / Darn" end
+	if #out == 0 then return L("(henüz portal öğrenilmedi)", "(no portals learned yet)") end
 	return table.concat(out, " / ")
 end
 
@@ -1652,7 +1653,7 @@ function Core.advertise(remote)
 		Print(string.format(L("Reklamı tekrar yapmak için %d sn bekle.", "Wait %d s before sending the advert again."), 30 - math.floor(now() - lastAd)))
 		return
 	end
-	if db.sellPortals and not Core.portalReady() then
+	if db.sellPortals and not Core.portalReady() and #select(2, Core.knownDests()) > 0 then
 		Print("|cffff4040" .. L("Rune of Portals bitti: reklam gönderilmedi (portal satıyor). Rune al ya da Ayarlar'da Portal'ı kapat.",
 			"Out of Rune of Portals: advert not sent (it sells portals). Buy runes or turn Portal off in Settings.") .. "|r")
 		return
