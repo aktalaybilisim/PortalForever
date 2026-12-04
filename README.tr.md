@@ -511,9 +511,6 @@ komutları (`/pf`) ve ayarları aynıdır. Oyun farklı olduğu için farklı ol
 - `/pf spells` her portal için oyunun "biliniyor mu" cevabını gösterir; gri kalan buton için.
 
 <p align="center"><img src="media/retail_bar.png" alt="Retail'de çubuk: sıradaki iş, portal ve Mana Bun butonları, reklam borazanı"></p>
-<p align="center"><img src="media/retail_sales.png" width="640" alt="Retail Satış sekmesi"></p>
-<p align="center"><img src="media/retail_settings.png" width="640" alt="Retail Ayarlar sekmesi"></p>
-<p align="center"><img src="media/retail_messages.png" width="640" alt="Retail Mesajlar sekmesi"></p>
 
 ## Geliştiriciler için
 

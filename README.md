@@ -517,9 +517,6 @@ the commands (`/pf`) and the settings are the same. What is different, because t
 - `/pf spells` shows what the game says about each portal being known, for a button that stays grey.
 
 <p align="center"><img src="media/retail_bar.png" alt="The bar in retail: the next action, the portal and Mana Bun buttons and the advert horn"></p>
-<p align="center"><img src="media/retail_sales.png" width="640" alt="Retail Sales tab"></p>
-<p align="center"><img src="media/retail_settings.png" width="640" alt="Retail Settings tab"></p>
-<p align="center"><img src="media/retail_messages.png" width="640" alt="Retail Messages tab"></p>
 
 ## For developers
 
