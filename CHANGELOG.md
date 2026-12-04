@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - **Retail WoW (Midnight 12.x) support:** a retail build of Portal Forever (`PortalForever-<version>-retail.zip`),
   same name, window and `/pf` commands. Every retail portal (only the ones you know get a button, in rows), Mana

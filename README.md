@@ -16,7 +16,7 @@ trade or use a scroll.
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
 | **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>-retail.zip`, see [Retail](#retail-midnight) |
 
-Version 0.4.7. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.0. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
