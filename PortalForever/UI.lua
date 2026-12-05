@@ -457,7 +457,9 @@ local function refreshSpells()
 			b.count:SetText(tostring(s.kind == "water" and water or food))
 		end
 		b.icon:SetDesaturated(left == nil)
-		b:SetAlpha(b.here and 0.35 or 1)
+		-- only when it changes: the buttons are secure, and in combat the game may refuse calls on them
+		local alpha = b.here and 0.35 or 1
+		if b.alpha ~= alpha then b.alpha = alpha; b:SetAlpha(alpha) end
 		local sig = tostring(left) .. ":" .. tostring(right)
 		if not combat and b.sig ~= sig then
 			local leftName, rightName = left and Core.spellName(left), right and Core.spellName(right)
@@ -1009,6 +1011,12 @@ function UI.setMini(on, quiet)
 	if on then bar:SetSize(80, 80) else bar:SetSize(bar.fullW, bar.fullH) end
 	if not quiet then Core.log(on and L("Çubuk küçültüldü", "Bar minimized") or L("Çubuk açıldı", "Bar opened")) end
 	hideTip()
+end
+
+-- What the one-key button does now, for the log line of a blocked call.
+function UI.actionText()
+	local a = currentAction
+	return a and (tostring(a.kind) .. " - " .. tostring(a.text)) or "-"
 end
 
 -- Sets the one-key buttons to the next action. Attributes cannot change in combat: then it is done after combat

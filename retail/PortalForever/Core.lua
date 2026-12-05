@@ -472,14 +472,21 @@ function Core.zoneOf(unit)
 	return ok and type(info) == "table" and info.name or nil
 end
 
+-- CheckInteractDistance on a group member: the game blocks it in combat (since 10.2.0, friendly units), which shows
+-- as ADDON_ACTION_BLOCKED UNKNOWN() once a second from the ticker. In combat it is not called: nil, unknown.
+local function interactDistance(unit, index)
+	if not (unit and CheckInteractDistance) then return nil end
+	if InCombatLockdown and InCombatLockdown() then return nil end
+	local ok, near = pcall(CheckInteractDistance, unit, index)
+	if not ok or (issecretvalue and issecretvalue(near)) then return nil end
+	return near
+end
+
 -- Is this customer next to us (within about 28 yards), or at least in our zone?
 function Core.isNear(e)
 	local unit = e and e.unit
 	if not (unit and UnitExists and UnitExists(unit)) then return false end
-	if CheckInteractDistance then
-		local ok, near = pcall(CheckInteractDistance, unit, 4)
-		if ok and near then return true end
-	end
+	if interactDistance(unit, 4) then return true end
 	local mine, theirs = unitMap("player"), unitMap(unit)
 	return mine ~= nil and mine == theirs
 end
@@ -813,9 +820,9 @@ function Core.openTrade(e, quiet)
 		if not quiet then Print(tostring(e.short) .. L(" grupta değil, trade açılamadı.", " is not in the group, trade not opened.")) end
 		return false
 	end
-	if CheckInteractDistance then
-		local ok, near = pcall(CheckInteractDistance, unit, 2)
-		if ok and not near then
+	do
+		local near = interactDistance(unit, 2)
+		if near == false then
 			if not quiet then Print(tostring(e.short) .. L(" trade için çok uzakta.", " is too far away to trade.")) end
 			return false
 		end
@@ -845,9 +852,8 @@ end
 -- Close enough to trade (about 11 yards)? Unknown counts as close.
 local function inTradeRange(e)
 	local unit = e.unit or Core.unitFor(e)
-	if not (unit and CheckInteractDistance) then return true end
-	local ok, near = pcall(CheckInteractDistance, unit, 2)
-	if not ok or near == nil then return true end
+	local near = interactDistance(unit, 2)
+	if near == nil then return true end
 	return near and true or false
 end
 Core.inTradeRange = inTradeRange
@@ -1668,7 +1674,10 @@ local function closeQuietWhispers()
 	local typing = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
 	for _, frameName in ipairs(CHAT_FRAMES) do
 		local f = _G[frameName]
-		if f and f.isTemporary and (f.chatType == "WHISPER" or f.chatType == "BN_WHISPER") and f:IsShown() then
+		local secret = f and issecretvalue and (issecretvalue(f.chatType) or issecretvalue(f.chatTarget))
+		if secret then
+			-- chat lockdown: the tab cannot be read now; it is looked at again after it
+		elseif f and f.isTemporary and (f.chatType == "WHISPER" or f.chatType == "BN_WHISPER") and f:IsShown() then
 			tabSeen[f] = tabSeen[f] or t
 			local target = type(f.chatTarget) == "string" and f.chatTarget:lower() or ""
 			local last = math.max(lastWhisper[target] or 0, tabSeen[f])
@@ -1678,7 +1687,7 @@ local function closeQuietWhispers()
 				log(L("Fısıltı sekmesi kapat: FCF_Close ", "Close whisper tab: FCF_Close ") .. target)
 				pcall(FCF_Close, f)
 			end
-		elseif f then
+		elseif f and not secret then
 			tabSeen[f] = nil
 		end
 	end
@@ -1746,15 +1755,19 @@ local function on(event, fn)
 	pcall(frame.RegisterEvent, frame, event)
 end
 
+-- Midnight's chat lockdown (combat, boss encounter, Mythic+, PvP match): chat text, names and system messages arrive
+-- as secret values that addon code may not compare, match or index. An event with any secret argument is skipped.
+local function hasSecret(...)
+	if not issecretvalue then return false end
+	for i = 1, select("#", ...) do
+		if issecretvalue((select(i, ...))) then return true end
+	end
+	return false
+end
+
 frame:SetScript("OnEvent", function(_, event, ...)
 	local fn = handlers[event]
-	if not fn then return end
-	-- Midnight's chat lockdown (boss encounter, Mythic+, PvP match): chat text and names arrive as secret values that
-	-- addon code may not read. Such lines are skipped.
-	if issecretvalue and event:find("^CHAT_MSG") then
-		local text, sender = ...
-		if issecretvalue(text) or issecretvalue(sender) then return end
-	end
+	if not fn or hasSecret(...) then return end
 	local ok, err = pcall(fn, ...)
 	if not ok then Print(L("Hata (", "Error (") .. event .. "): " .. tostring(err)) end
 end)
@@ -1815,15 +1828,28 @@ local function start()
 	on("CHAT_MSG_RAID_LEADER", groupChat)
 	on("CHAT_MSG_SYSTEM", onSystem)
 	on("GROUP_ROSTER_UPDATE", Core.onRoster)
-	-- the game stopped one of our calls: say which one in chat, so it can be fixed (the game's window does not say)
-	-- with the last log lines before it, which say what the addon was doing
+	-- the game stopped one of our calls: every one goes to the log with the combat state and what the one-key button
+	-- was set to; chat says it at most every 30 seconds (it can repeat every second)
+	local lastBlockedSay = -1000
 	local function blocked(event, addon, fn)
 		if addon ~= ADDON then return end
 		local before = {}
 		for i = math.max(1, #(db.log or {}) - 3), #(db.log or {}) do before[#before + 1] = db.log[i] end
-		log(L("ENGELLENDİ (", "BLOCKED (") .. event .. "): " .. tostring(fn))
+		local combat = InCombatLockdown and InCombatLockdown()
+		local action = ns.UI and ns.UI.actionText and ns.UI.actionText() or "-"
+		log(L("ENGELLENDİ (", "BLOCKED (") .. event .. "): " .. tostring(fn)
+			.. L(" [savaş: ", " [combat: ") .. (combat and L("evet", "yes") or L("hayır", "no"))
+			.. L(", tuş: ", ", key: ") .. action .. "]")
+		if debugstack then
+			local ok, stack = pcall(debugstack, 2, 6, 0)
+			if ok and type(stack) == "string" then log("  " .. stack:gsub("\n", " | ")) end
+		end
+		if combat then return end -- in combat only the log (it can repeat every second); chat says it out of combat
+		if now() - lastBlockedSay < 30 then return end
+		lastBlockedSay = now()
 		Print(L("Oyun şu işlemi engelledi: ", "The game blocked this call: ") .. tostring(fn)
-			.. L(" (bu satırların ekran görüntüsünü at). Hemen önce:", " (send a screenshot of these lines). Just before:"))
+			.. L(" (bu satırların ekran görüntüsünü at; tekrarlar /pf log içinde). Hemen önce:",
+				" (send a screenshot of these lines; repeats go to /pf log). Just before:"))
 		for _, line in ipairs(before) do Print("  " .. line) end
 	end
 	on("ADDON_ACTION_FORBIDDEN", function(...) blocked("FORBIDDEN", ...) end)

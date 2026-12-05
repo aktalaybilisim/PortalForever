@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Blocked calls in combat fixed:** the once-a-second range check on group members (`CheckInteractDistance`),
+  which the game blocks in combat, is no longer made in combat. That was the "The game blocked this call: UNKNOWN()"
+  line repeating every second while fighting in a group.
+- Chat lockdown (combat, instances): events whose text or names come as secret values are skipped in both builds,
+  and whisper tabs are not touched while their target is secret.
+- A blocked call is logged with the combat state, what the one-key button was set to and the call stack; chat says
+  it at most every 30 seconds and never in combat.
+- The spell buttons' transparency is set only when it changes.
+
 ## 0.5.1
 
 - **Bar tab** (both builds): size the bar from 50% to 150%, lock its position, move it back to the screen center,

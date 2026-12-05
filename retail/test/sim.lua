@@ -465,3 +465,38 @@ do
 	db.hideInCombat = true; ns.UI.refresh()
 	if drivers[#drivers].cond ~= "[combat] hide; show" then error("combat hide: turning it on again should set the driver") end
 end
+-- chat lockdown: text and names come as secret values; an event carrying one is skipped, not read (reading one is
+-- blocked by the game)
+do
+	local SECRET = setmetatable({}, { __index = function() error("secret value indexed") end })
+	local before = issecretvalue
+	issecretvalue = function(v) return v == SECRET end
+	local errors = 0
+	local add = DEFAULT_CHAT_FRAME.AddMessage
+	DEFAULT_CHAT_FRAME.AddMessage = function(self, m) if tostring(m):find("Error") then errors = errors + 1 end return add(self, m) end
+	handlers.frame._OnEvent(nil, "CHAT_MSG_SYSTEM", SECRET)
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", SECRET, SECRET)
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER_INFORM", "hi", SECRET)
+	handlers.frame._OnEvent(nil, "CHAT_MSG_CHANNEL", SECRET, "Ali", "", "2. Trade - City", "", "", 0, 2, "Trade")
+	DEFAULT_CHAT_FRAME.AddMessage = add
+	issecretvalue = before
+	print("  secret chat: errors=" .. errors)
+	if errors > 0 then error("secret: an event with a secret value should be skipped") end
+end
+-- range checks: CheckInteractDistance on a group member is blocked in combat, so it is never called then
+do
+	local calls = 0
+	local before = CheckInteractDistance
+	CheckInteractDistance = function() calls = calls + 1 return true end
+	InCombatLockdown = function() return true end
+	local near = Core.isNear({ unit = "party1" })
+	local trade = Core.inTradeRange({ unit = "party1" })
+	for _ = 1, 3 do handlers.tick() end
+	InCombatLockdown = function() return false end
+	print("  range in combat: calls=" .. calls .. " trade=" .. tostring(trade))
+	if calls ~= 0 then error("range: CheckInteractDistance called in combat") end
+	if trade ~= true then error("range: unknown range should count as close for the trade") end
+	Core.inTradeRange({ unit = "party1" })
+	if calls ~= 1 then error("range: out of combat the range should be checked") end
+	CheckInteractDistance = before
+end

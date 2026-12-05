@@ -3,9 +3,20 @@ local dir = "%DIR%"
 local clock = 1000
 local handlers, sent, timers = {}, {}, {}
 
-local function frameStub()
-	local f = {}
-	return setmetatable(f, { __index = function(_, k)
+-- What the game blocks in combat: moving, sizing, showing, hiding or changing attributes of a secure frame or any
+-- frame holding one. Every such call made in combat is recorded here (combatCalls), so a scenario can check it.
+local combatCalls = {}
+local GUARDED = { Show = true, Hide = true, SetShown = true, SetPoint = true, ClearAllPoints = true, SetSize = true,
+	SetWidth = true, SetHeight = true, SetScale = true, SetAttribute = true, SetParent = true, SetAllPoints = true,
+	StartMoving = true, StopMovingOrSizing = true, EnableMouse = true, SetFrameLevel = true, SetFrameStrata = true,
+	RegisterForClicks = true, SetAlpha = true }
+local function guard(self, k)
+	if GUARDED[k] and self._protected and InCombatLockdown and InCombatLockdown() then
+		combatCalls[#combatCalls + 1] = (self._name or "frame") .. ":" .. k .. "\n" .. debug.traceback("", 3)
+	end
+end
+local frameStub
+local function method(k)
 		if k == "SetScript" then return function(self, name, fn) self["_" .. name] = fn end end
 		if k == "GetFrameLevel" then return function() return 1 end end
 		if k == "CreateTexture" or k == "CreateFontString" then return function() return frameStub() end end
@@ -25,6 +36,13 @@ local function frameStub()
 		if k == "Text" or k == "TabSystem" then return nil end -- template fields, not methods
 		if not k:match("^%u") then return nil end
 		return function() end
+end
+frameStub = function()
+	local f = {}
+	return setmetatable(f, { __index = function(_, k)
+		local fn = method(k)
+		if type(fn) ~= "function" or not GUARDED[k] then return fn end
+		return function(self, ...) guard(self, k) return fn(self, ...) end
 	end })
 end
 
@@ -33,9 +51,20 @@ local runes = 21
 GetItemCount = function(id) if id == 17032 then return runes end return 0 end
 time = os.time
 date = os.date
-CreateFrame = function(_, name, parent) local f = frameStub(); f._parent = parent; if not handlers.frame then handlers.frame = f end; if name then _G[name] = f end; return f end
 CreateFont = function() return frameStub() end
 UIParent = frameStub()
+CreateFrame = function(_, name, parent, template)
+	local f = frameStub()
+	f._parent, f._name = parent, name
+	if not handlers.frame then handlers.frame = f end
+	if name then _G[name] = f end
+	-- a secure frame and every frame that holds it are protected in combat
+	if type(template) == "string" and template:find("Secure") then
+		local p = f
+		while p and p ~= UIParent do rawset(p, "_protected", true); p = rawget(p, "_parent") end
+	end
+	return f
+end
 local drivers = {}
 RegisterStateDriver = function(f, kind, cond) drivers[#drivers + 1] = { f = f, kind = kind, cond = cond } end
 UnregisterStateDriver = function(f, kind) drivers[#drivers + 1] = { f = f, kind = kind, cond = false } end
@@ -294,6 +323,27 @@ do
 	SlashCmdList.PORTALFOREVER("bar reset")
 	if db.ui.bar ~= nil then error("bar: reset should forget the saved position") end
 end
+-- WoW Forever in combat or an instance: chat comes as secret values, which the addon must not touch
+do
+	Core.clear()
+	local before, printed = #sent, 0
+	local realPrint = print
+	local secrets = { ["how much? "] = true, ["Gizli"] = true }
+	issecretvalue = function(v) return secrets[v] == true end
+	local chat = DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage
+	if chat then DEFAULT_CHAT_FRAME.AddMessage = function(self, s, ...) printed = printed + 1; return chat(self, s, ...) end end
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "how much? ", "Gizli")
+	handlers.frame._OnEvent(nil, "CHAT_MSG_PARTY", "how much? ", "Gizli")
+	handlers.frame._OnEvent(nil, "CHAT_MSG_SYSTEM", "how much? ")
+	for _, f in ipairs(timers) do pcall(f) end
+	if chat then DEFAULT_CHAT_FRAME.AddMessage = chat end
+	issecretvalue = nil
+	realPrint("  secret chat: queue " .. #Core.queue .. ", sent " .. (#sent - before) .. ", chat lines " .. printed)
+	if #Core.queue ~= 0 or #sent ~= before or printed ~= 0 then
+		error("secret chat: an event with a secret value should be skipped (no entry, no answer, no error line)")
+	end
+end
+
 -- a whisper that only asks the price gets the price message, once a minute
 Core.clear()
 local before = #sent
@@ -514,4 +564,64 @@ do
 	if last.cond ~= false or not holder._shown then error("combat hide: turning it off should remove the driver") end
 	db.hideInCombat = true; ns.UI.refresh()
 	if drivers[#drivers].cond ~= "[combat] hide; show" then error("combat hide: turning it on again should set the driver") end
+end
+-- in combat nothing may move, size, show, hide or set attributes on a secure frame or a frame holding one (the
+-- game blocks it: ADDON_ACTION_BLOCKED UNKNOWN()). Ticks and refreshes in combat with the bar shown, hidden by its
+-- X, minimized, and with the main window open.
+do
+	local function round(label)
+		for i = #combatCalls, 1, -1 do combatCalls[i] = nil end
+		InCombatLockdown = function() return true end
+		for _ = 1, 3 do handlers.tick(); ns.UI.refresh(); clock = clock + 1 end
+		InCombatLockdown = function() return false end
+		print("  combat (" .. label .. "): " .. #combatCalls .. " blocked calls")
+		if #combatCalls > 0 then error("combat: blocked call while " .. label .. ": " .. combatCalls[1]) end
+	end
+	db.enabled = true
+	round("bar shown")
+	db.ui.barHidden = true; ns.UI.refresh()
+	round("bar hidden by X")
+	db.ui.barHidden = nil; ns.UI.setMini(true)
+	round("bar minimized")
+	ns.UI.setMini(false)
+	local main = _G.PortalForeverMain
+	main:Show(); for i = 1, 7 do main.pages[i]._shown = true end
+	round("window open")
+	for i = 1, 7 do main.pages[i]._shown = false end
+	main:Hide()
+end
+-- chat lockdown: text and names come as secret values; an event carrying one is skipped, not read (reading one is
+-- blocked by the game)
+do
+	local SECRET = setmetatable({}, { __index = function() error("secret value indexed") end })
+	local before = issecretvalue
+	issecretvalue = function(v) return v == SECRET end
+	local errors = 0
+	local add = DEFAULT_CHAT_FRAME.AddMessage
+	DEFAULT_CHAT_FRAME.AddMessage = function(self, m) if tostring(m):find("Error") then errors = errors + 1 end return add(self, m) end
+	handlers.frame._OnEvent(nil, "CHAT_MSG_SYSTEM", SECRET)
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", SECRET, SECRET)
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER_INFORM", "hi", SECRET)
+	handlers.frame._OnEvent(nil, "CHAT_MSG_CHANNEL", SECRET, "Ali", "", "2. Trade - City", "", "", 0, 2, "Trade")
+	DEFAULT_CHAT_FRAME.AddMessage = add
+	issecretvalue = before
+	print("  secret chat: errors=" .. errors)
+	if errors > 0 then error("secret: an event with a secret value should be skipped") end
+end
+-- range checks: CheckInteractDistance on a group member is blocked in combat, so it is never called then
+do
+	local calls = 0
+	local before = CheckInteractDistance
+	CheckInteractDistance = function() calls = calls + 1 return true end
+	InCombatLockdown = function() return true end
+	local near = Core.isNear({ unit = "party1" })
+	local trade = Core.inTradeRange({ unit = "party1" })
+	for _ = 1, 3 do handlers.tick() end
+	InCombatLockdown = function() return false end
+	print("  range in combat: calls=" .. calls .. " trade=" .. tostring(trade))
+	if calls ~= 0 then error("range: CheckInteractDistance called in combat") end
+	if trade ~= true then error("range: unknown range should count as close for the trade") end
+	Core.inTradeRange({ unit = "party1" })
+	if calls ~= 1 then error("range: out of combat the range should be checked") end
+	CheckInteractDistance = before
 end
