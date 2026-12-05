@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+- **Bar tab** (both builds): size the bar from 50% to 150%, lock its position, move it back to the screen center,
+  line the buttons under the panel up left, center or right (center is the new default), and choose how many
+  buttons go in a row. Also from chat: `/pf bar lock | scale 50-150 | left | center | right | reset`.
+
 ## 0.5.0
 
 - **Retail WoW (Midnight 12.x) support:** a retail build of Portal Forever (`PortalForever-<version>-retail.zip`),

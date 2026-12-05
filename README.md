@@ -16,7 +16,7 @@ trade or use a scroll.
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
 | **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>-retail.zip`, see [Retail](#retail-midnight) |
 
-Version 0.5.0. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.1. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -328,6 +328,10 @@ The same bar on **WoW Classic Era**, on a level 1 mage: no portal or conjure spe
   - The horn: left click sends the normal advert, right click sends the stuck-player advert. Its frame turns red
     when an advert is due.
 - Drag the bar to move it. Right-click it to open the main window.
+- Too big, or in the way? The **Bar** tab of the main window sets its **size** (50% to 150%), **locks** its
+  position so a stray drag cannot move it, moves it back to the screen center, lines the buttons under the panel
+  up **left, center or right**, and sets **how many buttons go in a row** (fewer makes the bar narrower). The
+  same from chat: `/pf bar lock`, `/pf bar scale 80`, `/pf bar center`, `/pf bar reset`.
 
 ## The main window
 
@@ -371,6 +375,7 @@ The pictures show the English interface (the Turkish one has the same layout); p
 | **History** | The last 14 days (customers, portals, water, food, earnings), the last 18 tips and a reset button. |
 | **Settings** | Automatic actions, removal delay, what you sell, lockbox level, look, channels to listen to, the ignore list and the blacklist, on-screen alerts, whisper tabs, and the mark over your head with its eight icons to pick from. |
 | **Messages** | Every whisper template, with the list of `{tokens}`. |
+| **Bar** | The bar's size, position lock, move to center, the alignment of the buttons under the panel (left, center, right), buttons in a row, and the small (icon only) bar. |
 
 ---
 
@@ -404,6 +409,7 @@ There are two adverts:
 | `/pf ad` | Send the advert |
 | `/pf ad2` | Send the stuck-player advert |
 | `/pf bar` | Hide or show the bar |
+| `/pf bar lock` / `scale 50-150` / `left` / `center` / `right` / `reset` | Lock or unlock the bar, size it, line up its buttons, move it back to the screen center |
 | `/pf minimap` | Hide or show the minimap icon (Ctrl + left click on the icon hides it too) |
 | `/pf stats` | Earnings and portal count; `/pf stats reset` clears them |
 | `/pf config` | Open the Settings tab |

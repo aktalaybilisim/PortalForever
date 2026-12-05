@@ -1997,6 +1997,8 @@ local function helpLines()
 		L("/pf ad2  mahsur oyuncu reklamını gönder (hearthstone'u olmayana scroll ile gidersin)",
 			"/pf ad2  send the stuck player advert (you go to someone without a hearthstone with the scroll)"),
 		L("/pf bar  tek tuş çubuğunu gizle / göster", "/pf bar  hide / show the one-key bar"),
+		L("/pf bar lock | scale 50-150 | left | center | right | reset  çubuğu kilitle, boyutlandır, hizala, ortala",
+			"/pf bar lock | scale 50-150 | left | center | right | reset  lock, size, align or re-center the bar"),
 		L("/pf minimap  minimap simgesini gizle / göster (Ctrl + sol tık da gizler)",
 			"/pf minimap  hide / show the minimap icon (Ctrl + left click hides it too)"),
 		L("/pf stats [reset]  kazanç ve portal sayısı", "/pf stats [reset]  earnings and portal count"),
@@ -2016,6 +2018,38 @@ local function helpLines()
 	}
 end
 
+-- /pf bar lock | unlock | scale <50-150> | left | center | right | reset: the Bar tab's settings from chat
+local function barCommand(rest)
+	local UI = ns.UI
+	local word, arg = rest:lower():match("^(%S+)%s*(.-)$")
+	if word == "lock" or word == "unlock" then
+		if word == "lock" then db.ui.barLocked = not db.ui.barLocked or nil else db.ui.barLocked = nil end
+		Print(db.ui.barLocked and L("Çubuğun konumu kilitlendi.", "Bar position locked.")
+			or L("Çubuğun kilidi açıldı, sürükleyerek taşınabilir.", "Bar unlocked: drag it to move."))
+	elseif word == "scale" or word == "size" then
+		local function pct()
+			local v = math.floor((tonumber(db.ui.barScale) or 1) * 100 + 0.5)
+			return L("%" .. v, v .. "%")
+		end
+		local n = tonumber((arg or ""):match("%d+"))
+		if not n then
+			Print(L("Kullanım: /pf bar scale 50-150 (şu an ", "Usage: /pf bar scale 50-150 (now ") .. pct() .. ")")
+			return
+		end
+		if UI and UI.setBarScale(n / 100) then Print(L("Çubuğun boyutu: ", "Bar size: ") .. pct()) end
+	elseif word == "left" or word == "center" or word == "centre" or word == "right" then
+		local old = db.ui.barAlign
+		db.ui.barAlign = word == "centre" and "center" or word
+		if UI and not UI.layoutBar() then db.ui.barAlign = old end
+	elseif word == "reset" then
+		if UI and UI.resetBarPosition() then Print(L("Çubuk ekranın ortasına alındı.", "Bar moved to the screen center.")) end
+	else
+		Print(L("/pf bar lock | scale 50-150 | left | center | right | reset", "/pf bar lock | scale 50-150 | left | center | right | reset"))
+		return
+	end
+	changed()
+end
+
 SLASH_PORTALFOREVER1 = "/pf"
 SLASH_PORTALFOREVER2 = "/portalforever"
 SlashCmdList.PORTALFOREVER = function(input)
@@ -2032,6 +2066,8 @@ SlashCmdList.PORTALFOREVER = function(input)
 		Core.advertise()
 	elseif cmd == "ad2" then
 		Core.advertise(true)
+	elseif cmd == "bar" and rest ~= "" then
+		barCommand(rest)
 	elseif cmd == "bar" then
 		-- with the service off the bar is not on screen anyway: hiding it then would only confuse
 		if not db.enabled and not db.ui.barHidden then

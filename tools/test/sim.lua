@@ -14,6 +14,10 @@ local function frameStub()
 		if k == "SetAttribute" then return function(self, a, v) self["@" .. a] = v end end
 		if k == "GetAttribute" then return function(self, a) return self["@" .. a] end end
 		if k == "GetPoint" then return function() return "CENTER", nil, "CENTER", 0, 0 end end
+		if k == "SetPoint" then return function(self, ...) self._pt = { ... } end end
+		if k == "SetSize" then return function(self, w, h) self._w, self._h = w, h end end
+		if k == "SetScale" then return function(self, v) self._scale = v end end
+		if k == "GetScale" then return function(self) return self._scale end end
 		if k == "IsShown" then return function(self) return self._shown end end
 		if k == "Show" then return function(self) self._shown = true end end
 		if k == "Hide" then return function(self) self._shown = false end end
@@ -232,6 +236,64 @@ InCombatLockdown = function() return true end
 ns.UI.setMini(true)
 print("  in combat: full shown=" .. tostring(bar.full._shown) .. " saved=" .. tostring(db.ui.barMini))
 InCombatLockdown = function() return false end
+-- the Bar tab: buttons centred under the panel by default, left / right, rows of N, scale, lock, all from /pf bar too
+do
+	local function xs()
+		local out = {}
+		for _, b in ipairs(bar.rowButtons) do out[#out + 1] = b._pt[4] end
+		out[#out + 1] = bar.adBtn._pt[4]
+		return out
+	end
+	local n = #bar.rowButtons + 1
+	local rowW = n * 48 - 8
+	local first = xs()[1]
+	print("  bar: " .. n .. " buttons, first x=" .. first .. " width=" .. tostring(bar._w) .. " panel x=" .. bar.panelX)
+	if first ~= math.floor((430 - rowW) / 2 + 0.5) then error("bar: the buttons should be centred under the panel by default") end
+	SlashCmdList.PORTALFOREVER("bar left")
+	if xs()[1] ~= 3 or db.ui.barAlign ~= "left" then error("bar: /pf bar left should line the buttons up on the left") end
+	SlashCmdList.PORTALFOREVER("bar right")
+	local x = xs()
+	print("  right: last x=" .. x[#x])
+	if x[#x] + 40 ~= 430 - 3 then error("bar: right alignment should end the row at the right edge") end
+	-- three in a row: more rows, a narrower bar is not below the panel width, the last row centred on its own
+	db.ui.barAlign = "center"; db.ui.barPerRow = 3
+	ns.UI.layoutBar()
+	local rows = math.ceil(n / 3)
+	print("  3 in a row: height=" .. tostring(bar._h) .. " rows=" .. rows)
+	if bar._h ~= 100 + 8 + rows * 48 - 8 + 3 then error("bar: three in a row should make " .. rows .. " rows") end
+	if bar.adBtn._pt[5] ~= -(108 + (rows - 1) * 48) then error("bar: the advert button should be on the last row") end
+	-- in combat nothing moves and the setting stays
+	InCombatLockdown = function() return true end
+	SlashCmdList.PORTALFOREVER("bar left")
+	InCombatLockdown = function() return false end
+	if db.ui.barAlign ~= "center" then error("bar: an alignment change in combat should be refused") end
+	db.ui.barPerRow = nil
+	ns.UI.layoutBar()
+	-- scale
+	SlashCmdList.PORTALFOREVER("bar scale 80")
+	print("  scale: " .. tostring(bar._scale) .. " saved " .. tostring(db.ui.barScale))
+	if bar._scale ~= 0.8 or db.ui.barScale ~= 0.8 then error("bar: /pf bar scale 80 should scale the bar to 0.8") end
+	SlashCmdList.PORTALFOREVER("bar scale 500")
+	if bar._scale ~= 1.5 then error("bar: the scale should stop at 150%") end
+	SlashCmdList.PORTALFOREVER("bar scale 100")
+	if bar._scale ~= 1 or db.ui.barScale ~= nil then error("bar: 100% should clear the saved scale") end
+	-- lock: a drag does nothing
+	SlashCmdList.PORTALFOREVER("bar lock")
+	local moved = false
+	bar.StartMoving = function() moved = true end
+	bar.panel._OnDragStart(bar.panel); bar.panel._OnDragStop(bar.panel)
+	print("  locked: moved=" .. tostring(moved))
+	if moved or not db.ui.barLocked then error("bar: a locked bar should not move") end
+	SlashCmdList.PORTALFOREVER("bar unlock")
+	bar.panel._OnDragStart(bar.panel); bar.panel._OnDragStop(bar.panel)
+	if not moved then error("bar: an unlocked bar should move") end
+	bar.StartMoving = nil
+	-- the Bar tab is built and its stepper changes the setting
+	local main = _G.PortalForeverMain
+	if not (main.pages[7]) then error("bar: the window should have a Bar tab") end
+	SlashCmdList.PORTALFOREVER("bar reset")
+	if db.ui.bar ~= nil then error("bar: reset should forget the saved position") end
+end
 -- a whisper that only asks the price gets the price message, once a minute
 Core.clear()
 local before = #sent

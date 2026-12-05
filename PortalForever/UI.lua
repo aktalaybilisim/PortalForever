@@ -29,7 +29,7 @@ local L = ns.L
 -- built when the window is built (the language is known only at login, after this file loads)
 local function tabTitles()
 	return { L("Satış", "Sales"), L("Portallar", "Portals"), L("Reklam", "Advert"), L("Geçmiş", "History"),
-		L("Ayarlar", "Settings"), L("Mesajlar", "Messages") }
+		L("Ayarlar", "Settings"), L("Mesajlar", "Messages"), L("Çubuk", "Bar") }
 end
 
 -- Every SetText of our own texts and buttons goes through ns.T (see Data.lua).
@@ -238,6 +238,33 @@ local function numberSetting(parent, s, key, x, y, min, max, boxX)
 	end, true)
 end
 
+-- "[-] value [+]" for a number changed in steps. set(v) returns false when the change was refused (combat).
+-- show(v) gives the text. Reloaded with the check boxes.
+local function stepper(parent, x, y, get, set, step, min, max, show)
+	local minus = button(parent, "-", 26, 22)
+	at(minus, parent, x, y)
+	local value = text(parent, F_WHITE, "CENTER")
+	value:SetPoint("LEFT", minus, "RIGHT", 0, 0)
+	value:SetWidth(54)
+	local plus = button(parent, "+", 26, 22)
+	plus:SetPoint("LEFT", value, "RIGHT", 0, 0)
+	local holder = {}
+	holder.load = function()
+		local v = get()
+		value:SetText(show and show(v) or tostring(v))
+		setEnabled(minus, v > min)
+		setEnabled(plus, v < max)
+	end
+	local function change(d)
+		set(math.max(min, math.min(max, get() + d)))
+		holder.load()
+	end
+	minus:SetScript("OnClick", function() change(-step) end)
+	plus:SetScript("OnClick", function() change(step) end)
+	checks[#checks + 1] = holder
+	return holder
+end
+
 -- A small list that opens under a button. options() = { { label, value } }.
 local function dropdown(parent, w, x, y, options, get, set)
 	local b = button(parent, "", w, 22)
@@ -375,12 +402,15 @@ local function iconFrame(b)
 end
 
 -- A row of spell buttons on `parent` from (x, y) to the right; returns how many. withLabels: a name under each.
-local function buildSpellRow(parent, x, y, size, gap, withLabels)
+-- place (optional) takes the list of buttons and positions them itself (the bar, with its own rows and alignment).
+local function buildSpellRow(parent, x, y, size, gap, withLabels, place)
 	local slots = spellSlots()
+	local row = {}
 	for i, slot in ipairs(slots) do
 		local b = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
 		b:SetSize(size, size)
-		at(b, parent, x + (i - 1) * (size + gap), y)
+		if not place then at(b, parent, x + (i - 1) * (size + gap), y) end
+		row[i] = b
 		b:RegisterForClicks("LeftButtonUp", "LeftButtonDown") -- right click does nothing
 		b.slot = slot
 		iconFrame(b)
@@ -396,6 +426,7 @@ local function buildSpellRow(parent, x, y, size, gap, withLabels)
 		b:SetScript("OnLeave", hideTip)
 		spellButtons[#spellButtons + 1] = b
 	end
+	if place then place(row) end
 	return #slots
 end
 
@@ -576,7 +607,11 @@ local function actionTooltip(self)
 	tipLine(L("su/yemek yapar ya da trade açar.", "conjures water/food or opens a trade."), 0.8, 0.8, 0.8)
 	tipLine(L("Tuş atama: Esc > Key Bindings > Portal Forever", "Key binding: Esc > Key Bindings > Portal Forever"), 0.8, 0.8, 0.8)
 	tipLine(L("Makro: /click PortalForeverActionButton", "Macro: /click PortalForeverActionButton"), 0.8, 0.8, 0.8)
-	if self == bar.panel then tipLine(L("Sürükle: taşı   Sağ tık: ana pencere", "Drag: move   Right click: main window"), 0.8, 0.8, 0.8) end
+	if self == bar.panel then
+		tipLine(db.ui.barLocked and L("Konum kilitli   Sağ tık: ana pencere", "Position locked   Right click: main window")
+			or L("Sürükle: taşı   Sağ tık: ana pencere", "Drag: move   Right click: main window"), 0.8, 0.8, 0.8)
+		tipLine(L("Boyut, kilit, hizalama: Çubuk sekmesi", "Size, lock, alignment: Bar tab"), 0.8, 0.8, 0.8)
+	end
 	GameTooltip:Show()
 end
 
@@ -681,6 +716,7 @@ local function mover(getFrame, key, after)
 	local m = {}
 	function m.start()
 		if InCombatLockdown() or m.moving then return end
+		if key == "bar" and db.ui.barLocked then return end -- locked on the Bar tab (or /pf bar lock)
 		m.moving = true
 		getFrame():StartMoving()
 	end
@@ -722,12 +758,96 @@ local function applyCombatHide()
 	combatHideSet = want
 end
 
+-- The bar's look, set on the Bar tab: scale (0.5 to 1.5), the buttons per row and how the rows and the panel line up
+-- (left, center, right).
+local BAR_SIZE, BAR_GAP, BAR_PER_ROW = 40, 8, 12
+local BAR_DEFAULT_POS = { "CENTER", UIParent, "CENTER", 0, -180 }
+local function barScale() return math.max(0.5, math.min(1.5, tonumber(db.ui.barScale) or 1)) end
+local function barPerRow() return math.max(2, math.min(20, math.floor(tonumber(db.ui.barPerRow) or BAR_PER_ROW))) end
+local function barAlign()
+	local a = db.ui.barAlign
+	return (a == "left" or a == "right") and a or "center"
+end
+
+-- Positions the spell buttons (and the advert button after them) in rows under the panel, each row and the panel
+-- aligned within the bar's width, then sizes the bar. Moves secure buttons: out of combat only.
+local function placeBarButtons(buttons)
+	bar.rowButtons = buttons
+	local list = {}
+	for i, b in ipairs(buttons) do list[i] = b end
+	list[#list + 1] = bar.adBtn
+	local per, step, total = barPerRow(), BAR_SIZE + BAR_GAP, #list
+	local lines = math.ceil(total / per)
+	bar.fullW = math.max(PANEL_W, 6 + math.min(total, per) * step - BAR_GAP)
+	bar.fullH = PANEL_H + 8 + lines * step - BAR_GAP + 3
+	local align = barAlign()
+	local function left(w, pad)
+		if align == "center" then return math.floor((bar.fullW - w) / 2 + 0.5) end
+		if align == "right" then return bar.fullW - w - pad end
+		return pad
+	end
+	bar.panelX = left(PANEL_W, 0)
+	bar.panel:ClearAllPoints()
+	bar.panel:SetPoint("TOPLEFT", bar, "TOPLEFT", bar.panelX, 0)
+	for k, b in ipairs(list) do
+		local line, col = math.floor((k - 1) / per), (k - 1) % per
+		local inLine = math.min(per, total - line * per)
+		b:ClearAllPoints()
+		at(b, bar.full, left(inLine * step - BAR_GAP, 3) + col * step, -(PANEL_H + 8) - line * step)
+	end
+	if not db.ui.barMini then bar:SetSize(bar.fullW, bar.fullH) end
+end
+
+-- Lays the bar out again after a change on the Bar tab. Returns false in combat (the game blocks it).
+function UI.layoutBar()
+	if not (bar and bar.rowButtons) then return true end
+	if InCombatLockdown() then
+		ns.Print(L("Savaşta çubuk değiştirilemez, savaştan sonra tekrar dene.", "The bar cannot change in combat; try again after combat."))
+		return false
+	end
+	placeBarButtons(bar.rowButtons)
+	return true
+end
+
+-- Scales the bar around its top left corner, so it stays where it is on screen.
+function UI.setBarScale(s)
+	s = math.floor(math.max(0.5, math.min(1.5, tonumber(s) or 1)) * 100 + 0.5) / 100
+	if not bar then db.ui.barScale = s return true end
+	if InCombatLockdown() then
+		ns.Print(L("Savaşta çubuk değiştirilemez, savaştan sonra tekrar dene.", "The bar cannot change in combat; try again after combat."))
+		return false
+	end
+	local old = bar:GetScale() or 1
+	local x, y = bar:GetLeft(), bar:GetTop()
+	db.ui.barScale = s ~= 1 and s or nil
+	bar:SetScale(s)
+	if x and y then
+		bar:ClearAllPoints()
+		bar:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x * old / s, y * old / s)
+		savePosition(bar, "bar")
+	end
+	return true
+end
+
+-- Back to the middle of the screen, a little below the centre.
+function UI.resetBarPosition()
+	db.ui.bar = nil
+	if not bar then return true end
+	if InCombatLockdown() then
+		ns.Print(L("Savaşta çubuk değiştirilemez, savaştan sonra tekrar dene.", "The bar cannot change in combat; try again after combat."))
+		return false
+	end
+	restorePosition(bar, "bar", BAR_DEFAULT_POS)
+	return true
+end
+
 local function buildBar()
 	bar = CreateFrame("Frame", "PortalForeverBar", getCombatHolder())
 	bar:SetFrameStrata("MEDIUM")
 	bar:SetClampedToScreen(true)
 	bar:SetMovable(true)
-	restorePosition(bar, "bar", { "CENTER", UIParent, "CENTER", 0, -180 })
+	bar:SetScale(barScale()) -- before the position: it was saved in the bar's own (scaled) units
+	restorePosition(bar, "bar", BAR_DEFAULT_POS)
 	-- everything of the full bar sits in one frame, so the small bar (only the icon) can hide it at once
 	local full = CreateFrame("Frame", nil, bar)
 	full:SetAllPoints(bar)
@@ -826,13 +946,9 @@ local function buildBar()
 	bar.progress:SetMinMaxValues(0, 1)
 	bar.progress:SetValue(0)
 
-	-- portal / water / food buttons, then the advert button
-	local SIZE, GAP = 40, 8
-	local rowY = -(PANEL_H + 8)
-	local n = buildSpellRow(full, 3, rowY, SIZE, GAP, false)
-	buildAdButton(full, 3 + n * (SIZE + GAP), rowY, SIZE)
-	bar.fullW, bar.fullH = math.max(PANEL_W, 6 + (n + 1) * (SIZE + GAP) - GAP), PANEL_H + 8 + SIZE + 3
-	bar:SetSize(bar.fullW, bar.fullH)
+	-- portal / water / food buttons, then the advert button, in rows under the panel (placeBarButtons)
+	bar.adBtn = buildAdButton(full, 0, 0, BAR_SIZE)
+	buildSpellRow(full, 0, 0, BAR_SIZE, BAR_GAP, false, placeBarButtons)
 
 	-- the small bar: the action icon alone, where the big icon is. It is not the secure button (a click on that
 	-- would cast): a click opens the bar again, and the key binding keeps working on the hidden one-key button.
@@ -860,6 +976,8 @@ local function buildBar()
 	mini:SetScript("OnLeave", hideTip)
 	mini:Hide()
 	bar.mini = mini
+	-- the saved position is already the small bar's one: no shift for the panel's place at login
+	bar.isMini = db.ui.barMini and true or false
 	if db.ui.barMini then UI.setMini(true, true) end
 	bar:Hide()
 end
@@ -872,13 +990,18 @@ function UI.setMini(on, quiet)
 		ns.Print(L("Savaşta çubuk değiştirilemez, savaştan sonra tekrar dene.", "The bar cannot change in combat; try again after combat."))
 		return
 	end
-	db.ui.barMini = on and true or nil
+	on = on and true or false
+	local was = bar.isMini and true or false
+	db.ui.barMini = on or nil
+	bar.isMini = on
 	bar.full:SetShown(not on)
-	bar.mini:SetShown(on and true or false)
+	bar.mini:SetShown(on)
 	-- the frame shrinks with it, so the small icon can go right to the screen edge. Pinned by its top left corner
-	-- first: a resize around a centre point would move the icon.
+	-- first: a resize around a centre point would move the icon. The small icon sits where the panel's icon was
+	-- (the panel moves right when the bar is centred or right-aligned).
 	local left, top = bar:GetLeft(), bar:GetTop()
 	if left and top then
+		if was ~= on then left = left + (on and 1 or -1) * (bar.panelX or 0) end
 		bar:ClearAllPoints()
 		bar:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
 		savePosition(bar, "bar")
@@ -1006,8 +1129,8 @@ local function tabsFallback(host, defs, parent)
 		end
 	end
 	for i, d in ipairs(defs) do
-		d.button = button(parent, d.title, 96, 22, function() choose(i) end)
-		d.button:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 8 + (i - 1) * 100, 3)
+		d.button = button(parent, d.title, 88, 22, function() choose(i) end)
+		d.button:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 8 + (i - 1) * 92, 3)
 	end
 	choose(1)
 	selectTab = choose
@@ -1713,6 +1836,69 @@ local function buildSettingsPage(p)
 		"By game rule, portals and spells need your click (or key); invites, whispers, the trade and tips are automatic."))
 end
 
+-- ---------------------------------------------------------------------------------------------
+-- Bar page: size, position lock, how the buttons under the panel line up. Changes apply at once.
+
+local function buildBarPage(p)
+	local controls = {}
+	local function reload() for _, c in ipairs(controls) do c.load() end end
+	local function keep(c) controls[#controls + 1] = c return c end
+
+	label(p, L("Tek tuş çubuğunun görünüşü. Değişiklikler hemen uygulanır (savaşta çubuk değiştirilemez).",
+		"How the one-key bar looks. Changes apply at once (the bar cannot change in combat)."), 0, -2, F_SMALL)
+
+	label(p, L("Boyut", "Size"), 0, -30, F_HEAD)
+	label(p, L("Çubuğun boyutu", "Bar size"), 4, -55)
+	keep(stepper(p, 200, -52, function() return math.floor(barScale() * 100 + 0.5) end,
+		function(v) return UI.setBarScale(v / 100) end, 5, 50, 150, function(v) return v .. "%" end))
+	local normal = button(p, "100%", 64, 22, function()
+		UI.setBarScale(1)
+		reload()
+	end)
+	at(normal, p, 346, -52)
+
+	label(p, L("Konum", "Position"), 0, -92, F_HEAD)
+	keep(check(p, L("Konumu kilitle (sürükleyince taşınmaz)", "Lock the position (dragging does not move it)"), 0, -112, nil,
+		function() return db.ui.barLocked end, function(v) db.ui.barLocked = v or nil end))
+	local reset = button(p, L("Ekranın ortasına al", "Move to screen center"), 170, 22, function() UI.resetBarPosition() end)
+	at(reset, p, 346, -112)
+
+	label(p, L("Alt düğmeler", "Buttons below the panel"), 0, -152, F_HEAD)
+	label(p, L("Hizalama", "Alignment"), 4, -177)
+	local aligns = { { "left", L("Sola", "Left") }, { "center", L("Ortaya", "Center") }, { "right", L("Sağa", "Right") } }
+	for i, a in ipairs(aligns) do
+		local b = button(p, a[2], 84, 22, function()
+			local old = db.ui.barAlign
+			db.ui.barAlign = a[1]
+			if not UI.layoutBar() then db.ui.barAlign = old end
+			reload()
+		end)
+		at(b, p, 200 + (i - 1) * 90, -174)
+		b.load = function()
+			if barAlign() == a[1] then b:LockHighlight() else b:UnlockHighlight() end
+		end
+		keep(b)
+		checks[#checks + 1] = b
+	end
+	label(p, L("Bir sıradaki düğme sayısı", "Buttons in a row"), 4, -207)
+	keep(stepper(p, 200, -204, barPerRow, function(v)
+		local old = db.ui.barPerRow
+		db.ui.barPerRow = v
+		if not UI.layoutBar() then db.ui.barPerRow = old end
+	end, 1, 2, 20))
+	label(p, L("Az düğme: çubuk daralır, düğmeler alt alta dizilir.", "Fewer buttons: the bar gets narrower, the buttons wrap to more rows."),
+		4, -232, F_SMALL)
+
+	label(p, L("Küçük çubuk", "Small bar"), 0, -266, F_HEAD)
+	keep(check(p, L("Sadece büyük simge kalsın (çubuktaki - düğmesi de yapar)", "Only the big icon (the bar's - button does this too)"), 0, -286, nil,
+		function() return db.ui.barMini end, function(v) UI.setMini(v) end))
+
+	label(p, L("Komutlar: /pf bar lock  |  /pf bar scale 80  |  /pf bar center  |  /pf bar reset",
+		"Commands: /pf bar lock  |  /pf bar scale 80  |  /pf bar center  |  /pf bar reset"), 0, -330, F_SMALL)
+
+	p:HookScript("OnShow", reload)
+end
+
 -- (a function: the language is known only at login)
 local function messageList()
 	-- { key, short label, explanation (tooltip, optional) }
@@ -1860,6 +2046,7 @@ local function buildMain()
 	buildHistoryPage(pages[4])
 	buildSettingsPage(pages[5])
 	buildMessagesPage(pages[6])
+	buildBarPage(pages[7])
 	main.pages = pages
 
 	local defs = {}

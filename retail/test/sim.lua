@@ -14,6 +14,10 @@ local function frameStub()
 		if k == "SetAttribute" then return function(self, a, v) self["@" .. a] = v end end
 		if k == "GetAttribute" then return function(self, a) return self["@" .. a] end end
 		if k == "GetPoint" then return function() return "CENTER", nil, "CENTER", 0, 0 end end
+		if k == "SetPoint" then return function(self, ...) self._pt = { ... } end end
+		if k == "SetSize" then return function(self, w, h) self._w, self._h = w, h end end
+		if k == "SetScale" then return function(self, v) self._scale = v end end
+		if k == "GetScale" then return function(self) return self._scale end end
 		if k == "IsShown" then return function(self) return self._shown end end
 		if k == "Show" then return function(self) self._shown = true end end
 		if k == "Hide" then return function(self) self._shown = false end end
@@ -361,6 +365,30 @@ do
 	n = shownPortals()
 	print("  none known: " .. n .. " of " .. total)
 	if n ~= total then error("bar: with no portal known every portal button should show") end
+	-- many buttons (none known: every portal): rows of 11, centred, the short last row centred on its own; the
+	-- Bar tab's alignment, row length and scale through /pf bar
+	local bar = _G.PortalForeverBar
+	local count = #bar.rowButtons + 1
+	local step = 39
+	local w = math.max(430, 6 + 11 * step - 5)
+	print("  many: " .. count .. " buttons, width=" .. tostring(bar._w) .. " height=" .. tostring(bar._h) .. " panel x=" .. bar.panelX)
+	if bar._w ~= w then error("bar: the width should fit 11 buttons") end
+	if bar.panelX ~= math.floor((w - 430) / 2 + 0.5) then error("bar: the panel should be centred over the wider rows") end
+	local lastLine = count - 11
+	if bar.adBtn._pt[4] ~= math.floor((w - (lastLine * step - 5)) / 2 + 0.5) + (lastLine - 1) * step then
+		error("bar: the short last row should be centred on its own")
+	end
+	SlashCmdList.PORTALFOREVER("bar left")
+	if bar.panelX ~= 0 or bar.rowButtons[1]._pt[4] ~= 3 then error("bar: /pf bar left should put the panel and buttons on the left") end
+	SlashCmdList.PORTALFOREVER("bar center")
+	SlashCmdList.PORTALFOREVER("bar scale 70")
+	if bar._scale ~= 0.7 then error("bar: /pf bar scale 70 should scale the bar") end
+	SlashCmdList.PORTALFOREVER("bar scale 100")
+	SlashCmdList.PORTALFOREVER("bar lock")
+	if not db.ui.barLocked then error("bar: /pf bar lock should lock") end
+	SlashCmdList.PORTALFOREVER("bar lock")
+	if db.ui.barLocked then error("bar: a second /pf bar lock should unlock") end
+	if not _G.PortalForeverMain.pages[7] then error("bar: the window should have a Bar tab") end
 	IsSpellKnown = knownBefore
 	ns.UI.refresh()
 	if shownPortals() ~= 4 then error("bar: back to the known portals") end

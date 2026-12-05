@@ -17,7 +17,7 @@ trade açar ya da scroll kullanır.
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
 | **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>-retail.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.0. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.1. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -320,6 +320,10 @@ Aynı çubuk **WoW Classic Era**'da, level 1 bir mage'de: henüz portal ya da su
   - Boru: sol tık normal reklamı, sağ tık mahsur oyuncu reklamını gönderir. Reklam zamanı gelince çerçevesi kırmızı
     olur.
 - Çubuğu sürükleyerek taşıyın. Sağ tıklayınca ana pencere açılır.
+- Çok mu büyük ya da yolunuza mı çıkıyor? Ana pencerenin **Çubuk** sekmesi **boyutunu** (%50 ile %150 arası)
+  ayarlar, yanlışlıkla sürüklenmesin diye **konumunu kilitler**, ekranın ortasına geri alır, paneldeki alt
+  düğmeleri **sola, ortaya ya da sağa** hizalar ve **bir sırada kaç düğme** olacağını belirler (az düğme çubuğu
+  daraltır). Sohbetten de olur: `/pf bar lock`, `/pf bar scale 80`, `/pf bar center`, `/pf bar reset`.
 
 ## Ana pencere
 
@@ -363,6 +367,7 @@ Resimler İngilizce arayüzden (Türkçe arayüzün düzeni aynı); oyuncu isiml
 | **Geçmiş** | Son 14 gün (müşteri, portal, su, yemek, kazanç), son 18 tip ve sıfırlama butonu. |
 | **Ayarlar** | Otomatik işler, çıkarma süresi, ne sattığınız, kutu seviyesi, görünüm, dinlenen kanallar, yok sayılanlar ve kara liste, ekran uyarısı, fısıltı sekmeleri ve seçilebilir sekiz simgesiyle başınızdaki işaret. |
 | **Mesajlar** | Bütün fısıltı şablonları ve `{etiket}` listesi. |
+| **Çubuk** | Çubuğun boyutu, konum kilidi, ortaya alma, panel altındaki düğmelerin hizası (sol, orta, sağ), bir sıradaki düğme sayısı ve küçük (sadece simge) çubuk. |
 
 ---
 
@@ -396,6 +401,7 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 | `/pf ad` | Reklamı gönderir |
 | `/pf ad2` | Mahsur oyuncu reklamını gönderir |
 | `/pf bar` | Çubuğu gizler ya da gösterir |
+| `/pf bar lock` / `scale 50-150` / `left` / `center` / `right` / `reset` | Çubuğu kilitler ya da kilidi açar, boyutlandırır, düğmelerini hizalar, ekranın ortasına geri alır |
 | `/pf minimap` | Minimap simgesini gizler ya da gösterir (simgeye Ctrl + sol tık da gizler) |
 | `/pf stats` | Kazanç ve portal sayısı; `/pf stats reset` sıfırlar |
 | `/pf config` | Ayarlar sekmesini açar |
