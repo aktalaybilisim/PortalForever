@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.5.2
 
+- **Water and food by the customer's level:** a level 45 player can't use level 55 water. The level comes from the
+  game once they are in your group, or from the request ("lvl 45 water", "level 30", "lv52"). They get the best
+  water and food they can use, the bar conjures that rank (for example "Conjure water (lvl 45)"), and the gift for a
+  tip follows the same rule. "lvl 45 water" is no longer read as 45 waters. Reported on CurseForge.
+- **The city they are in no longer counts as where they want to go:** in "port to UC from Org" or "lf port to TB,
+  im in Org", the city after "from" or "in" is skipped, and so is the city you are standing in when more than one
+  city is named. Both builds. Reported on CurseForge.
 - **Blocked calls in combat fixed:** the once-a-second range check on group members (`CheckInteractDistance`),
   which the game blocks in combat, is no longer made in combat. That was the "The game blocked this call: UNKNOWN()"
   line repeating every second while fighting in a group.

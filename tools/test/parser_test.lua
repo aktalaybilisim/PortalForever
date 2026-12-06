@@ -73,6 +73,41 @@ for _, c in ipairs(priceCases) do
 	if not ok then bad = bad + 1 end
 	print(string.format("%s price   %-45s -> %s", ok and "ok  " or "FAIL", c[1], tostring(got)))
 end
+-- "to UC from Org": the city they are in does not count when another one is named, nor the one we stand in
+local HORDE = { OG = true, UC = true, TB = true }
+local originCases = {
+	{ "WTB port to uc from org", nil, "UC" },
+	{ "WTB port to uc from org", "OG", "UC" },
+	{ "lf port to tb, im in org", nil, "TB" },
+	{ "wtb port org to uc", "OG", "UC" },        -- no "from", but we stand in Org
+	{ "wtb port to org", "OG", "OG" },           -- only one city named: kept
+	{ "wtb port from org", nil, "OG" },          -- only the origin named: kept
+	{ "need port to undercity", "OG", "UC" },
+}
+for _, c in ipairs(originCases) do
+	local req = P.parse(c[1], false, HORDE, c[2])
+	local got = req and req.dest
+	local ok = got == c[3]
+	if not ok then bad = bad + 1 end
+	print(string.format("%s origin  %-30s here=%-3s -> %s%s", ok and "ok  " or "FAIL", c[1], tostring(c[2]), tostring(got),
+		ok and "" or ("   (expected " .. tostring(c[3]) .. ")")))
+end
+-- the level the player says: kept, and not read as an amount of water
+local levelCases = {
+	{ "WTB lvl 45 water", 45, nil },
+	{ "wtb water level 30 pls", 30, nil },
+	{ "lf mage food, im lv52", 52, nil },
+	{ "WTB 2 stacks water, 45 lvl", 45, 2 },
+	{ "WTB 40 water", nil, 2 },
+	{ "WTB lvl 90 water", nil, nil },
+}
+for _, c in ipairs(levelCases) do
+	local req = P.parse(c[1], false, HORDE)
+	local ok = req ~= nil and req.level == c[2] and req.stacks == c[3]
+	if not ok then bad = bad + 1 end
+	print(string.format("%s level   %-30s -> level=%s stacks=%s%s", ok and "ok  " or "FAIL", c[1], tostring(req and req.level),
+		tostring(req and req.stacks), ok and "" or ("   (expected " .. tostring(c[2]) .. "/" .. tostring(c[3]) .. ")")))
+end
 local tr = ns.T("Tıkla ya da atadığın tuşa bas, İŞĞ çöü")
 print("T(): " .. tr)
 if tr ~= "Tikla ya da atadigin tusa bas, ISG çöü" then bad = bad + 1; print("FAIL transliteration") end

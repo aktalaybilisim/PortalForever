@@ -1652,7 +1652,7 @@ end
 local function onPublic(text, sender, source)
 	if not db.enabled then return end
 	if db.citiesOnly and not Core.inCity() then return end
-	local req = P.parse(text, false, parseKnown())
+	local req = P.parse(text, false, parseKnown(), Core.currentCity())
 	if req then Core.handleRequest(sender, req, source, false) end
 end
 
@@ -1710,7 +1710,7 @@ end
 
 local function onDirect(text, sender, source)
 	if not db.enabled then return end
-	local req = P.parse(text, true, parseKnown())
+	local req = P.parse(text, true, parseKnown(), Core.currentCity())
 	if req then
 		Core.handleRequest(sender, req, source, true)
 	elseif P.askingPrice(text) then
@@ -2125,8 +2125,8 @@ SlashCmdList.PORTALFOREVER = function(input)
 			end
 		end
 	elseif cmd == "test" then
-		local pub = P.parse(rest, false, parseKnown())
-		local dir = P.parse(rest, true, parseKnown())
+		local pub = P.parse(rest, false, parseKnown(), Core.currentCity())
+		local dir = P.parse(rest, true, parseKnown(), Core.currentCity())
 		Print(L("Genel kanal: ", "Public channel: ") .. (pub and P.describe(pub, not ns.isTr()) or L("algılanmadı", "not understood"))
 			.. L("  |  Fısıltı: ", "  |  Whisper: ") .. (dir and P.describe(dir, not ns.isTr()) or L("algılanmadı", "not understood")))
 	else

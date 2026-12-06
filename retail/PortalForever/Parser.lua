@@ -75,29 +75,74 @@ local function guardedHit(t, word, direct)
 	return false
 end
 
--- The first destination named that `known` allows (known = set of codes, nil = every code), and the first one named
--- that it does not allow (so a request for a city we cannot open is not answered).
-function P.findDest(t, direct, known)
-	local other
-	for _, code in ipairs(ns.DEST_ORDER) do
-		local d = ns.DEST[code]
-		local hit = hasAny(t, d.aliases)
-		if not hit and d.guarded then
-			for _, w in ipairs(d.guarded) do
-				if guardedHit(t, w, direct) then hit = true break end
-			end
-		end
-		if hit then
-			if not known or known[code] then return code, other end
-			other = other or code
+-- "port to UC from Org", "lf port to SW, im in IF": the city after "from" or "in" is where the player is, not where
+-- they want to go.
+local ORIGIN_WORDS = { "from", "in" }
+local function namedAsOrigin(t, words)
+	for _, w in ipairs(words) do
+		for _, o in ipairs(ORIGIN_WORDS) do
+			if hasWord(t, o .. " " .. w) then return true end
 		end
 	end
+	return false
+end
+
+-- The first destination named that `known` allows (known = set of codes, nil = every code), and the first one named
+-- that it does not allow (so a request for a city we cannot open is not answered). When more than one city is named,
+-- the one they are in ("from Org") and the one we stand in (here) do not count.
+function P.findDest(t, direct, known, here)
+	local hits = {}
+	for _, code in ipairs(ns.DEST_ORDER) do
+		local d = ns.DEST[code]
+		local words = {}
+		for _, w in ipairs(d.aliases) do
+			if hasWord(t, w) then words[#words + 1] = w end
+		end
+		for _, w in ipairs(d.guarded or {}) do
+			if guardedHit(t, w, direct) then words[#words + 1] = w end
+		end
+		if #words > 0 then hits[#hits + 1] = { code = code, origin = namedAsOrigin(t, words) } end
+	end
+	local function drop(test)
+		if #hits < 2 then return end
+		local keep = {}
+		for _, h in ipairs(hits) do
+			if not test(h) then keep[#keep + 1] = h end
+		end
+		if #keep > 0 then hits = keep end
+	end
+	drop(function(h) return h.origin end)
+	if here then drop(function(h) return h.code == here end) end
+	local other
+	for _, h in ipairs(hits) do
+		if not known or known[h.code] then return h.code, other end
+		other = other or h.code
+	end
 	return nil, other
+end
+
+-- "lvl 45", "level 45", "lv45", "45 lvl": the level the player says they are, 1-60, or nil.
+local LEVEL_BEFORE = { "lvl", "level", "lv" }
+function P.level(t)
+	for _, w in ipairs(LEVEL_BEFORE) do
+		local n = tonumber(t:match(" " .. w .. " ?(%d+) ") or t:match(" (%d+) ?" .. w .. " "))
+		if n and n >= 1 and n <= 60 then return n end
+	end
+	return nil
+end
+
+-- The text without its level phrases, so "lvl 45 water" is not read as 45 waters.
+local function withoutLevel(t)
+	for _, w in ipairs(LEVEL_BEFORE) do
+		t = t:gsub(" " .. w .. " ?%d+ ", " "):gsub(" %d+ ?" .. w .. " ", " ")
+	end
+	return t
 end
 
 -- "2 stacks", "2x stack", "3 stack of water" -> 2 / 2 / 3; "40 water" -> 2. Nil when no amount is given. At most 6
 -- (the trade window has six slots).
 function P.stacks(t)
+	t = withoutLevel(t)
 	local n = t:match(" (%d+) ?x? stacks? ") or t:match(" x ?(%d+) stacks? ")
 	n = tonumber(n)
 	if not n then
@@ -125,22 +170,24 @@ function P.askingPrice(message)
 end
 
 -- Reads one chat line. direct = a whisper to us, or a line in our group's chat (looser rules).
--- known = set of destination codes we can open (nil = all).
--- Returns nil, or { dest = code or nil, portal = bool, water = bool, food = bool, stacks = n or nil, invite = bool }.
-local function parseLine(message, direct, known)
+-- known = set of destination codes we can open (nil = all); here = the city we stand in (nil = none).
+-- Returns nil, or { dest = code or nil, portal = bool, water = bool, food = bool, stacks = n or nil, level = n or nil,
+-- invite = bool }.
+local function parseLine(message, direct, known, here)
 	if type(message) ~= "string" or message == "" then return nil end
 	if not direct and #message > P.PUBLIC_MAX then return nil end
 	local t = P.normalize(message)
 	local boxWord = hasAny(t, LOCKBOX_WORDS) or hasAny(t, OPEN_BOX)
 	if not direct and (hasAny(t, REJECT_WORDS) or (hasWord(t, "lock") and not boxWord)) then return nil end
 
-	local dest, other = P.findDest(t, direct, known)
+	local dest, other = P.findDest(t, direct, known, here)
 	local portalWord = hasAny(t, PORT_WORDS)
 	local req = {
 		dest = dest,
 		water = hasAny(t, WATER_WORDS),
 		food = hasAny(t, FOOD_WORDS),
 		stacks = P.stacks(t),
+		level = P.level(t),
 		invite = hasAny(t, INVITE_WORDS),
 	}
 	-- a city we cannot open, and no other city we can: no portal for this player (water or food can still be asked)
@@ -184,8 +231,8 @@ end
 
 -- Retail: water and food are one thing (Mana Buns), so a request for either is a food request; lockbox opening and
 -- going to stuck players (WoW Forever scrolls) do not exist here, so those parts are dropped.
-function P.parse(message, direct, known)
-	local req = parseLine(message, direct, known)
+function P.parse(message, direct, known, here)
+	local req = parseLine(message, direct, known, here)
 	if not req then return nil end
 	req.food = req.food or req.water
 	req.water = false

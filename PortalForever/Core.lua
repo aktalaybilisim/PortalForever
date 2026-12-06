@@ -257,6 +257,58 @@ function Core.knownRank(list)
 	return nil
 end
 
+-- Conjured water and food have a level requirement (ns.CONJURE_LEVELS, the same for the item and the spell rank
+-- that makes it): a level 45 player cannot drink level 55 water. The rank a player of this level can use (the top
+-- one when the level is unknown).
+function Core.levelRank(level)
+	level = tonumber(level)
+	if not level then return #ns.CONJURE_LEVELS end
+	local rank = 1
+	for r, need in ipairs(ns.CONJURE_LEVELS) do
+		if need <= level then rank = r end
+	end
+	return rank
+end
+
+-- The items of a list (ns.WATER_ITEMS / ns.FOOD_ITEMS, best first) that a player of this level can use, best first.
+-- The same table every time for the same list and rank: the trade code tells stacks apart by their list.
+local usableCache = {}
+function Core.usableItems(items, level)
+	local rank = Core.levelRank(level)
+	usableCache[items] = usableCache[items] or {}
+	local list = usableCache[items][rank]
+	if not list then
+		list = {}
+		for i, id in ipairs(items) do
+			if #items + 1 - i <= rank then list[#list + 1] = id end
+		end
+		usableCache[items][rank] = list
+	end
+	return list
+end
+
+-- The conjure spell for a player of this level: the highest rank we know that they can still use, or nil.
+function Core.conjureFor(spells, level)
+	local top = Core.levelRank(level)
+	for i = math.min(top, #spells), 1, -1 do
+		if spellKnown(spells[i]) then return spells[i], i end
+	end
+	return nil
+end
+
+-- The customer's level: what they said ("lvl 45"), else the game's when they are in our group, else nil.
+function Core.levelOf(e, unit)
+	if not e and not unit then return nil end
+	if e and e.level then return e.level end
+	unit = unit or (e and (e.unit or Core.unitFor(e)))
+	if not (unit and UnitLevel) then return nil end
+	local ok, level = pcall(UnitLevel, unit)
+	if not ok or (issecretvalue and issecretvalue(level)) then return nil end
+	level = tonumber(level)
+	if level and level > 0 then return level end
+	return nil
+end
+
 -- {conj}: " + lvl 55 water & food" from the highest conjure ranks known, only for what we sell ("" for neither).
 function Core.conjText()
 	local _, wi = Core.knownRank(ns.CONJURE_WATER)
@@ -918,8 +970,9 @@ end
 local function stockFor(e)
 	local needW = e.water and (e.stacks or db.waterStacks) * ns.STACK_SIZE or 0
 	local needF = e.food and ((not e.water and e.stacks) or db.foodStacks) * ns.STACK_SIZE or 0
-	local okW = needW == 0 or Core.countItems(ns.WATER_ITEMS) >= math.min(needW, ns.STACK_SIZE)
-	local okF = needF == 0 or Core.countItems(ns.FOOD_ITEMS) >= math.min(needF, ns.STACK_SIZE)
+	local level = Core.levelOf(e)
+	local okW = needW == 0 or Core.countItems(Core.usableItems(ns.WATER_ITEMS, level)) >= math.min(needW, ns.STACK_SIZE)
+	local okF = needF == 0 or Core.countItems(Core.usableItems(ns.FOOD_ITEMS, level)) >= math.min(needF, ns.STACK_SIZE)
 	return okW and okF
 end
 
@@ -991,6 +1044,7 @@ function Core.handleRequest(sender, req, source, direct)
 		if req.water then e.water = true end
 		if req.food then e.food = true end
 		if req.stacks then e.stacks = req.stacks end
+		if req.level then e.level = req.level end
 		e.kickAt, e.kickDue = nil, nil
 		if e.state == "new" and db.autoInvite then
 			invite(e, true)
@@ -1010,7 +1064,7 @@ function Core.handleRequest(sender, req, source, direct)
 	e = {
 		key = key, first = firstOf(key), name = sender, short = plain(sender) or sender,
 		dest = req.dest, portal = req.portal or false, water = req.water or false, food = req.food or false,
-		stacks = req.stacks, state = "new", at = now(), tip = 0, source = source, remote = req.remote or nil, lockbox = req.lockbox or nil,
+		stacks = req.stacks, level = req.level, state = "new", at = now(), tip = 0, source = source, remote = req.remote or nil, lockbox = req.lockbox or nil,
 	}
 	queue[#queue + 1] = e
 	playSound()
@@ -1253,14 +1307,15 @@ function Core.fillTrade()
 	local t = trade
 	if not (t and t.entry) then return end
 	local e = t.entry
+	local level = Core.levelOf(e, nil) or Core.levelOf(nil, "NPC")
 	local kinds = {}
 	if e.water then
 		t.plannedWater = true
-		for _, ids in ipairs(stacksOf(ns.WATER_ITEMS, e.stacks or db.waterStacks)) do kinds[#kinds + 1] = ids end
+		for _, ids in ipairs(stacksOf(Core.usableItems(ns.WATER_ITEMS, level), e.stacks or db.waterStacks)) do kinds[#kinds + 1] = ids end
 	end
 	if e.food then
 		t.plannedFood = true
-		for _, ids in ipairs(stacksOf(ns.FOOD_ITEMS, (not e.water and e.stacks) or db.foodStacks)) do kinds[#kinds + 1] = ids end
+		for _, ids in ipairs(stacksOf(Core.usableItems(ns.FOOD_ITEMS, level), (not e.water and e.stacks) or db.foodStacks)) do kinds[#kinds + 1] = ids end
 	end
 	if placeInTrade(t, kinds) == 0 then
 		Print(L("Çantada uygun su/yemek yok. Önce büyü ile yap.", "No suitable water/food in the bags. Conjure some first."))
@@ -1273,12 +1328,13 @@ local function giveBonus(t)
 	local min = tonumber(db.bonusMinCopper) or 0
 	if min <= 0 or (t.money or 0) < min then return end
 	t.bonusGiven = true
+	local level = (t.entry and Core.levelOf(t.entry)) or Core.levelOf(nil, "NPC")
 	local kinds = {}
 	if not t.plannedWater and (t.water or 0) == 0 then
-		for _, ids in ipairs(stacksOf(ns.WATER_ITEMS, db.bonusWater)) do kinds[#kinds + 1] = ids end
+		for _, ids in ipairs(stacksOf(Core.usableItems(ns.WATER_ITEMS, level), db.bonusWater)) do kinds[#kinds + 1] = ids end
 	end
 	if not t.plannedFood and (t.food or 0) == 0 then
-		for _, ids in ipairs(stacksOf(ns.FOOD_ITEMS, db.bonusFood)) do kinds[#kinds + 1] = ids end
+		for _, ids in ipairs(stacksOf(Core.usableItems(ns.FOOD_ITEMS, level), db.bonusFood)) do kinds[#kinds + 1] = ids end
 	end
 	if #kinds == 0 then return end
 	local n = placeInTrade(t, kinds)
@@ -1519,21 +1575,41 @@ computeAction = function()
 		end
 	end
 
-	-- 2. water / food the grouped customers need and we do not have yet
-	local needW, needF = 0, 0
+	-- 2. water / food the grouped customers need and we do not have yet. A customer can use the items of their level
+	-- and below (the best ones go first), so from the lowest level up: the customers up to this level need no more
+	-- than the items up to this level; where they do, the rank for that level is conjured.
+	local needW, needF = {}, {}
 	for _, e in ipairs(queue) do
-		if e.state == "grouped" then
-			if e.water then needW = needW + (e.stacks or db.waterStacks) * ns.STACK_SIZE end
-			if e.food then needF = needF + ((not e.water and e.stacks) or db.foodStacks) * ns.STACK_SIZE end
+		if e.state == "grouped" and (e.water or e.food) then
+			local r = Core.levelRank(Core.levelOf(e))
+			if e.water then needW[r] = (needW[r] or 0) + (e.stacks or db.waterStacks) * ns.STACK_SIZE end
+			if e.food then needF[r] = (needF[r] or 0) + ((not e.water and e.stacks) or db.foodStacks) * ns.STACK_SIZE end
 		end
 	end
 	local haveW, haveF = Core.countItems(ns.WATER_ITEMS), Core.countItems(ns.FOOD_ITEMS)
 	local waterSpell, foodSpell = Core.knownRank(ns.CONJURE_WATER), Core.knownRank(ns.CONJURE_FOOD)
-	if needW > haveW and waterSpell then
-		return { kind = "spell", spell = Core.spellName(waterSpell), icon = ns.ICON_WATER, text = string.format(L("Su yap (%d / %d)", "Conjure water (%d / %d)"), haveW, needW) }
+	local function shortfall(need, items, spells)
+		local total = 0
+		for r = 1, #ns.CONJURE_LEVELS do
+			if need[r] then
+				total = total + need[r]
+				local level = ns.CONJURE_LEVELS[r]
+				local have = Core.countItems(Core.usableItems(items, level))
+				local spell = Core.conjureFor(spells, level)
+				if total > have and spell then
+					local tag = r < #ns.CONJURE_LEVELS and string.format(" (lvl %d)", level) or ""
+					return spell, tag, have, total
+				end
+			end
+		end
 	end
-	if needF > haveF and foodSpell then
-		return { kind = "spell", spell = Core.spellName(foodSpell), icon = ns.ICON_FOOD, text = string.format(L("Yemek yap (%d / %d)", "Conjure food (%d / %d)"), haveF, needF) }
+	local spell, tag, have, total = shortfall(needW, ns.WATER_ITEMS, ns.CONJURE_WATER)
+	if spell then
+		return { kind = "spell", spell = Core.spellName(spell), icon = ns.ICON_WATER, text = string.format(L("Su yap%s (%d / %d)", "Conjure water%s (%d / %d)"), tag, have, total) }
+	end
+	spell, tag, have, total = shortfall(needF, ns.FOOD_ITEMS, ns.CONJURE_FOOD)
+	if spell then
+		return { kind = "spell", spell = Core.spellName(spell), icon = ns.ICON_FOOD, text = string.format(L("Yemek yap%s (%d / %d)", "Conjure food%s (%d / %d)"), tag, have, total) }
 	end
 
 	-- 3. trade to a grouped customer who wants water, food or a box opened, once they stand next to us (a trade sent
@@ -1719,7 +1795,7 @@ end
 local function onPublic(text, sender, source)
 	if not db.enabled then return end
 	if db.citiesOnly and not Core.inCity() then return end
-	local req = P.parse(text, false, parseKnown())
+	local req = P.parse(text, false, parseKnown(), Core.currentCity())
 	if req then Core.handleRequest(sender, req, source, false) end
 end
 
@@ -1777,7 +1853,7 @@ end
 
 local function onDirect(text, sender, source)
 	if not db.enabled then return end
-	local req = P.parse(text, true, parseKnown())
+	local req = P.parse(text, true, parseKnown(), Core.currentCity())
 	if req then
 		Core.handleRequest(sender, req, source, true)
 	elseif P.askingPrice(text) then
@@ -2182,8 +2258,8 @@ SlashCmdList.PORTALFOREVER = function(input)
 		Core.clear()
 		Print(L("Sıra temizlendi.", "Queue cleared."))
 	elseif cmd == "test" then
-		local pub = P.parse(rest, false, parseKnown())
-		local dir = P.parse(rest, true, parseKnown())
+		local pub = P.parse(rest, false, parseKnown(), Core.currentCity())
+		local dir = P.parse(rest, true, parseKnown(), Core.currentCity())
 		Print(L("Genel kanal: ", "Public channel: ") .. (pub and P.describe(pub, not ns.isTr()) or L("algılanmadı", "not understood"))
 			.. L("  |  Fısıltı: ", "  |  Whisper: ") .. (dir and P.describe(dir, not ns.isTr()) or L("algılanmadı", "not understood")))
 	else

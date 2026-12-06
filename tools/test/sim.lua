@@ -94,9 +94,10 @@ IsSpellKnown = function(id) return id == 11417 or id == 11418 or id == 11420 or 
 GetSpellInfo = function(id) return "Spell" .. id end
 IsResting = function() return true end
 NUM_BAG_SLOTS = 0
+bagItems = nil -- a scenario can set the bag: slot -> item ID
 C_Container = {
 	GetContainerNumSlots = function(bag) return 8 end,
-	GetContainerItemID = function(bag, slot) return slot <= 5 and 8079 or 22895 end,
+	GetContainerItemID = function(bag, slot) if bagItems then return bagItems[slot] end return slot <= 5 and 8079 or 22895 end,
 	GetContainerItemInfo = function() return { stackCount = 20 } end,
 }
 GetItemInfo = function(id) return "Item" .. id end
@@ -624,4 +625,41 @@ do
 	Core.inTradeRange({ unit = "party1" })
 	if calls ~= 1 then error("range: out of combat the range should be checked") end
 	CheckInteractDistance = before
+end
+-- water and food by the customer's level: a level 45 player cannot use level 55 water, so they get level 45 water and
+-- that rank is conjured for them
+do
+	local function eq(a, b) return table.concat(a, ",") == table.concat(b, ",") end
+	if not eq(Core.usableItems(ns.WATER_ITEMS, 45), { 8078, 8077, 3772, 2136, 2288, 5350 }) then error("level: usable water for 45") end
+	if not eq(Core.usableItems(ns.WATER_ITEMS, nil), ns.WATER_ITEMS) then error("level: unknown level should allow every water") end
+	if not eq(Core.usableItems(ns.FOOD_ITEMS, 4), { 5349 }) then error("level: usable food for 4") end
+	if Core.usableItems(ns.WATER_ITEMS, 45) ~= Core.usableItems(ns.WATER_ITEMS, 46) then error("level: the list should be the same table") end
+	if Core.levelRank(60) ~= 7 or Core.levelRank(54) ~= 6 or Core.levelRank(1) ~= 1 then error("level: levelRank") end
+
+	local knownBefore, levelBefore = IsSpellKnown, UnitLevel
+	IsSpellKnown = function(id) return id == 11417 or id == 10140 or id == 10139 or id == 6127 or id == 28612 end
+	bagItems = { 8079, 8079, 8079 } -- only level 55 water
+	Core.clear()
+	Core.handleRequest("Ali", P.parse("wtb lvl 45 water pls", true, Core.knownDests()), "Whisper", true)
+	Core.onRoster()
+	local e = Core.queue[1]
+	local a = Core.nextAction()
+	print("  level 45: " .. tostring(e and e.level) .. " " .. tostring(e and e.state) .. " -> " .. a.kind .. " " .. tostring(a.spell) .. "  " .. tostring(a.text))
+	if not (e and e.level == 45) then error("level: the level said should be kept") end
+	if e.state == "grouped" and not (a.kind == "spell" and a.spell == "Spell10139") then error("level: rank 6 water should be conjured for level 45") end
+	bagItems = { 8079, 8078, 8078 } -- two stacks they can drink
+	a = Core.nextAction()
+	print("  level 45 with water: " .. a.kind .. "  " .. tostring(a.text))
+	if a.kind == "spell" and a.spell and a.spell:find("1013") then error("level: no more water needed for level 45") end
+
+	-- the level from the game when they do not say it
+	UnitLevel = function(u) if u == "party1" then return 30 end return 60 end
+	Core.clear()
+	Core.handleRequest("Ali", P.parse("water pls", true, Core.knownDests()), "Whisper", true)
+	Core.onRoster()
+	a = Core.nextAction()
+	print("  level 30 (game): " .. a.kind .. " " .. tostring(a.spell) .. "  " .. tostring(a.text))
+	if Core.queue[1].state == "grouped" and a.spell ~= "Spell6127" then error("level: rank 4 water should be conjured for level 30") end
+	IsSpellKnown, UnitLevel, bagItems = knownBefore, levelBefore, nil
+	Core.clear()
 end
