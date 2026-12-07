@@ -569,7 +569,7 @@ local function adTooltip(self)
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
 	tipLine(L("Reklam yap", "Advertise"))
 	tipLine(L("Kanal: ", "Channel: ") .. tostring(db.adChannel or "trade"), 1, 1, 1)
-	tipLine(L("Tıkla: reklamı kanala gönder", "Click: send the advert to the channel"), 1, 1, 1)
+	tipLine(L("Sol tık: reklamı kanala gönder   Sağ tık: bağır (yell)", "Left click: send the advert to the channel   Right click: yell it"), 1, 1, 1)
 	local ago = Core.lastAdAgo()
 	tipLine(ago and string.format(L("Son reklam: %s önce", "Last advert: %s ago"), clock(ago))
 		or L("Bu oturumda reklam yapılmadı", "No advert this session"), 0.8, 0.8, 0.8)
@@ -591,7 +591,7 @@ local function buildAdButton(parent, x, y, size)
 	b.icon:SetTexture(AD_ICON)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:SetScript("OnClick", function(self, mouse)
-		Core.advertise()
+		Core.advertise(false, mouse == "RightButton" and "yell" or nil)
 		adTooltip(self)
 	end)
 	b:SetScript("OnEnter", adTooltip)
@@ -884,7 +884,7 @@ end
 
 local function buildBar()
 	bar = CreateFrame("Frame", "PortalForeverBar", getCombatHolder())
-	bar:SetFrameStrata("MEDIUM") -- under the world map window (HIGH) until the bar is clicked
+	bar:SetFrameStrata("LOW") -- under every window until the bar is clicked (see the end of buildBar)
 	bar:SetClampedToScreen(true)
 	bar:SetMovable(true)
 	bar:SetScale(barScale()) -- before the position: it was saved in the bar's own (scaled) units
@@ -1038,12 +1038,14 @@ local function buildBar()
 	if bar.isMini then bar:SetSize(80, 80) end
 	bar:Hide()
 
-	-- In front of the world map window when the bar is clicked, back under it when the map is clicked or opened.
-	-- The bar holds secure buttons: its strata does not change in combat.
-	local function setFront(front)
+	-- Like a window: a click on the bar brings it in front of every other window (the world map too), a click anywhere
+	-- else (a vendor, the bags, the map, the world) puts it back under them. The bar holds secure buttons: its strata
+	-- does not change in combat.
+	local function setFront(on)
 		if InCombatLockdown() then return end
-		bar:SetFrameStrata(front and "HIGH" or "MEDIUM")
-		if front then bar:Raise() end
+		local strata = on and "HIGH" or "LOW"
+		if bar:GetFrameStrata() ~= strata then bar:SetFrameStrata(strata) end
+		if on then bar:Raise() end
 	end
 	local clicks = CreateFrame("Frame")
 	if pcall(clicks.RegisterEvent, clicks, "GLOBAL_MOUSE_DOWN") then
@@ -1067,7 +1069,7 @@ local function buildBar()
 		clicks:SetScript("OnEvent", function()
 			if bar:IsVisible() and under(bar) then
 				setFront(true)
-			elseif WorldMapFrame and WorldMapFrame:IsVisible() and under(WorldMapFrame) then
+			else
 				setFront(false)
 			end
 		end)
@@ -1757,6 +1759,25 @@ function UI.askReload(lang)
 	StaticPopup_Show("PORTALFOREVER_RELOAD")
 end
 
+-- The Portal chat tab was just made: a chat window made by an addon leaves the chat box marked as touched by an addon,
+-- which can stop your own typed lines until the next reload. A popup offers the reload (its Yes is the player's click).
+function UI.askChatReload()
+	if not (StaticPopupDialogs and StaticPopup_Show and ReloadUI) then
+		ns.Print(L("Portal sekmesi hazır. Sohbet kutusu sorunsuz çalışsın diye bir kez /reload yaz.",
+			"The Portal tab is ready. Type /reload once so the chat box keeps working cleanly."))
+		return
+	end
+	StaticPopupDialogs.PORTALFOREVER_CHATRELOAD = {
+		text = T(L("Portal Forever: müşteri sohbetleri için \"Portal\" sekmesi açıldı.\nSohbet kutusu sorunsuz çalışsın diye arayüz bir kez yeniden yüklensin mi?",
+			"Portal Forever: the \"Portal\" tab for customer chat is ready.\nReload the interface once so the chat box keeps working cleanly?")),
+		button1 = T(L("Yeniden yükle", "Reload")),
+		button2 = T(L("Sonra", "Later")),
+		OnAccept = function() ReloadUI() end,
+		timeout = 0, whileDead = true, hideOnEscape = true,
+	}
+	StaticPopup_Show("PORTALFOREVER_CHATRELOAD")
+end
+
 -- A customer left without a tip: a popup asks whether to blacklist them. More of them wait their turn, one popup
 -- at a time.
 local blackAsks = {}
@@ -1862,17 +1883,28 @@ local function buildSettingsPage(p)
 	if main.ignored.SetMaxLines then main.ignored:SetMaxLines(2) end
 	label(p, L("/pf ignore, unignore, black, unblack <isim>", "/pf ignore, unignore, black, unblack <name>"), x, -229, F_SMALL)
 
-	check(p, L("Yeni istek ve şehir ekranın ortasında yazsın", "Show new requests and cities mid-screen"), x, -302, "screenAlert")
+	check(p, L("Yeni istek ve şehir ekranın ortasında yazsın", "Show new requests and cities mid-screen"), x, -316, "screenAlert")
 
-	label(p, L("Fısıltı sekmeleri", "Whisper tabs"), x, -256, F_HEAD)
-	check(p, L("Servis açıkken sessiz kalanı kapat, sn:", "Close idle tabs while on, after s:"), x, -274, "closeWhispers")
-	edit(p, 40, x + 250, -274, function() return db.closeWhisperDelay end, function(v)
+	label(p, L("Sohbet", "Chat"), x, -250, F_HEAD)
+	-- the Portal tab: customers' whispers, group chat and our lines in a chat tab of their own
+	local tab = check(p, L("Portal sekmesi", "Portal tab"), x, -268, nil, function() return db.chatTab end,
+		function(v) Core.setChatTab(v) end)
+	tab:HookScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		tipLine(L("Müşteri fısıltıları, grup sohbeti ve Portal Forever satırları ayrı bir \"Portal\" sohbet sekmesinde.",
+			"Customers' whispers, group chat and Portal Forever's lines in a \"Portal\" chat tab of their own."), 1, 1, 1)
+		GameTooltip:Show()
+	end)
+	tab:HookScript("OnLeave", hideTip)
+	check(p, L("General'de de kalsın", "Also keep in General"), x + 150, -268, "chatKeep")
+	check(p, L("Sessiz fısıltı sekmesini kapat, sn:", "Close quiet whisper tabs after s:"), x, -292, "closeWhispers")
+	edit(p, 40, x + 250, -292, function() return db.closeWhisperDelay end, function(v)
 		local n = tonumber(v)
 		if n then db.closeWhisperDelay = math.max(10, math.min(600, math.floor(n))) end
 	end, true)
 
 	-- the mark over our head: [x] Kendimi işaretle  [star][circle]...[skull]  (the right column is 316 wide)
-	check(p, L("Kendimi işaretle", "Mark myself"), x, -326, "selfMark", nil, function(v)
+	check(p, L("Kendimi işaretle", "Mark myself"), x, -340, "selfMark", nil, function(v)
 		db.selfMark = v
 		Core.changed()
 	end)
@@ -1880,7 +1912,7 @@ local function buildSettingsPage(p)
 	for i = 1, 8 do
 		local b = CreateFrame("Button", nil, p)
 		b:SetSize(18, 18)
-		at(b, p, x + 140 + (i - 1) * 21, -329)
+		at(b, p, x + 140 + (i - 1) * 21, -343)
 		local glow = b:CreateTexture(nil, "BACKGROUND")
 		glow:SetTexture(WHITE8)
 		glow:SetPoint("TOPLEFT", -2, 2)
@@ -1995,6 +2027,8 @@ local function messageList()
 		{ "trade", L("Trade açılırken", "Opening the trade") },
 		{ "thanks", L("Tip teşekkürü", "Thanks for the tip") },
 		{ "mapPin", L("Gruba girene yerin", "Your spot, on join"), L("Gruba girene: {pin} harita pini, {mark} başındaki işaret. Boş = gönderme.", "To who joins: {pin} map pin, {mark} your head mark. Empty = don't send.") },
+		{ "added", L("Gruptakinin ek isteği", "Extra request in group"), L("Gruptaki oyuncu sonradan bir şey isteyince (\"buy water\"): sorduğu yere, grup sohbetine ya da fısıltıya. Boş = cevap yok.",
+			"When a player already in the group asks for more (\"buy water\"): back where they asked, group chat or whisper. Empty = no answer.") },
 	}
 end
 

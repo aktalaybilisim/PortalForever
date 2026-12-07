@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.5.5
+
+- A short line in Trade or General with only a portal word and one city ("port uc", "uc portal") is taken as a
+  request, with no "wtb" or "lf" needed; more typos of "portal" are known ("poratl"). An advert naming several cities
+  is still left alone (both builds).
+- **Portal chat tab:** your customers' whispers (theirs and yours), group chat while the service is on and the
+  addon's own lines now go to a "Portal" chat window of their own, made once right above the chat window, so both
+  are in sight. General no longer fills up with them; other players' whispers stay where they were. Move it by its
+  tab, size it by its corner (drag the tab onto the chat window to dock it there instead). Settings >
+  Portal tab or `/pf chat` switches it off (closing the tab does too); "Also keep in General" shows the lines in both.
+  With "New whispers: new tab" a customer's whisper tab is closed at once, as their whispers are in the Portal tab.
+  When the tab is made, a popup offers one interface reload, so your own chat box keeps working cleanly. In retail's
+  chat lockdown (combat, instances) the game keeps the lines from addons: they show in General as usual (both builds).
+- **Yell the advert:** a right click on the horn yells the advert, a left click still sends it to the channel set in
+  Settings. The yell has its own 30 s pause, so both can go one after the other. With Shift held the horn sends the
+  stuck-player advert (left: channel, right: yell); before, that was the right click (both builds; no stuck-player
+  advert on retail).
+- The bar works like a window: a click on it brings it in front of every other window, a click on another window
+  (a vendor, the bags, the map) or on the world puts it back under them. Before, once clicked it stayed over
+  everything but the map (both builds).
+- **Your own portal asks first** while the service is on: the first click on it is held back ("Your own portal! Click
+  again within 3 s to go through"), a second click within 3 seconds goes through. With the service off it works as
+  before. `/pf confirm` switches it off or on (both builds).
+- A player who asks for water or food without a level and turns out to be above the level you make is told once
+  they join: "Heads up: the best I can make is lvl 35 water, below your level. Still want it?" (new "Above your
+  level" message in the Messages tab, empty = not sent). WoW Forever / Classic Era.
+- A player already in your group who asks for more ("buy water" in group chat, or a whisper) gets an answer where
+  they asked: "Got it, Ali: water. I'll open a trade in a moment." Before, a request in group chat was taken but not
+  answered (new "Extra request in group" message, empty = no answer; both builds).
+
 ## 0.5.4
 
 - The bar comes in front of the world map window when you click it, and goes back under it when you click the map or

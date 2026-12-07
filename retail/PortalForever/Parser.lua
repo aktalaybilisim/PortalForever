@@ -19,7 +19,8 @@ local REJECT_WORDS = {
 -- "lock" (a warlock) rejects the line too, unless it is about a lock box ("lock box", "pick lock").
 local PORT_WORDS = { "port", "ports", "portal", "portals", "porta", "prt", "tp", "teleport", "porting",
 	-- common typos seen in chat ("WTB UC protal"); "prot" is left out, it is a protection tank in group searches
-	"protal", "protals", "portl", "portla", "potal", "potals", "poral", "porals", "portall", "pportal", "prtl" }
+	"protal", "protals", "portl", "portla", "potal", "potals", "poral", "porals", "portall", "pportal", "prtl",
+	"poratl", "poratls", "poratal", "portral", "potral", "prtal", "portaal" }
 local MAGE_WORDS = { "mage", "mages", "conjured", "conj", "magefood", "magewater" }
 local WATER_WORDS = { "water", "waters", "watter", "wather", "drink", "drinks", "mana water" }
 -- retail: Conjure Refreshment makes one item that is food and drink (the Mana Bun); a mage table ("table") too
@@ -121,6 +122,17 @@ function P.findDest(t, direct, known, here)
 	return nil, other
 end
 
+-- How many different cities the line names (by their full aliases; "if" and the like do not count).
+function P.citiesNamed(t)
+	local n = 0
+	for _, code in ipairs(ns.DEST_ORDER) do
+		for _, w in ipairs(ns.DEST[code].aliases) do
+			if hasWord(t, w) then n = n + 1 break end
+		end
+	end
+	return n
+end
+
 -- "lvl 45", "level 45", "lv45", "45 lvl": the level the player says they are, 1-60, or nil.
 local LEVEL_BEFORE = { "lvl", "level", "lv" }
 function P.level(t)
@@ -216,7 +228,10 @@ local function parseLine(message, direct, known, here)
 		return req
 	end
 
-	local asks = hasAny(t, ASK_WORDS) or message:find("?", 1, true) ~= nil
+	-- "port uc", "uc portal", "portal to uc": a short line with a portal word and one city asks without saying so
+	-- (an advert names several cities, or says WTS)
+	local short = portalWord and dest ~= nil and select(2, t:gsub("%S+", "")) <= 4 and P.citiesNamed(t) == 1
+	local asks = short or hasAny(t, ASK_WORDS) or message:find("?", 1, true) ~= nil
 	if not asks then return nil end
 	if req.lockbox and not portalWord and not req.water and not req.food then
 		req.dest = nil

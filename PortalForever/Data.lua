@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.5.4"
+ns.VERSION = "0.5.5"
 
 -- The game's fonts (Friz Quadrata in tooltips and buttons) have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text
 -- the addon shows goes through ns.T, which writes them as s, g, i (ç, ö, ü are in the fonts and stay).
@@ -120,6 +120,7 @@ ns.ICON_IDLE = ns.LOGO
 -- ---------------------------------------------------------------------------------------------
 -- Settings. Every key missing from the saved settings is filled from here at login.
 ns.DEFAULTS = {
+	portalConfirm = true,   -- while the service is on, our own portal needs a second click
 	enabled = false,        -- the service itself (the big ON/OFF switch)
 	autoInvite = true,      -- invite a player as soon as a request is seen
 	autoWhisper = true,     -- send the whisper templates below
@@ -131,6 +132,8 @@ ns.DEFAULTS = {
 	lockboxSkill = 125,     -- the highest lockbox level we can open, shown in the advert
 	closeWhispers = true,   -- while the service is on, close whisper tabs that stayed quiet this long
 	closeWhisperDelay = 45, -- seconds
+	chatTab = true,         -- customers' whispers, group chat and our own lines go to a "Portal" chat tab of their own
+	chatKeep = false,       -- ... and stay in the other chat windows too
 	tipFirst = false,       -- arm the portal only after the player traded a tip
 	autoTrade = true,       -- unused since 0.3.1: the client allows a trade only from a click, the one-key button offers it
 	tipTrade = true,        -- the button offers portal customers a trade for the tip (before the portal with tipFirst, after it otherwise)
@@ -194,6 +197,12 @@ ns.DEFAULTS = {
 		-- to a customer who joins the group: {pin} a map pin link to where we stand, {mark} " - look for the star over
 		-- my head" while we mark ourselves. Empty: not sent.
 		mapPin = "I'm here: {pin}{mark}",
+		-- a customer already in our group asks for more (water, food...): the answer goes back where they asked
+		-- (group chat or whisper). Empty: no answer.
+		added = "Got it, {name}: {service}. I'll open a trade in a moment.",
+		-- to a customer who joins and turns out to be above the water/food level we make: {offer} "lvl 35 water".
+		-- Empty: not sent.
+		lowLevel = "Heads up {name}: the best I can make is {offer}, below your level. Still want it?",
 	},
 }
 
@@ -212,6 +221,6 @@ ns.OLD_DEFAULTS = {
 
 -- What the message tokens mean, shown in the settings window.
 function ns.tokensHelp()
-	return ns.L("{name} oyuncu  {dest} şehir  {dests} açabildiğin şehirler  {service} istek  {price} fiyat  {rprice} yanına gitme fiyatı  {conj} su/yemek seviyesi  {lockbox} kutu açma notu  {gold} gelen tip  {pin} harita pinin  {mark} başındaki işaret",
-		"{name} player  {dest} city  {dests} cities you can open  {service} request  {price} price  {rprice} price to come to them  {conj} water/food level  {lockbox} lockbox note  {gold} tip received  {pin} your map pin  {mark} the icon over your head")
+	return ns.L("{name} oyuncu  {dest} şehir  {dests} açabildiğin şehirler  {service} istek  {price} fiyat  {rprice} yanına gitme fiyatı  {conj} su/yemek seviyesi  {lockbox} kutu açma notu  {gold} gelen tip  {pin} harita pinin  {mark} başındaki işaret  {offer} verebildiğin su/yemek seviyesi",
+		"{name} player  {dest} city  {dests} cities you can open  {service} request  {price} price  {rprice} price to come to them  {conj} water/food level  {lockbox} lockbox note  {gold} tip received  {pin} your map pin  {mark} the icon over your head  {offer} the water/food level you can give")
 end

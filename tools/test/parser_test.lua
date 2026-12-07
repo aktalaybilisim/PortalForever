@@ -83,6 +83,12 @@ local originCases = {
 	{ "wtb port to org", "OG", "OG" },           -- only one city named: kept
 	{ "wtb port from org", nil, "OG" },          -- only the origin named: kept
 	{ "need port to undercity", "OG", "UC" },
+	{ "port uc", "OG", "UC" },                   -- no asking word: a short line with a portal word and one city
+	{ "poratl uc", "OG", "UC" },                 -- typo of "portal"
+	{ "uc portal", "OG", "UC" },
+	{ "portal to tb", "OG", "TB" },
+	{ "portals uc og tb", "OG", nil },           -- several cities: an advert, not a request
+	{ "i just took a port to uc yesterday lol", "OG", nil }, -- a long line still needs an asking word
 }
 for _, c in ipairs(originCases) do
 	local req = P.parse(c[1], false, HORDE, c[2])

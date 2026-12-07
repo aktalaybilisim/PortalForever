@@ -17,7 +17,7 @@ trade açar ya da scroll kullanır.
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
 | **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>-retail.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.4. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.5. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -67,6 +67,10 @@ Sürüm 0.5.4. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
 - **Kilitli kutular.** *Scroll of Khadgar's Unlocking* ile 125 seviyeye kadar kutuları trade penceresinden açarsınız.
 - **Reklam.** Tıklanabilir portal linkleri, gerçek geri sayım ve hatırlatma. Bulunduğunuz şehir listeden çıkarılır.
 - **Ekran uyarısı.** Her yeni istek ve sonradan söylenen şehir ekranın ortasında büyük yazıyla çıkar.
+- **Portal sohbet sekmesi.** Müşterilerinizle fısıltılar (onların ve sizin), servis açıkken grup sohbeti ve addonun
+  kendi satırları General'in yanındaki "Portal" sekmesine gider, General temiz kalır. Diğer fısıltılar yerinde
+  kalır. Sohbet penceresinin hemen üstünde ayrı bir pencere olarak açılır: sekmesinden sürükleyerek taşıyın,
+  köşesinden boyutlandırın. Ayarlar'dan ya da `/pf chat` ile kapanır.
 - **Ev işleri.** İşi biten oyuncu 45 saniye sonra, tek tuşa bir sonraki basışınızla gruptan çıkarılır; sessiz kalan fısıltı sekmeleri kapanır.
 - **Türkçe ve İngilizce arayüz.** Yeni kurulum İngilizce açılır; Ayarlar sekmesinden ya da `/pf lang tr` ile Türkçeye
   geçin, çıkan pencere arayüzü yeniden yüklemeyi sorar (eski sürümden gelen ayarlar Türkçe kalır). Oyun yazı tiplerinde olmayan ş ğ ı harfleri s g i
@@ -317,8 +321,8 @@ Aynı çubuk **WoW Classic Era**'da, level 1 bir mage'de: henüz portal ya da su
 - **Çubuğun altındaki butonlar:** her portal için bir buton, sonra su, yemek ve boru.
   - Bulunduğunuz şehrin portalı gridir.
   - Köşelerdeki sayılar rune, su ve yemek sayınızdır.
-  - Boru: sol tık normal reklamı, sağ tık mahsur oyuncu reklamını gönderir. Reklam zamanı gelince çerçevesi kırmızı
-    olur.
+  - Boru: sol tık reklamı Ayarlar'daki kanala gönderir, sağ tık bağırır (yell). Shift basılıyken aynı şekilde mahsur
+    oyuncu reklamını gönderir. Reklam zamanı gelince çerçevesi kırmızı olur.
 - Çubuğu sürükleyerek taşıyın. Sağ tıklayınca ana pencere açılır.
 - Çok mu büyük ya da yolunuza mı çıkıyor? Ana pencerenin **Çubuk** sekmesi **boyutunu** (%50 ile %150 arası)
   ayarlar, yanlışlıkla sürüklenmesin diye **konumunu kilitler**, ekranın ortasına geri alır, paneldeki alt
@@ -365,7 +369,7 @@ Resimler İngilizce arayüzden (Türkçe arayüzün düzeni aynı); oyuncu isiml
 | **Portallar** | Etiketli portal butonları; rune, su, yemek ve scroll sayıları; portal seçenekleri; su ve yemek miktarları; hazır tutulacak stok; büyük tipe hediye. |
 | **Reklam** | Canlı önizlemeli ve karakter sayaçlı reklam metni, fiyat, kanal, hatırlatma dakikası, gönder butonu; fiyatı ve seçenekleriyle mahsur oyuncu reklamı. |
 | **Geçmiş** | Son 14 gün (müşteri, portal, su, yemek, kazanç), son 18 tip ve sıfırlama butonu. |
-| **Ayarlar** | Otomatik işler, çıkarma süresi, ne sattığınız, kutu seviyesi, görünüm, dinlenen kanallar, yok sayılanlar ve kara liste, ekran uyarısı, fısıltı sekmeleri ve seçilebilir sekiz simgesiyle başınızdaki işaret. |
+| **Ayarlar** | Otomatik işler, çıkarma süresi, ne sattığınız, kutu seviyesi, görünüm, dinlenen kanallar, yok sayılanlar ve kara liste, ekran uyarısı, Portal sohbet sekmesi ve fısıltı sekmeleri ve seçilebilir sekiz simgesiyle başınızdaki işaret. |
 | **Mesajlar** | Bütün fısıltı şablonları ve `{etiket}` listesi. |
 | **Çubuk** | Çubuğun boyutu, konum kilidi, ortaya alma, panel altındaki düğmelerin hizası (sol, orta, sağ), bir sıradaki düğme sayısı ve küçük (sadece simge) çubuk. |
 
@@ -387,8 +391,8 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 
 | Reklam | Varsayılan metin | Gönderme |
 |---|---|---|
-| Normal | `WTS {dests}{conj}{lockbox}! {price}. /w me 'inv' :)` | boruya sol tık, **Kanala gönder**, `/pf ad` |
-| Mahsur oyuncu | `Stuck somewhere without hearthstone? Wait in an inn, I come to you and open a portal to {dests}. {rprice}. /w me 'come' :)` | boruya sağ tık, **Gönder**, `/pf ad2` |
+| Normal | `WTS {dests}{conj}{lockbox}! {price}. /w me 'inv' :)` | boruya sol tık (sağ tık: bağır), **Kanala gönder**, `/pf ad` |
+| Mahsur oyuncu | `Stuck somewhere without hearthstone? Wait in an inn, I come to you and open a portal to {dests}. {rprice}. /w me 'come' :)` | Shift + boruya tık (sağ: bağır), **Gönder**, `/pf ad2` |
 
 ## Komutlar
 
@@ -401,6 +405,8 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 | `/pf ad` | Reklamı gönderir |
 | `/pf ad2` | Mahsur oyuncu reklamını gönderir |
 | `/pf bar` | Çubuğu gizler ya da gösterir |
+| `/pf chat` | Portal sohbet sekmesini açar ya da kapatır |
+| `/pf confirm` | Kendi portalınızda ikinci tık onayını açar ya da kapatır |
 | `/pf bar lock` / `scale 50-150` / `left` / `center` / `right` / `reset` | Çubuğu kilitler ya da kilidi açar, boyutlandırır, düğmelerini hizalar, ekranın ortasına geri alır |
 | `/pf minimap` | Minimap simgesini gizler ya da gösterir (simgeye Ctrl + sol tık da gizler) |
 | `/pf stats` | Kazanç ve portal sayısı; `/pf stats reset` sıfırlar |
@@ -441,6 +447,8 @@ Bütün ayarlar hesap bazında `PortalForeverDB` içinde saklanır. Başlıca va
 | Ekran uyarısı | açık | Ayarlar |
 | Savaşta çubuğu ve pencereyi gizle (tuşunuz yine çalışır) | açık | Ayarlar |
 | Kendimi işaretle (gruptayken, servis açıkken) | açık, yıldız | Ayarlar |
+| Portal sohbet sekmesi (müşteri sohbeti General'den ayrı) | açık | Ayarlar |
+| Müşteri sohbeti General'de de kalsın | kapalı | Ayarlar |
 | Sessiz fısıltı sekmesini kapat | 45 sn, servis açıkken | Ayarlar |
 | Fiyat `{price}` | "Free, tips welcome" | Reklam |
 
@@ -485,6 +493,7 @@ Bunlar addonun değil, oyunun kurallarıdır:
 | Sorun | Ne yapmalı |
 |---|---|
 | Çubuk görünmüyor | Ayarlar > "Tek tuş çubuğunu göster" seçeneğine bakın ya da `/pf bar` yazın. |
+| Müşteriye yazarken yazı kutusu Portal penceresinin değil General'in altında açılıyor | Oyunun Seçenekler > Sosyal > Sohbet Stili ayarını "IM Style" yapın: yazı kutusu en son tıkladığınız pencerenin altında açılır. |
 | Logo yerine yeşil kare | Oyunu yeniden başlatın (yeni dosya). |
 | Bir istek yakalanmadı | `/pf test <mesaj>` ile deneyin. Ana şehirde misiniz? O kanal Ayarlar'da açık mı? |
 | Reklamda "Kanal bulunamadı" | Reklam sekmesinden kanalı seçin; Trade sadece şehirlerde çalışır. |

@@ -81,6 +81,18 @@ StaticPopupDialogs = {}
 UnitFactionGroup = function() return "Horde" end
 C_Timer = { After = function(s, fn) timers[#timers + 1] = fn end, NewTicker = function(s, fn) handlers.tick = fn end }
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) print("  [chat] " .. m) end }
+-- chat windows: the message filters the addon adds, the windows it makes (a scenario adds FCF_OpenNewWindow)
+chatFilters, chatWindows = {}, { "General", "Combat Log" }
+NUM_CHAT_WINDOWS = 10
+ChatFrame_AddMessageEventFilter = function(event, fn) chatFilters[event] = fn end
+FCF_Close = function(f) for i, w in pairs(chatWindows) do if _G["ChatFrame" .. i] == f then chatWindows[i] = nil end end end
+FCF_ResetChatWindows = function()
+	for i = 3, 10 do if chatWindows[i] then FCF_Close(_G["ChatFrame" .. i]) end end
+end
+hooksecurefunc = function(name, fn)
+	local old = _G[name]
+	_G[name] = function(...) local r = old(...); fn(...); return r end
+end
 SendChatMessage = function(msg, kind, _, target) sent[#sent + 1] = kind .. " " .. tostring(target) .. ": " .. msg end
 IsInGroup = function() return true end
 IsInRaid = function() return false end
@@ -701,4 +713,201 @@ do
 	db.ui.barHidden = true; ns.UI.applyAction()
 	if bar._shown then error("settings: the bar switched off should not show") end
 	db.ui.barHidden = nil; ns.UI.applyAction()
+end
+-- a level 55 player asks for water without a level; a mage who makes level 35 water says so once they join
+do
+	local knownBefore, levelBefore = IsSpellKnown, UnitLevel
+	IsSpellKnown = function(id) return id == 11417 or id == 10138 end
+	UnitLevel = function(u) if u == "party1" then return 55 end return 40 end
+	bagItems = {}
+	Core.clear()
+	db.autoWhisper = true
+	Core.handleRequest("Ali", P.parse("water pls", true, Core.knownDests()), "Whisper", true)
+	Core.onRoster()
+	local e = Core.queue[1]
+	local offer = e and Core.lowOffer(e)
+	print("  level 55 joins, we make 35: offer=" .. tostring(offer) .. " told=" .. tostring(e and e.lowTold) .. " state=" .. tostring(e and e.state))
+	if offer ~= "lvl 35 water" then error("lowLevel: the offer should be lvl 35 water") end
+	if e.state == "grouped" and not e.lowTold then error("lowLevel: a player above our level should be told on joining") end
+	UnitLevel = function() return 30 end
+	if Core.lowOffer(e) ~= nil then error("lowLevel: nothing to say when our water fits their level") end
+	IsSpellKnown, UnitLevel, bagItems = knownBefore, levelBefore, nil
+	Core.clear()
+end
+-- our own portal: with the service on the first click on it is held back (a camera turn), the second goes through;
+-- with the service off nothing is held back
+do
+	local looks = 0
+	local tipBefore = _G.GameTooltipTextLeft1
+	MouselookStart = function() looks = looks + 1 end
+	MouselookStop = function() end
+	WorldFrame = WorldFrame or frameStub()
+	GetMouseFoci = function() return { WorldFrame } end
+	_G.GameTooltipTextLeft1 = { GetText = function() return "Portal to Undercity" end }
+	GameTooltip:Show()
+	db.enabled = true
+	clock = clock + 120 -- the portals opened by earlier scenarios are gone
+	local before = Core.guardPortalClick("RightButton")
+	handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11418)
+	local first = Core.guardPortalClick("RightButton")
+	Core.portalMouseUp()
+	local second = Core.guardPortalClick("RightButton")
+	local third = Core.guardPortalClick("RightButton")
+	db.enabled = false
+	Core.portalMouseUp()
+	local off = Core.guardPortalClick("RightButton")
+	print("  own portal: before=" .. tostring(before) .. " first=" .. tostring(first) .. " second=" .. tostring(second)
+		.. " third=" .. tostring(third) .. " service off=" .. tostring(off) .. " looks=" .. looks)
+	if before or not first or second or not third or off then error("portal guard: wrong hold-back pattern") end
+	GetMouseFoci = function() return { UIParent } end
+	db.enabled = true
+	Core.portalMouseUp()
+	if Core.guardPortalClick("RightButton") then error("portal guard: a click on a window should not be held back") end
+	GameTooltip:Hide()
+	_G.GameTooltipTextLeft1, GetMouseFoci, MouselookStart, MouselookStop = tipBefore, nil, nil, nil
+end
+-- the horn: left click sends the advert to the channel of the settings, right click yells it (its own 30 s pause)
+do
+	clock = clock + 60
+	db.enabled = true
+	local n = #sent
+	Core.advertise(false, "yell")
+	local yelled = sent[#sent] or ""
+	Core.advertise(false, "yell") -- within 30 s: not sent again
+	local afterSecond = #sent
+	print("  yell advert: " .. yelled:sub(1, 40) .. "  sent " .. (afterSecond - n))
+	if not yelled:find("^YELL") then error("advert: a right click should yell the advert") end
+	if afterSecond - n ~= 1 then error("advert: the yell should wait 30 s before the next one") end
+end
+-- a customer already in the group asks for water in group chat: the answer goes to group chat
+do
+	clock = clock + 60
+	Core.clear()
+	db.enabled, db.autoWhisper = true, true
+	Core.handleRequest("Ali", P.parse("inv", true, Core.knownDests()), "Whisper", true)
+	Core.onRoster()
+	local e = Core.queue[1]
+	local n = #sent
+	handlers.frame._OnEvent(nil, "CHAT_MSG_PARTY", "buy water", "Ali")
+	handlers.tick()
+	for _ = 1, 5 do local t = timers; timers = {}; for _, f in ipairs(t) do pcall(f) end end
+	local said
+	for i = n + 1, #sent do if sent[i]:find("^PARTY") and sent[i]:find("Got it", 1, true) then said = sent[i] end end
+	print("  group 'buy water': state=" .. tostring(e and e.state) .. " water=" .. tostring(e and e.water) .. "  " .. tostring(said))
+	if e and e.state == "grouped" then
+		if not e.water then error("group chat: buy water should add water") end
+		if not said then error("group chat: the answer should go to group chat") end
+	end
+	Core.clear()
+end
+
+-- the Portal chat tab: made once, customers' whispers and group chat go there, other whispers stay in General
+do
+	clock = clock + 60
+	Core.clear()
+	db.enabled, db.chatTab, db.chatKeep = true, true, false
+	GetChatWindowInfo = function(i) local n = chatWindows[i]; if n then return n, 14, 1, 1, 1, 1, true, false, true end end
+	FCF_OpenNewWindow = function(name)
+		local i = #chatWindows + 1
+		chatWindows[i] = name
+		local f = { _groups = {}, _lines = {}, isDocked = true }
+		f.GetID = function() return i end
+		f.ClearAllPoints, f.SetPoint, f.SetSize = function() end, function() end, function() end
+		f.AddMessageGroup = function(self, g) self._groups[g] = true end
+		f.RemoveAllMessageGroups = function(self) self._groups = {} end
+		f.RemoveAllChannels = function() end
+		f.AddMessage = function(self, m) self._lines[#self._lines + 1] = m end
+		_G["ChatFrame" .. i] = f
+		return f
+	end
+	FCF_UnDockFrame = function(f) f.isDocked = nil end
+	Core.openChatTab()
+	local tab = ChatFrame3
+	if tab and tab.isDocked then error("chat tab: the new tab should be a window of its own") end
+	if not tab or chatWindows[3] ~= "Portal" then error("chat tab: the Portal tab should be made") end
+	if not tab._groups.PARTY or tab._groups.WHISPER then error("chat tab: the tab should get group chat (whispers are written in by the addon)") end
+	if #tab._lines < 1 then error("chat tab: the 'now in the Portal tab' line should go to the tab") end
+	Core.openChatTab() -- a second login: found, not made again
+	if chatWindows[4] then error("chat tab: the tab should be made once") end
+
+	local general = DEFAULT_CHAT_FRAME
+	local line = 500
+	local function route(event, msg, author)
+		line = line + 1
+		local f = chatFilters[event]
+		local a = f(general, event, msg, author, nil, nil, nil, nil, nil, nil, nil, nil, line)
+		local b = f(tab, event, msg, author, nil, nil, nil, nil, nil, nil, nil, nil, line)
+		return (a and "" or "general") .. (b and "" or "portal")
+	end
+	Core.handleRequest("Ali", P.parse("wtb water", true, Core.knownDests()), "Whisper", true)
+	local r = {
+		customer = route("CHAT_MSG_WHISPER", "thx", "Ali"),
+		answer = route("CHAT_MSG_WHISPER_INFORM", "Got it", "Ali"),
+		stranger = route("CHAT_MSG_WHISPER", "hey whats up", "Veli"),
+		asking = route("CHAT_MSG_WHISPER", "wtb water", "Can"),
+		party = route("CHAT_MSG_PARTY", "ty", "Ali"),
+	}
+	db.chatKeep = true
+	r.keep = route("CHAT_MSG_WHISPER", "thx", "Ali")
+	db.chatKeep = false
+	Core.clear()
+	r.after = route("CHAT_MSG_WHISPER", "thanks again", "Ali") -- served a moment ago
+	db.enabled = false
+	r.partyOff = route("CHAT_MSG_PARTY", "hi", "Ali")
+	db.enabled = true
+	local before = issecretvalue
+	issecretvalue = function(v) return v == "SECRET" end
+	r.secret = route("CHAT_MSG_WHISPER", "SECRET", "Ali")
+	issecretvalue = before
+	local printed = #tab._lines
+	ns.Print("test")
+	local want = { customer = "portal", answer = "portal", stranger = "general", asking = "portal", party = "portal",
+		keep = "generalportal", after = "portal", partyOff = "general", secret = "general" }
+	local out = {}
+	for k, v in pairs(want) do
+		out[#out + 1] = k .. "=" .. r[k]
+		if r[k] ~= v then error("chat tab: " .. k .. " should show in " .. v .. ", shows in " .. r[k]) end
+	end
+	table.sort(out)
+	print("  chat tab: " .. table.concat(out, " "))
+	if #tab._lines ~= printed + 1 then error("chat tab: our lines should go to the tab") end
+
+	-- whispers are written into the tab: a customer's yes, a stranger's no
+	Core.handleRequest("Ali", P.parse("wtb water", true, Core.knownDests()), "Whisper", true)
+	local n = #tab._lines
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "thx a lot", "Ali", "", "", "", "", 0, 0, "", 0, 901)
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "hello friend", "Veli", "", "", "", "", 0, 0, "", 0, 902)
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER_INFORM", "you're welcome", "Ali", "", "", "", "", 0, 0, "", 0, 903)
+	local got = table.concat(tab._lines, " | ", n + 1)
+	print("  chat tab whispers: " .. got)
+	if not got:find("thx a lot", 1, true) or not got:find("you're welcome", 1, true) then error("chat tab: a customer's whispers should be written into the tab") end
+	if got:find("hello friend", 1, true) then error("chat tab: a stranger's whisper should not be in the tab") end
+	-- a whisper tab the game opens for a customer (New whispers: new tab) is closed on the next frame
+	local temp = { isTemporary = true, chatTarget = "Ali" }
+	local closed
+	local fcfClose = FCF_Close
+	FCF_Close = function(f) if f == temp then closed = true end return fcfClose(f) end
+	if chatFilters.CHAT_MSG_WHISPER(temp, "CHAT_MSG_WHISPER", "one more", "Ali", nil, nil, nil, nil, nil, nil, nil, nil, 904) ~= true then
+		error("chat tab: a customer's whisper should be hidden in their whisper tab")
+	end
+	for _ = 1, 2 do local tm = timers; timers = {}; for _, fn in ipairs(tm) do pcall(fn) end end
+	FCF_Close = fcfClose
+	if not closed then error("chat tab: the customer's whisper tab should be closed") end
+	Core.clear()
+
+	-- /resetchat closes every window: the tab comes back and the setting stays on
+	FCF_ResetChatWindows()
+	for _ = 1, 3 do local tm = timers; timers = {}; for _, fn in ipairs(tm) do pcall(fn) end end
+	print("  chat tab after /resetchat: on=" .. tostring(db.chatTab) .. " tab=" .. tostring(ns.chatFrame ~= nil))
+	if not db.chatTab or not ns.chatFrame then error("chat tab: after /resetchat the tab should come back") end
+	tab = ns.chatFrame
+	if not tab._groups.PARTY then error("chat tab: after /resetchat the tab should get group chat again") end
+
+	-- the player closes the tab: the setting goes off, lines go back to the main window
+	FCF_Close(tab)
+	for _ = 1, 2 do local tm = timers; timers = {}; for _, fn in ipairs(tm) do pcall(fn) end end
+	if db.chatTab ~= false or ns.chatFrame then error("chat tab: closing the tab should switch it off") end
+	if route("CHAT_MSG_WHISPER", "thx", "Ali") ~= "generalportal" then error("chat tab: switched off, the filter should hide nothing") end
+	db.chatTab = true
+	GetChatWindowInfo, FCF_OpenNewWindow = nil, nil
 end
