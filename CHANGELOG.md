@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.4
+
+- The bar comes in front of the world map window when you click it, and goes back under it when you click the map or
+  open it (both builds).
+- **The bar's X stops the service** instead of hiding the bar: the bar shrinks to its icon, and a click on the icon
+  starts the service again. A left click on the minimap button also starts it when it is off.
+- The bar is on screen at every login (as its icon while the service is off), unless "Show the one-key bar" is
+  switched off in Settings; `/pf bar` switches that setting too.
+
 ## 0.5.3
 
 - Whispers name the water and food level you can actually give, not the one asked for: a level 55 player asking a

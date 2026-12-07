@@ -17,7 +17,7 @@ trade açar ya da scroll kullanır.
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
 | **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>-retail.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.3. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.4. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -308,8 +308,8 @@ Aynı çubuk **WoW Classic Era**'da, level 1 bir mage'de: henüz portal ya da su
 
 - **Büyük ikon:** sıradaki iş. Yapacak iş yokken logo görünür. Tıklayınca işi yapar.
 - **Başlık ve durum:** sıradaki iş. Yeşil ✓ hazır, gri ⏳ bekliyor demektir ("Sırada 2 kişi").
-- **Sağ üst:** bugünkü kazanç ve çubuğu sadece bu oturum için gizleyen **X**. Sonraki girişte çubuk yine açılır;
-  `/pf bar` hemen geri getirir.
+- **Sağ üst:** bugünkü kazanç ve servisi durduran **X**. Çubuk simgesine küçülür; simgeye (ya da minimap düğmesine)
+  tıklayınca servis yeniden başlar. Ayarlar'da "Tek tuş çubuğunu göster" kapatılmadıkça çubuk ekranda kalır.
 - **-** (X'in solunda): çubuğu büyük simgesine küçültür. Simgeye tıklayınca çubuk geri açılır; atadığınız tuş bu
   arada da sıradaki işi yapar. Seçim sonraki girişte de kalır.
 - **Tuş butonu:** atadığınız tuşu ("Space") ya da "Tıkla" yazar; o da işi yapar.
@@ -484,7 +484,7 @@ Bunlar addonun değil, oyunun kurallarıdır:
 
 | Sorun | Ne yapmalı |
 |---|---|
-| Çubuk görünmüyor | Servisi açın (`/pf on`). X ile kapattıysanız `/pf bar` ya da bir sonraki giriş. |
+| Çubuk görünmüyor | Ayarlar > "Tek tuş çubuğunu göster" seçeneğine bakın ya da `/pf bar` yazın. |
 | Logo yerine yeşil kare | Oyunu yeniden başlatın (yeni dosya). |
 | Bir istek yakalanmadı | `/pf test <mesaj>` ile deneyin. Ana şehirde misiniz? O kanal Ayarlar'da açık mı? |
 | Reklamda "Kanal bulunamadı" | Reklam sekmesinden kanalı seçin; Trade sadece şehirlerde çalışır. |

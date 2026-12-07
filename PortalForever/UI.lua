@@ -797,7 +797,7 @@ local function placeBarButtons(buttons)
 		b:ClearAllPoints()
 		at(b, bar.full, left(inLine * step - BAR_GAP, 3) + col * step, -(PANEL_H + 8) - line * step)
 	end
-	if not db.ui.barMini then bar:SetSize(bar.fullW, bar.fullH) end
+	if not bar.isMini then bar:SetSize(bar.fullW, bar.fullH) end
 end
 
 -- Lays the bar out again after a change on the Bar tab. Returns false in combat (the game blocks it).
@@ -845,7 +845,7 @@ end
 
 local function buildBar()
 	bar = CreateFrame("Frame", "PortalForeverBar", getCombatHolder())
-	bar:SetFrameStrata("MEDIUM")
+	bar:SetFrameStrata("MEDIUM") -- under the world map window (HIGH) until the bar is clicked
 	bar:SetClampedToScreen(true)
 	bar:SetMovable(true)
 	bar:SetScale(barScale()) -- before the position: it was saved in the bar's own (scaled) units
@@ -895,20 +895,20 @@ local function buildBar()
 	local close = CreateFrame("Button", nil, panel)
 	close:SetSize(20, 20)
 	close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -9, -9)
+	bar.close = close
 	local closeSkin = goldFrame(close, 10, { fill = { 0.3, 0.06, 0.04, 0.95 }, hairAlpha = 0 })
 	local x = text(closeSkin, F_GOLD, "CENTER")
 	x:SetPoint("CENTER", close, "CENTER", 0, 0)
 	x:SetText("X")
 	close:SetScript("OnClick", function()
 		Core.log(L("Çubuğun X'ine tıklandı", "Bar X clicked"))
-		db.ui.barHidden = true
-		UI.applyAction()
-		ns.Print(L("Çubuk bu oturum için gizlendi, sonraki girişte yine açılır. Hemen geri açmak için /pf bar.",
-			"Bar hidden for this session; it is back at the next login. /pf bar brings it back now."))
+		hideTip()
+		Core.setEnabled(false) -- the bar shrinks to its icon; a click on the icon starts the service again
 	end)
 	close:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		tipLine(L("Çubuğu gizle (/pf bar ile geri gelir)", "Hide the bar (/pf bar brings it back)"))
+		tipLine(L("Servisi durdur (çubuk simgeye küçülür, simgeye tıklayınca yeniden başlar)",
+			"Stop the service (the bar shrinks to its icon; a click on the icon starts it again)"))
 		GameTooltip:Show()
 	end)
 	close:SetScript("OnLeave", hideTip)
@@ -964,24 +964,77 @@ local function buildBar()
 	mini:SetScript("OnDragStart", startBarMove)
 	mini:SetScript("OnDragStop", stopBarMove)
 	mini:SetScript("OnClick", function(_, mouse)
-		if mouse == "RightButton" then UI.toggle() else UI.setMini(false) end
+		if mouse == "RightButton" then
+			UI.toggle()
+		elseif not db.enabled then
+			db.ui.barMini = nil
+			Core.setEnabled(true)
+		else
+			UI.setMini(false)
+		end
 	end)
 	mini:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		tipLine("Portal Forever")
-		tipLine(currentAction and currentAction.text or "", 1, 1, 1)
-		tipLine(" ")
-		tipLine(L("Tıkla: çubuğu aç   Sağ tık: ana pencere", "Click: open the bar   Right click: main window"), 0.8, 0.8, 0.8)
+		if db.enabled then
+			tipLine(currentAction and currentAction.text or "", 1, 1, 1)
+			tipLine(" ")
+			tipLine(L("Tıkla: çubuğu aç   Sağ tık: ana pencere", "Click: open the bar   Right click: main window"), 0.8, 0.8, 0.8)
+		else
+			tipLine(L("Servis kapalı", "Service off"), 1, 0.3, 0.3)
+			tipLine(" ")
+			tipLine(L("Tıkla: servisi başlat   Sağ tık: ana pencere", "Click: start the service   Right click: main window"), 0.8, 0.8, 0.8)
+		end
 		tipLine(L("Atadığın tuş sıradaki işi yapmaya devam eder.", "Your bound key still does the next action."), 0.8, 0.8, 0.8)
 		GameTooltip:Show()
 	end)
 	mini:SetScript("OnLeave", hideTip)
 	mini:Hide()
 	bar.mini = mini
-	-- the saved position is already the small bar's one: no shift for the panel's place at login
-	bar.isMini = db.ui.barMini and true or false
-	if db.ui.barMini then UI.setMini(true, true) end
+	-- the saved position is the one of the shape saved with it: no shift for the panel's place at login
+	bar.isMini = (db.ui.barShapeMini or (db.ui.barShapeMini == nil and db.ui.barMini)) and true or false
+	bar.full:SetShown(not bar.isMini)
+	mini:SetShown(bar.isMini)
+	if bar.isMini then bar:SetSize(80, 80) end
 	bar:Hide()
+
+	-- In front of the world map window when the bar is clicked, back under it when the map is clicked or opened.
+	-- The bar holds secure buttons: its strata does not change in combat.
+	local function setFront(front)
+		if InCombatLockdown() then return end
+		bar:SetFrameStrata(front and "HIGH" or "MEDIUM")
+		if front then bar:Raise() end
+	end
+	local clicks = CreateFrame("Frame")
+	if pcall(clicks.RegisterEvent, clicks, "GLOBAL_MOUSE_DOWN") then
+		-- the frame under the mouse, not just the area: where the two overlap only the one on top gets the click
+		local function under(root)
+			local fns = { GetMouseFoci, GetMouseFocus }
+			local f
+			if fns[1] then
+				local ok, list = pcall(fns[1])
+				f = ok and type(list) == "table" and list[1] or nil
+			elseif fns[2] then
+				local ok, one = pcall(fns[2])
+				f = ok and one or nil
+			end
+			while f do
+				if f == root then return true end
+				f = f.GetParent and f:GetParent() or nil
+			end
+			return false
+		end
+		clicks:SetScript("OnEvent", function()
+			if bar:IsVisible() and under(bar) then
+				setFront(true)
+			elseif WorldMapFrame and WorldMapFrame:IsVisible() and under(WorldMapFrame) then
+				setFront(false)
+			end
+		end)
+	end
+	if WorldMapFrame and WorldMapFrame.HookScript then
+		pcall(WorldMapFrame.HookScript, WorldMapFrame, "OnShow", function() setFront(false) end)
+	end
 end
 
 -- Minimize the bar to its icon (true) or bring the whole bar back (false). The full bar holds secure buttons, which
@@ -992,10 +1045,20 @@ function UI.setMini(on, quiet)
 		ns.Print(L("Savaşta çubuk değiştirilemez, savaştan sonra tekrar dene.", "The bar cannot change in combat; try again after combat."))
 		return
 	end
-	on = on and true or false
+	db.ui.barMini = on and true or nil
+	UI.applyShape(quiet)
+	hideTip()
+end
+
+-- Puts the bar in the shape it should have: the icon when the player minimized it or the service is off, the full
+-- bar otherwise. Not in combat (the Core refreshes after combat).
+function UI.applyShape(quiet)
+	if not bar or InCombatLockdown() then return end
+	local on = (db.ui.barMini or not db.enabled) and true or false
 	local was = bar.isMini and true or false
-	db.ui.barMini = on or nil
+	if on == was and bar.mini:IsShown() == on then return end
 	bar.isMini = on
+	db.ui.barShapeMini = on
 	bar.full:SetShown(not on)
 	bar.mini:SetShown(on)
 	-- the frame shrinks with it, so the small icon can go right to the screen edge. Pinned by its top left corner
@@ -1010,7 +1073,6 @@ function UI.setMini(on, quiet)
 	end
 	if on then bar:SetSize(80, 80) else bar:SetSize(bar.fullW, bar.fullH) end
 	if not quiet then Core.log(on and L("Çubuk küçültüldü", "Bar minimized") or L("Çubuk açıldı", "Bar opened")) end
-	hideTip()
 end
 
 -- What the one-key button does now, for the log line of a blocked call.
@@ -1091,7 +1153,8 @@ function UI.applyAction()
 			b:SetAttribute("macrotext", macro)
 		end
 	end
-	local show = db.enabled and not db.ui.barHidden
+	UI.applyShape(true)
+	local show = not db.ui.barHidden
 	if show and not bar:IsShown() then
 		Core.log(L("Çubuk göster", "Show bar"))
 		bar:Show()
@@ -2266,6 +2329,9 @@ local function buildMinimapButton()
 				"Minimap icon hidden. To bring it back: /pf minimap or the Settings tab."))
 		elseif mouse == "RightButton" then
 			UI.showSettings()
+		elseif not db.enabled then
+			db.ui.barHidden, db.ui.barMini = nil, nil
+			Core.setEnabled(true)
 		else
 			UI.toggle()
 		end
@@ -2273,7 +2339,8 @@ local function buildMinimapButton()
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
 		GameTooltip:AddLine("Portal Forever", 1, 0.82, 0)
-		tipLine(L("Sol tık: pencereyi aç/kapat", "Left click: open/close the window"), 1, 1, 1)
+		tipLine(db.enabled and L("Sol tık: pencereyi aç/kapat", "Left click: open/close the window")
+			or L("Sol tık: servisi başlat", "Left click: start the service"), 1, 1, 1)
 		tipLine(L("Sağ tık: ayarlar", "Right click: settings"), 1, 1, 1)
 		tipLine(L("Ctrl + sol tık: simgeyi gizle", "Ctrl + left click: hide the icon"), 1, 1, 1)
 		tipLine(L("Sürükle: simgeyi taşı", "Drag: move the icon"), 0.8, 0.8, 0.8)

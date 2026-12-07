@@ -1794,7 +1794,8 @@ local function start()
 		if db.price == old then db.price = ns.DEFAULTS.price end
 	end
 	ns.realLetters = db.realLetters and true or false
-	db.ui.barHidden = nil -- the bar's X hides it for this session only: every login brings it back
+	-- the bar is on screen unless switched off in the settings (before 0.5.4 the X hid it until the next login)
+	if not db.ui.barSetting then db.ui.barHidden, db.ui.barSetting = nil, 1 end
 	if type(db.stats) ~= "table" then db.stats = {} end
 	copyDefaults(db.stats, STATS_DEFAULT)
 	stats()
@@ -2024,17 +2025,9 @@ SlashCmdList.PORTALFOREVER = function(input)
 	elseif cmd == "bar" and rest ~= "" then
 		barCommand(rest)
 	elseif cmd == "bar" then
-		-- with the service off the bar is not on screen anyway: hiding it then would only confuse
-		if not db.enabled and not db.ui.barHidden then
-			Print(L("Çubuk servis açıkken görünür (/pf on).", "The bar shows while the service is on (/pf on)."))
-			return
-		end
-		db.ui.barHidden = not db.ui.barHidden
-		if db.ui.barHidden then
-			Print(L("Çubuk bu oturum için gizlendi.", "Bar hidden for this session."))
-		else
-			Print(db.enabled and L("Çubuk gösteriliyor.", "Bar shown.") or L("Çubuk servis açıkken görünür (/pf on).", "The bar shows while the service is on (/pf on)."))
-		end
+		db.ui.barHidden = not db.ui.barHidden or nil
+		Print(db.ui.barHidden and L("Çubuk gizlendi (/pf bar ya da Ayarlar > Tek tuş çubuğunu göster ile geri gelir).",
+			"Bar hidden (/pf bar or Settings > Show the one-key bar brings it back).") or L("Çubuk gösteriliyor.", "Bar shown."))
 		changed()
 	elseif cmd == "minimap" or cmd == "icon" then
 		if ns.UI and ns.UI.setMinimapShown then ns.UI.setMinimapShown(db.ui.minimapHidden and true or false) end

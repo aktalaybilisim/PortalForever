@@ -681,3 +681,24 @@ do
 	IsSpellKnown, UnitLevel, bagItems = knownBefore, levelBefore, nil
 	Core.clear()
 end
+-- the bar's X stops the service: the bar stays as its icon, and a click on the icon (or the minimap button) starts
+-- the service again
+do
+	local bar = _G.PortalForeverBar
+	db.ui.barHidden, db.ui.barMini = nil, nil
+	Core.setEnabled(true)
+	ns.UI.applyAction()
+	bar.close._OnClick(bar.close, "LeftButton")
+	print("  X: enabled=" .. tostring(db.enabled) .. " bar shown=" .. tostring(bar._shown) .. " icon=" .. tostring(bar.mini._shown) .. " full=" .. tostring(bar.full._shown))
+	if db.enabled or not bar._shown or not bar.mini._shown or bar.full._shown then error("X: the service should stop and the bar stay as its icon") end
+	bar.mini._OnClick(bar.mini, "LeftButton")
+	print("  icon click: enabled=" .. tostring(db.enabled) .. " full=" .. tostring(bar.full._shown))
+	if not db.enabled or not bar.full._shown then error("icon: a click should start the service and open the bar") end
+	bar.close._OnClick(bar.close, "LeftButton")
+	_G.PortalForeverMinimapButton._OnClick(_G.PortalForeverMinimapButton, "LeftButton")
+	print("  minimap click: enabled=" .. tostring(db.enabled) .. " full=" .. tostring(bar.full._shown))
+	if not db.enabled or not bar.full._shown then error("minimap: a left click should start the service") end
+	db.ui.barHidden = true; ns.UI.applyAction()
+	if bar._shown then error("settings: the bar switched off should not show") end
+	db.ui.barHidden = nil; ns.UI.applyAction()
+end

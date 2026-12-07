@@ -16,7 +16,7 @@ trade or use a scroll.
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
 | **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>-retail.zip`, see [Retail](#retail-midnight) |
 
-Version 0.5.3. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.4. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -315,8 +315,9 @@ The same bar on **WoW Classic Era**, on a level 1 mage: no portal or conjure spe
 - **Big icon**: the next action. When there is nothing to do it shows the logo. A click does the action.
 - **Title and status**: what comes next. A green ✓ means it is ready; a grey ⏳ means it is waiting
   ("2 players in the queue").
-- **Top right**: what you earned today, and **X**, which hides the bar for this session only: it is back at the next login, and `/pf bar` brings it
-  back at once.
+- **Top right**: what you earned today, and **X**, which stops the service: the bar shrinks to its icon, and a click
+  on the icon (or on the minimap button) starts the service again. The bar stays on screen unless you switch it off
+  in Settings ("Show the one-key bar").
 - **-** (left of X): minimizes the bar to its big icon. A click on the icon brings the bar back; your bound key
   keeps doing the next action meanwhile. The choice is kept between logins.
 - **Key cap**: shows the key you bound ("Space") or "Click", and does the action too.
@@ -490,7 +491,7 @@ These are rules of the game, not of the addon:
 
 | Problem | What to do |
 |---|---|
-| The bar does not show | Turn the service on (`/pf on`). If you closed it with X, use `/pf bar`, or log in again. |
+| The bar does not show | Check Settings > "Show the one-key bar", or type `/pf bar`. |
 | A green square instead of the logo | Restart the game (new file). |
 | A request was not spotted | Try it with `/pf test <message>`. Are you in a capital? Is that channel on in Settings? |
 | "Channel not found" for the advert | Choose the channel on the Advert tab; Trade works only in cities. |
