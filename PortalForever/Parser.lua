@@ -240,7 +240,7 @@ function P.describe(req, english)
 	if req.lockbox then parts[#parts + 1] = english and "lockbox opening" or "Kutu aç" end
 	if #parts == 0 then return english and "a portal" or "?" end
 	local s = table.concat(parts, english and " and " or " + ")
-	if req.level and (req.water or req.food) then s = s .. " (lvl " .. req.level .. ")" end
+	if req.level and (req.water or req.food) then s = s .. " (lvl " .. req.level .. (req.levelNote or "") .. ")" end
 	if req.remote then return english and (s .. " (I come to you)") or ("Yanına git: " .. s) end
 	return s
 end

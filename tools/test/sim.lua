@@ -660,6 +660,24 @@ do
 	a = Core.nextAction()
 	print("  level 30 (game): " .. a.kind .. " " .. tostring(a.spell) .. "  " .. tostring(a.text))
 	if Core.queue[1].state == "grouped" and a.spell ~= "Spell6127" then error("level: rank 4 water should be conjured for level 30") end
+	-- a mage who makes level 45 water: a public "lvl 55 water" is not taken; a whisper is, and the whispers say the
+	-- level we give, not the one asked for
+	IsSpellKnown = function(id) return id == 11417 or id == 10139 or id == 28612 end
+	bagItems = {}
+	UnitLevel = nil
+	Core.clear()
+	Core.handleRequest("Ali", P.parse("WTB MAGE WATER LVL 55", false, Core.knownDests()), "Yell", false)
+	print("  public lvl 55 water, we make 45: queue " .. #Core.queue)
+	if #Core.queue ~= 0 then error("level: a public request above our water level should not be taken") end
+	Core.handleRequest("Ali", P.parse("water lvl 55 pls", true, Core.knownDests()), "Whisper", true)
+	local svc = Core.queue[1] and Core.fill("{service}", Core.queue[1]) or "?"
+	print("  whisper lvl 55 water, we make 45: " .. svc)
+	if svc ~= "water (lvl 45, the highest I can make)" then error("level: the whisper should say the level we give") end
+	Core.clear()
+	Core.handleRequest("Ali", P.parse("water pls", true, Core.knownDests()), "Whisper", true)
+	svc = Core.queue[1] and Core.fill("{service}", Core.queue[1]) or "?"
+	print("  water, level unknown, we make 45: " .. svc)
+	if svc ~= "water (lvl 45)" then error("level: an unknown level should still show the level we give") end
 	IsSpellKnown, UnitLevel, bagItems = knownBefore, levelBefore, nil
 	Core.clear()
 end

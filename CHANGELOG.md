@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.3
+
+- Whispers name the water and food level you can actually give, not the one asked for: a level 55 player asking a
+  mage who makes level 45 water reads "water (lvl 45, the highest I can make)".
+- A public request for a higher water or food level than you can make ("WTB water lvl 55") is no longer taken. A
+  whisper still is, with the level you give in the reply.
+
 ## 0.5.2
 
 - **Water and food by the customer's level:** a level 45 player can't use level 55 water. The level comes from the

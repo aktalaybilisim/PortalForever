@@ -689,6 +689,45 @@ local function queueChat(text, kind, target)
 	end
 end
 
+-- The best rank we can give a player of this level: the highest conjure rank we know that they can use, or the best
+-- usable item already in the bags. 0 = nothing.
+local function bestRank(items, spells, level)
+	local _, rank = Core.conjureFor(spells, level)
+	rank = rank or 0
+	local stack = Core.findStacks(Core.usableItems(items, level))[1]
+	if stack then
+		for i, id in ipairs(items) do
+			if id == stack.id then rank = math.max(rank, #items + 1 - i) end
+		end
+	end
+	return rank
+end
+
+-- What the player gets, for the whispers ({service}): the level of the water and food we can give, not the one they
+-- asked for. A level 55 player asking a mage who makes level 45 water reads "water (lvl 45, the highest I can make)".
+function Core.offer(e)
+	if not (e.water or e.food) then return e end
+	local level = Core.levelOf(e)
+	local top = Core.levelRank(level)
+	local give
+	if e.water then give = bestRank(ns.WATER_ITEMS, ns.CONJURE_WATER, level) end
+	if e.food then
+		local f = bestRank(ns.FOOD_ITEMS, ns.CONJURE_FOOD, level)
+		give = give and math.min(give, f) or f
+	end
+	if not give or give == 0 then return e end
+	local d = {}
+	for k, v in pairs(e) do d[k] = v end
+	d.level, d.levelNote = nil, nil
+	if give < top then
+		d.level = ns.CONJURE_LEVELS[give]
+		if level then d.levelNote = ", the highest I can make" end
+	elseif e.level then
+		d.level = ns.CONJURE_LEVELS[give]
+	end
+	return d
+end
+
 -- Fills {tokens} of a message template.
 function Core.fill(template, e, extra)
 	local name = e and e.short and (e.short:match("^%S+") or e.short) or ""
@@ -696,7 +735,7 @@ function Core.fill(template, e, extra)
 		name = name,
 		dest = e and e.dest and ns.DEST[e.dest] and ns.DEST[e.dest].name or "your city",
 		dests = extra and extra.dests or Core.destList(),
-		service = e and P.describe(e, true) or "",
+		service = e and P.describe(Core.offer(e), true) or "",
 		price = db.price or "",
 		rprice = db.remotePrice or "",
 		conj = Core.conjText(),
@@ -1025,6 +1064,19 @@ function Core.handleRequest(sender, req, source, direct)
 	end
 	if not db.sellWater then req.water = false end
 	if not db.sellFood then req.food = false end
+	-- "WTB water lvl 55" in public from a mage who makes level 45: not for us (a whisper is answered, and the whisper
+	-- says the level we give)
+	if not direct and req.level then
+		local top = Core.levelRank(req.level)
+		if req.water and bestRank(ns.WATER_ITEMS, ns.CONJURE_WATER, req.level) < top then
+			req.water = false
+			log(L("Su seviyesi yetmiyor (lvl ", "Water level too low (lvl ") .. req.level .. "): " .. tostring(sender))
+		end
+		if req.food and bestRank(ns.FOOD_ITEMS, ns.CONJURE_FOOD, req.level) < top then
+			req.food = false
+			log(L("Yemek seviyesi yetmiyor (lvl ", "Food level too low (lvl ") .. req.level .. "): " .. tostring(sender))
+		end
+	end
 	if not db.remoteOn or not req.portal then req.remote = nil end
 	-- no scroll in the bags: such a request is not for us
 	if req.remote and Core.scrollCount() == 0 then return end
