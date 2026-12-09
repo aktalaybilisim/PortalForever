@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.7
+
+- **Chat channels are found by number, not by name.** Every `CHAT_MSG_CHANNEL` line carries the channel's
+  `zoneChannelID`: the same number in every language (1 General, 2 Trade, 22 LocalDefense, 46 Trade (Local),
+  0 a player-made channel). Before, the addon matched the channel's name against the English words "general",
+  "trade", "services", "lookingforgroup", "world" and "lfg", so on a client in another language General and Trade
+  were never read and the service stayed silent in city chat. New file `Channels.lua` holds the table and reads the
+  numbers from the client (`C_ChatInfo.GetChannelInfoFromIdentifier`); the channels are written to the log at login,
+  so a build that numbers them differently shows up in `/pf log` at once.
+- **The advert target is a channel, not a name.** The channel list in Settings stores a zone channel as
+  `zone:<number>`: the same channel in another city ("Trade (Local) - Stormwind" becomes "Trade (Local) - Ironforge"
+  on its own) and in another language. A setting saved as a channel's name before 0.5.7 is converted at login.
+  `/pf ad` names the channel it could not find.
+- **New commands:** `/pf channels` lists the channels you are in, with the number each line carries and the kind the
+  addon gives it; `/pf zone <number> <general|trade|other>` pins a number by hand, for a client that numbers its
+  channels another way.
+- Player-made channels have no number, so they keep a name match, against the spelling the client reports. The
+  retail copy in `retail/` still matches channel names and needs the same change.
+
 ## 0.5.6
 
 - **Works with Chattynator:** Chattynator hides the game's chat windows and shows the chat in its own, so the Portal

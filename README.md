@@ -16,7 +16,7 @@ trade or use a scroll.
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
 | **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>-retail.zip`, see [Retail](#retail-midnight) |
 
-Version 0.5.6. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.7. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -74,6 +74,9 @@ Version 0.5.6. Everything runs inside the game. There is no desktop program and 
   corner. Off in Settings or with `/pf chat`. With Chattynator, which shows the chat in windows of its own, no
   Portal tab is made: these lines stay in Chattynator's windows.
 - **Housekeeping**: served players are removed from the group with your next key press after 45 seconds, and quiet whisper tabs are closed.
+- **Any client language**: General, Trade, LocalDefense and the city trade channel are recognised by the number
+  the game puts on every channel line, not by the channel's name, so the service works on a client in any language
+  (Russian, for example). Only player-made channels are matched by name. `/pf channels` shows what was found.
 - **English and Turkish interface**: a new install is in English. Switch on the Settings tab or with `/pf lang tr`;
   a popup offers to reload the interface. In Turkish, the letters the game fonts lack (ş ğ ı) are written as s g i; `/pf harf` switches them
   back on.
@@ -428,6 +431,8 @@ There are two adverts:
 | `/pf clear` | Empty the queue |
 | `/pf harf` | Show ş ğ ı as they are, or as s g i |
 | `/pf test <message>` | Show how a chat line would be understood |
+| `/pf channels` | The channels you are in, with the number the game uses for each and the kind the addon gives it |
+| `/pf zone <number> <general\|trade\|other>` | Pin a channel number to a kind, for a client that numbers its channels another way |
 | `/pf lang en`, `/pf lang tr` | Interface language (English or Turkish); a popup offers the reload it needs |
 | `/pf log [n]`, `/pf log clear` | The last things the addon did (invites, removals, trades, whispers, map pin, chat tabs, key presses), with the time. Default 20 lines |
 

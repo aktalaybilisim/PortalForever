@@ -17,7 +17,7 @@ trade açar ya da scroll kullanır.
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
 | **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>-retail.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.6. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.7. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -74,6 +74,9 @@ Sürüm 0.5.6. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
   köşesinden boyutlandırın. Ayarlar'dan ya da `/pf chat` ile kapanır. Sohbeti kendi pencerelerinde gösteren
   Chattynator açıkken Portal sekmesi yapılmaz: bu satırlar Chattynator pencerelerinde kalır.
 - **Ev işleri.** İşi biten oyuncu 45 saniye sonra, tek tuşa bir sonraki basışınızla gruptan çıkarılır; sessiz kalan fısıltı sekmeleri kapanır.
+- **Her dilde istemci.** Genel, Ticaret, Savunma ve şehir ticaret kanalı, adından değil oyunun her kanal satırına
+  koyduğu numaradan tanınır; servis hangi dildeki istemcide olursa olsun çalışır (Rusça dahil). Yalnızca oyuncuların
+  açtığı kanallar ada göre eşlenir. `/pf channels` ne bulunduğunu gösterir.
 - **Türkçe ve İngilizce arayüz.** Yeni kurulum İngilizce açılır; Ayarlar sekmesinden ya da `/pf lang tr` ile Türkçeye
   geçin, çıkan pencere arayüzü yeniden yüklemeyi sorar (eski sürümden gelen ayarlar Türkçe kalır). Oyun yazı tiplerinde olmayan ş ğ ı harfleri s g i
   olarak yazılır; `/pf harf` ile geri açılır.
@@ -419,6 +422,8 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 | `/pf clear` | Sırayı boşaltır |
 | `/pf harf` | ş ğ ı harflerini olduğu gibi ya da s g i olarak gösterir |
 | `/pf test <mesaj>` | Bir sohbet satırının nasıl anlaşılacağını gösterir |
+| `/pf channels` | Girdiğin kanallar: oyunun her biri için kullandığı numara ve addonun verdiği tür |
+| `/pf zone <numara> <general\|trade\|other>` | Bir kanal numarasını bir türe sabitler (oyun başka türlü numaralıyorsa) |
 | `/pf lang tr`, `/pf lang en` | Arayüz dili (Türkçe ya da İngilizce); gereken yeniden yüklemeyi bir pencere sorar |
 | `/pf log [sayı]`, `/pf log clear` | Addonun son yaptıkları (davet, gruptan çıkarma, trade, fısıltı, harita pini, fısıltı sekmeleri, tuşa basma), saatiyle. Varsayılan 20 satır |
 
