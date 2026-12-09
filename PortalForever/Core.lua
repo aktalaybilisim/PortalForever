@@ -280,16 +280,22 @@ end
 -- The items of a list (ns.WATER_ITEMS / ns.FOOD_ITEMS, best first) that a player of this level can use, best first.
 -- The same table every time for the same list and rank: the trade code tells stacks apart by their list.
 local usableCache = {}
+-- Nothing below the best rank we conjure for their level: a level 60 player is not given level 45 water left in the
+-- bags when we make level 55 (the bar conjures it instead). With no conjure spell for that level, any rank they can use.
 function Core.usableItems(items, level)
 	local rank = Core.levelRank(level)
+	local spells = (items == ns.WATER_ITEMS and ns.CONJURE_WATER) or (items == ns.FOOD_ITEMS and ns.CONJURE_FOOD) or nil
+	local floor = spells and select(2, Core.conjureFor(spells, level)) or 1
+	local key = rank * 100 + floor
 	usableCache[items] = usableCache[items] or {}
-	local list = usableCache[items][rank]
+	local list = usableCache[items][key]
 	if not list then
 		list = {}
 		for i, id in ipairs(items) do
-			if #items + 1 - i <= rank then list[#list + 1] = id end
+			local r = #items + 1 - i
+			if r <= rank and r >= floor then list[#list + 1] = id end
 		end
-		usableCache[items][rank] = list
+		usableCache[items][key] = list
 	end
 	return list
 end
@@ -625,6 +631,25 @@ function Core.isNear(e)
 	return mine ~= nil and mine == theirs
 end
 
+-- A customer in our group who is somewhere else. Trade chat is shared by the capitals, so a request read in
+-- Orgrimmar may come from Undercity, and a portal opened here is of no use to them (and costs a rune). Only what the
+-- game tells counts: not next to us, not in sight, and on another map than ours. Unknown: not away. A stuck customer
+-- we go to (remote) has steps of their own.
+function Core.isAway(e)
+	local unit = e and e.unit
+	if not unit or e.remote or e.state ~= "grouped" then return false end
+	if not (UnitExists and UnitExists(unit)) then return false end
+	if interactDistance(unit, 4) then return false end
+	if UnitIsVisible then
+		local ok, seen = pcall(UnitIsVisible, unit)
+		if ok and not (issecretvalue and issecretvalue(seen)) and seen then return false end
+	end
+	local mine, theirs = unitMap("player"), unitMap(unit)
+	if issecretvalue and (issecretvalue(mine) or issecretvalue(theirs)) then return false end
+	if type(mine) ~= "number" or type(theirs) ~= "number" then return false end
+	return mine ~= theirs
+end
+
 -- A map pin link to where we stand ("[Map Pin Location]"): a click on it in chat puts the pin on the other
 -- player's map. Made through the game's own user waypoint, so the link is the one the game writes; the player's own
 -- pin is put back after. nil when the position cannot be read (inside an instance, or kept secret).
@@ -753,6 +778,19 @@ function Core.lowOffer(e)
 	return table.concat(parts, " & ")
 end
 
+-- Where we stand, for the whispers ({city}): the capital's name, else the zone's, so a customer who read our advert
+-- or was heard in Trade chat from another city knows where to come.
+function Core.placeName()
+	local code = Core.currentCity()
+	if code and ns.DEST[code] then return ns.DEST[code].name end
+	local fn = GetRealZoneText or GetZoneText
+	if fn then
+		local ok, z = pcall(fn)
+		if ok and type(z) == "string" and z ~= "" and not (issecretvalue and issecretvalue(z)) then return z end
+	end
+	return "town"
+end
+
 -- Fills {tokens} of a message template.
 function Core.fill(template, e, extra)
 	local name = e and e.short and (e.short:match("^%S+") or e.short) or ""
@@ -763,6 +801,7 @@ function Core.fill(template, e, extra)
 		service = e and P.describe(Core.offer(e), true) or "",
 		price = db.price or "",
 		rprice = db.remotePrice or "",
+		city = Core.placeName(),
 		conj = Core.conjText(),
 		lockbox = Core.lockboxOn() and string.format(" + lockbox opening (up to %d)", tonumber(db.lockboxSkill) or 125) or "",
 		gold = extra and extra.gold or "",
@@ -965,11 +1004,20 @@ local function scheduleKick(e)
 end
 
 local function invite(e, quiet)
+	-- in someone else's group: the request waits in the queue, and the next roster change that lets us invite (their
+	-- group ends, or we become the leader) sends the invite. Before, it stayed "new" and nothing invited it again.
 	if not canInvite() then
-		e.state = "new"
-		if not quiet then Print(L("Davet edemiyorsun: grup lideri değilsin.", "You can't invite: you are not the group leader.")) end
+		if not e.notLeader then
+			e.state, e.notLeader = "waiting", true
+			log(L("Grup lideri değilsin, davet sonraya kaldı: ", "Not the group leader, invite held: ") .. tostring(e.short))
+			if not quiet then
+				Print(L("Grup lideri değilsin: ", "You are not the group leader: ") .. tostring(e.short)
+					.. L(" sırada bekliyor, grup bitince davet edilecek.", " waits in the queue, invited once the group ends."))
+			end
+		end
 		return false
 	end
+	e.notLeader = nil
 	if roomLeft() <= 0 then
 		if db.autoRaid and inGroup() and not inRaid() and ConvertToRaid then
 			log(L("Raide çevir: ConvertToRaid", "Convert to raid: ConvertToRaid"))
@@ -1052,7 +1100,27 @@ Core.inTradeRange = inTradeRange
 
 -- The trade window is never opened by itself: the Forever client blocks InitiateTrade outside a click ("blocked from
 -- an action only available to the Blizzard UI"). The one-key button offers the trade once the player is in reach.
+-- Warriors and rogues have no mana: water is no use to them. true / false by the unit's class, nil when unknown.
+local NO_MANA = { WARRIOR = true, ROGUE = true }
+function Core.usesMana(unit)
+	if not (unit and UnitClass) then return nil end
+	local ok, _, class = pcall(UnitClass, unit)
+	if not ok or (issecretvalue and issecretvalue(class)) or type(class) ~= "string" then return nil end
+	return not NO_MANA[class]
+end
+
+-- A customer whose class uses no mana gets food in place of water (said once in chat, for us).
+function Core.foodOnly(e, unit)
+	if not (e and e.water) then return false end
+	if Core.usesMana(unit or e.unit or Core.unitFor(e)) ~= false then return false end
+	e.water, e.food = false, true
+	log(L("Mana kullanmıyor, su yerine yemek: ", "Uses no mana, food in place of water: ") .. tostring(e.short))
+	Print(string.format(L("%s mana kullanmıyor: sadece yemek verilecek.", "%s uses no mana: food only."), tostring(e.short)))
+	return true
+end
+
 local function onJoined(e)
+	Core.foodOnly(e)
 	if e.remote then return end -- far away: the scroll step comes first, the tip is asked on arrival
 	if db.tipFirst and (e.dest or e.portal) and (e.tip or 0) == 0 then whisperT(e, "tipFirst") end
 	-- their level is known only now: water or food below it is said once (when they named a level, the invite said it)
@@ -1088,8 +1156,14 @@ function Core.handleRequest(sender, req, source, direct, group)
 		return
 	end
 	local key = keyOf(sender)
-	if not key or isMe(sender) or db.ignore[key] then return end
+	if not key or isMe(sender) then return end
+	-- every request left alone says why in the log (/pf log), so a missed one can be traced
+	if db.ignore[key] then
+		log(L("Yok sayılan oyuncu, istek alınmadı: ", "Ignored player, request not taken: ") .. tostring(sender))
+		return
+	end
 	if Core.isBlacklisted(key) then
+		log(L("Kara listede, istek alınmadı: ", "Blacklisted, request not taken: ") .. tostring(sender))
 		if direct then tellBlacklisted(sender, key) end
 		return
 	end
@@ -1154,8 +1228,15 @@ function Core.handleRequest(sender, req, source, direct, group)
 	end
 
 	-- the same player asking again in public right after being served: leave them alone for a while
-	if not direct and lastInvite[key] and now() - lastInvite[key] < (tonumber(db.inviteCooldown) or 120) then return end
-	if #queue >= 25 then return end
+	if not direct and lastInvite[key] and now() - lastInvite[key] < (tonumber(db.inviteCooldown) or 120) then
+		log(L("Az önce hizmet verildi, genel istek bir süre alınmıyor: ", "Served a moment ago, public request not taken for a while: ")
+			.. tostring(sender))
+		return
+	end
+	if #queue >= 25 then
+		log(L("Sıra dolu (25), istek alınmadı: ", "Queue full (25), request not taken: ") .. tostring(sender))
+		return
+	end
 
 	e = {
 		key = key, first = firstOf(key), name = sender, short = plain(sender) or sender,
@@ -1279,7 +1360,7 @@ function Core.onRoster()
 	end
 	if db.enabled and db.autoInvite and not Core.isAfk() then
 		for _, e in ipairs(queue) do
-			if e.state == "waiting" and roomLeft() > 0 then invite(e, true) end
+			if e.state == "waiting" and roomLeft() > 0 and canInvite() then invite(e, true) end
 		end
 	end
 	changed()
@@ -1294,12 +1375,18 @@ local DROP_PATTERNS -- built at login, when the game's strings are loaded
 
 local function onSystem(text)
 	if type(text) ~= "string" then return end
-	for _, pat in ipairs(DROP_PATTERNS or {}) do
-		local who = text:match(pat)
+	for _, drop in ipairs(DROP_PATTERNS or {}) do
+		local who = text:match(drop.pattern)
 		if who then
 			local e = Core.findByName(who)
 			if e and e.state ~= "grouped" then
-				removeEntry(e)
+				if drop.keep then
+					-- already in a group: often their own, and they invite us. The request stays, so once we are in
+					-- their group the button offers the trade as usual (an unanswered invite still times out)
+					log(L("Zaten grupta, davetini bekliyor: ", "Already in a group, waiting for their invite: ") .. tostring(e.short))
+				else
+					removeEntry(e)
+				end
 				changed()
 			end
 			return
@@ -1373,6 +1460,28 @@ end
 
 function Core.portalOpened() portalUntil = now() + 65 end
 
+-- Our portal opened in a party: a member with no row (they invited us to their group, or asked in words we did not
+-- catch) gets one, as a customer of this portal, so the one-key button offers the trade for the tip and leaving
+-- without one is reported, as for anyone. Not in a raid (a raid is not a customer group), only with the service on.
+function Core.addPortalMembers(code)
+	if not (db.enabled and inGroup()) or inRaid() then return end
+	for _, u in ipairs(groupUnits()) do
+		local ok, first, second = pcall(UnitName, u)
+		local readable = ok and not (issecretvalue and (issecretvalue(first) or issecretvalue(second)))
+		local name = readable and fullName(first, second) or nil
+		local key = name and keyOf(name)
+		if key and not isMe(name) and not Core.findByName(name) and #queue < 25 then
+			local e = { key = key, first = firstOf(key), name = name, short = plain(name) or name, state = "grouped",
+				dest = code, portal = true, ported = true, water = false, food = false, at = now(), joinedAt = now(),
+				tip = 0, source = L("Grup", "Group"), unit = u }
+			queue[#queue + 1] = e
+			countCustomer(e)
+			scheduleKick(e)
+			log(L("Satırı olmayan grup üyesi portalı kullanıyor: ", "A group member with no row takes the portal: ") .. e.short)
+		end
+	end
+end
+
 local PORTAL_SPELLS, CONJURE_SPELLS = {}, {}
 for code, d in pairs(ns.DEST) do PORTAL_SPELLS[d.portal] = code end
 for _, id in ipairs(ns.CONJURE_WATER) do CONJURE_SPELLS[id] = true end
@@ -1392,6 +1501,7 @@ local function onSpell(unit, _, spellId)
 				scheduleKick(e) -- the one-key button now offers the trade for the tip (step 3b)
 			end
 		end
+		Core.addPortalMembers(code)
 		if db.partyAnnounce then groupSay(Core.fill(db.msg.portalUp, { dest = code })) end
 		changed()
 	elseif CONJURE_SPELLS[spellId] then
@@ -1467,6 +1577,7 @@ function Core.fillTrade()
 	local t = trade
 	if not (t and t.entry) then return end
 	local e = t.entry
+	Core.foodOnly(e, "NPC")
 	local level = Core.levelOf(e, nil) or Core.levelOf(nil, "NPC")
 	local kinds = {}
 	if e.water then
@@ -1490,7 +1601,8 @@ local function giveBonus(t)
 	t.bonusGiven = true
 	local level = (t.entry and Core.levelOf(t.entry)) or Core.levelOf(nil, "NPC")
 	local kinds = {}
-	if not t.plannedWater and (t.water or 0) == 0 then
+	-- no water for a class that uses no mana
+	if not t.plannedWater and (t.water or 0) == 0 and Core.usesMana("NPC") ~= false then
 		for _, ids in ipairs(stacksOf(Core.usableItems(ns.WATER_ITEMS, level), db.bonusWater)) do kinds[#kinds + 1] = ids end
 	end
 	if not t.plannedFood and (t.food or 0) == 0 then
@@ -1539,6 +1651,7 @@ local function onTradeShow()
 	local ok, first, second = pcall(UnitName, "NPC")
 	local name = ok and fullName(first, second) or nil
 	trade = { name = name, entry = name and Core.findByName(name) or nil, money = 0, water = 0, food = 0, startMoney = playerMoney() }
+	log(L("Trade açıldı: ", "Trade opened: ") .. tostring(name))
 	if not trade.entry and db.enabled and name and inGroup() then
 		-- a group member we have no row for: still count the tip
 		for _, u in ipairs(groupUnits()) do
@@ -1613,6 +1726,7 @@ local function onTradeDone()
 	local t = trade
 	if not t or t.done then return end
 	t.completed = true
+	log(L("Trade tamamlandı: ", "Trade complete: ") .. tostring(t.name))
 	C_Timer.After(1, function() finishTrade(t) end)
 end
 
@@ -1700,19 +1814,34 @@ computeAction = function()
 	-- 1. a portal for grouped customers (a stuck one only once we are there); none without runes (unless the portals
 	-- need none: Legacy talent Reagent Economy)
 	local ready = Core.portalReady()
-	local noRunes
+	local noRunes, awayWait
 	for _, e in ipairs(queue) do
 		if not ready and e.state == "grouped" and e.dest and not e.ported then
 			noRunes = noRunes or { kind = "idle", icon = ns.ICON_RUNE,
 				text = L("Rune of Portals bitti! Portal açılamaz: ", "Out of Rune of Portals! Can't open a portal: ") .. e.short }
 		elseif e.state == "grouped" and e.dest and e.dest ~= here and not e.ported and known[e.dest] and not far(e) and not tipNeeded(e) then
-			local names = {}
-			for _, o in ipairs(queue) do
-				if o.state == "grouped" and o.dest == e.dest and not o.ported and not far(o) then names[#names + 1] = o.short end
+			if Core.isAway(e) then
+				-- in another city or zone (heard in Trade chat): the portal waits until they are here
+				local zone = Core.zoneOf(e.unit) or "?"
+				awayWait = awayWait or { kind = "idle", icon = ns.DEST[e.dest].icon,
+					text = string.format(L("%s uzakta (%s): gelince portal açılır", "%s is away (%s): the portal waits for them"), e.short, zone) }
+				if not e.awayTold then
+					e.awayTold = true
+					log(L("Müşteri uzakta, portal bekliyor: ", "Customer away, the portal waits: ") .. tostring(e.short) .. " (" .. zone .. ")")
+					Print(string.format(L("%s başka yerde (%s): portal, yanına gelince önerilecek.",
+						"%s is somewhere else (%s): the portal is offered once they are here."), e.short, zone))
+				end
+			else
+				local names = {}
+				for _, o in ipairs(queue) do
+					if o.state == "grouped" and o.dest == e.dest and not o.ported and not far(o) and not Core.isAway(o) then
+						names[#names + 1] = o.short
+					end
+				end
+				local d = ns.DEST[e.dest]
+				return { kind = "spell", spell = Core.spellName(d.portal) or ("Portal: " .. d.name), icon = d.icon,
+					text = "Portal: " .. d.name .. "  (" .. table.concat(names, ", ") .. ")" }
 			end
-			local d = ns.DEST[e.dest]
-			return { kind = "spell", spell = Core.spellName(d.portal) or ("Portal: " .. d.name), icon = d.icon,
-				text = "Portal: " .. d.name .. "  (" .. table.concat(names, ", ") .. ")" }
 		end
 	end
 
@@ -1748,18 +1877,28 @@ computeAction = function()
 	end
 	local haveW, haveF = Core.countItems(ns.WATER_ITEMS), Core.countItems(ns.FOOD_ITEMS)
 	local waterSpell, foodSpell = Core.knownRank(ns.CONJURE_WATER), Core.knownRank(ns.CONJURE_FOOD)
+	-- A customer gets the rank we conjure for their level (nothing lower), so the needs are counted by that rank;
+	-- levels above our best spell share it.
 	local function shortfall(need, items, spells)
-		local total = 0
+		local groups, order = {}, {}
 		for r = 1, #ns.CONJURE_LEVELS do
 			if need[r] then
-				total = total + need[r]
 				local level = ns.CONJURE_LEVELS[r]
-				local have = Core.countItems(Core.usableItems(items, level))
-				local spell = Core.conjureFor(spells, level)
-				if total > have and spell then
-					local tag = r < #ns.CONJURE_LEVELS and string.format(" (lvl %d)", level) or ""
-					return spell, tag, have, total
+				local spell, g = Core.conjureFor(spells, level)
+				g = g or r
+				if not groups[g] then
+					groups[g] = { need = 0, level = level, spell = spell }
+					order[#order + 1] = g
 				end
+				groups[g].need = groups[g].need + need[r]
+			end
+		end
+		for _, g in ipairs(order) do
+			local b = groups[g]
+			local have = Core.countItems(Core.usableItems(items, b.level))
+			if b.need > have and b.spell then
+				local tag = g < #ns.CONJURE_LEVELS and string.format(" (lvl %d)", ns.CONJURE_LEVELS[g]) or ""
+				return b.spell, tag, have, b.need
 			end
 		end
 	end
@@ -1812,6 +1951,7 @@ computeAction = function()
 	if noRunes then return noRunes end
 	if remoteWait then return remoteWait end
 	if tradeWait then return tradeWait end
+	if awayWait then return awayWait end
 	for _, e in ipairs(queue) do
 		if e.state == "grouped" and e.dest and e.dest == here and not e.ported then
 			return { kind = "idle", icon = ns.DEST[e.dest].icon,
@@ -1959,8 +2099,11 @@ end
 
 local function onPublic(text, sender, source)
 	if not db.enabled then return end
-	if db.citiesOnly and not Core.inCity() then return end
 	local req = P.parse(text, false, parseKnown(), Core.currentCity())
+	if req and db.citiesOnly and not Core.inCity() then
+		log(L("Şehirde değilsin, istek alınmadı: ", "Not in a city, request not taken: ") .. tostring(sender))
+		return
+	end
 	if req then Core.handleRequest(sender, req, source, false) end
 end
 
@@ -2028,6 +2171,29 @@ local chatTab = {
 }
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
+
+-- A chat addon that takes over the chat (Chattynator) hides the game's chat windows and shows every line in its own:
+-- a Portal window made here would never be seen, and the filter below would take our lines out of its windows too
+-- (it runs the game's message filters). While one is loaded there is no Portal tab: customers' chat and our own lines
+-- stay in the usual chat. The setting is kept, so the tab is back once that addon is off.
+local CHAT_REPLACERS = { "Chattynator" }
+function Core.chatReplacer()
+	local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+	if type(loaded) ~= "function" then return nil end
+	for _, name in ipairs(CHAT_REPLACERS) do
+		local ok, yes = pcall(loaded, name)
+		if ok and yes then return name end
+	end
+	return nil
+end
+
+-- What to say when the Portal tab is switched on but cannot be made, or nil.
+function Core.chatTabNote()
+	local other = db and db.chatTab and Core.chatReplacer()
+	if not other then return nil end
+	return string.format(L("%s açıkken Portal sekmesi yapılmaz: müşteri sohbetleri ve Portal Forever satırları %s pencerelerinde kalır.",
+		"No Portal tab while %s is on: customers' chat and Portal Forever's lines stay in %s's windows."), other, other)
+end
 
 local function maxChatWindows()
 	return (Constants and Constants.ChatFrameConstants and Constants.ChatFrameConstants.MaxChatWindows)
@@ -2175,6 +2341,12 @@ end
 -- setup: a found tab gets its message groups again (after /resetchat).
 function Core.openChatTab(setup)
 	if not db.chatTab then return end
+	local other = Core.chatReplacer()
+	if other then
+		chatTab.frame, ns.chatFrame = nil, nil
+		log(L("Portal sekmesi yapılmadı, sohbeti bu eklenti gösteriyor: ", "No Portal tab, the chat is shown by: ") .. other)
+		return
+	end
 	local f = findChatTab()
 	if f and setup then setupChatTab(f) end
 	-- a tab made before 0.5.5 sits in the dock: it becomes a window of its own once
@@ -2363,6 +2535,11 @@ local function start()
 	for _, old in ipairs(ns.OLD_DEFAULTS.price) do
 		if db.price == old then db.price = ns.DEFAULTS.price end
 	end
+	for _, key in ipairs({ "invite", "whereTo" }) do
+		for _, old in ipairs(ns.OLD_DEFAULTS[key] or {}) do
+			if db.msg[key] == old then db.msg[key] = ns.DEFAULTS.msg[key] end
+		end
+	end
 	ns.realLetters = db.realLetters and true or false
 	-- the bar is on screen unless switched off in the settings (before 0.5.4 the X hid it until the next login)
 	if not db.ui.barSetting then db.ui.barHidden, db.ui.barSetting = nil, 1 end
@@ -2373,7 +2550,7 @@ local function start()
 	DROP_PATTERNS = {}
 	for _, g in ipairs({ "ERR_DECLINE_GROUP_S", "ERR_ALREADY_IN_GROUP_S", "ERR_BAD_PLAYER_NAME_S", "ERR_INVITE_PLAYER_REFUSED_S" }) do
 		local p = systemPattern(_G[g])
-		if p then DROP_PATTERNS[#DROP_PATTERNS + 1] = p end
+		if p then DROP_PATTERNS[#DROP_PATTERNS + 1] = { pattern = p, keep = g == "ERR_ALREADY_IN_GROUP_S" } end
 	end
 
 	on("CHAT_MSG_CHANNEL", function(text, sender, _, channelName, _, _, _, _, baseName)
@@ -2405,7 +2582,7 @@ local function start()
 	-- the Portal chat tab: the filter now, the tab once the chat windows are set up
 	hookChatTab()
 	-- a tab made in an earlier session is there already: the lines from here on ("loaded") go to it
-	if db.chatTab then
+	if db.chatTab and not Core.chatReplacer() then
 		local ok, f = pcall(findChatTab)
 		if ok and f then chatTab.frame, ns.chatFrame = f, f end
 	end
@@ -2469,7 +2646,34 @@ local function start()
 	end)
 	on("TRADE_CLOSED", function()
 		local t = trade
+		log(L("Trade kapandı: ", "Trade closed: ") .. tostring(t and t.name))
 		if t then C_Timer.After(1.5, function() finishTrade(t) end) end
+	end)
+	on("TRADE_REQUEST", function(name)
+		if type(name) == "string" and not (issecretvalue and issecretvalue(name)) then
+			log(L("Trade isteği geldi: ", "Trade request from: ") .. name)
+		end
+	end)
+	on("TRADE_REQUEST_CANCEL", function() log(L("Trade isteği iptal oldu", "Trade request cancelled")) end)
+	-- The game's trade errors go to the log. "You are already trading" with no trade window on screen is a trade that
+	-- hung (a request nobody answered, a window gone without closing): it is cancelled, so the next press works.
+	local lastUnstick = -100
+	on("UI_ERROR_MESSAGE", function(a, b)
+		local msg = type(b) == "string" and b or a
+		if type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return end
+		local low = msg:lower()
+		local busy = (ERR_ALREADY_TRADING and msg == ERR_ALREADY_TRADING) or low:find("^you are already trading")
+			or low:find("^you're already trading")
+		if not busy and not low:find("trad", 1, true) then return end
+		log(L("Oyun (trade): ", "Game (trade): ") .. msg)
+		if busy and not (TradeFrame and TradeFrame:IsShown()) and now() - lastUnstick > 3 then
+			lastUnstick = now()
+			if CancelTrade then pcall(CancelTrade) end
+			if CloseTrade then pcall(CloseTrade) end
+			log(L("Askıda kalan trade iptal edildi: CancelTrade", "Hung trade cancelled: CancelTrade"))
+			Print(L("Askıda kalan bir trade vardı, iptal edildi. Trade'i yeniden aç.",
+				"A trade was hanging; it is cancelled. Open the trade again."))
+		end
 	end)
 	on("PLAYER_MONEY", changed)
 	on("UI_INFO_MESSAGE", function(a, b)
@@ -2541,8 +2745,8 @@ local function helpLines()
 			"/pf ad2  send the stuck player advert (you go to someone without a hearthstone with the scroll)"),
 		L("/pf bar  tek tuş çubuğunu gizle / göster", "/pf bar  hide / show the one-key bar"),
 		L("/pf chat  müşteri sohbetleri için Portal sekmesi (aç/kapat)", "/pf chat  the Portal tab for customer chat (on/off)"),
-		L("/pf bar lock | scale 50-150 | left | center | right | reset  çubuğu kilitle, boyutlandır, hizala, ortala",
-			"/pf bar lock | scale 50-150 | left | center | right | reset  lock, size, align or re-center the bar"),
+		L("/pf bar lock | small | medium | large | left | center | right | reset  çubuğu kilitle, boyutlandır, hizala, ortala",
+			"/pf bar lock | small | medium | large | left | center | right | reset  lock, size, align or re-center the bar"),
 		L("/pf minimap  minimap simgesini gizle / göster (Ctrl + sol tık da gizler)",
 			"/pf minimap  hide / show the minimap icon (Ctrl + left click hides it too)"),
 		L("/pf stats [reset]  kazanç ve portal sayısı", "/pf stats [reset]  earnings and portal count"),
@@ -2562,7 +2766,7 @@ local function helpLines()
 	}
 end
 
--- /pf bar lock | unlock | scale <50-150> | left | center | right | reset: the Bar tab's settings from chat
+-- /pf bar lock | unlock | small | medium | large | left | center | right | reset: the Bar tab's settings from chat
 local function barCommand(rest)
 	local UI = ns.UI
 	local word, arg = rest:lower():match("^(%S+)%s*(.-)$")
@@ -2570,17 +2774,15 @@ local function barCommand(rest)
 		if word == "lock" then db.ui.barLocked = not db.ui.barLocked or nil else db.ui.barLocked = nil end
 		Print(db.ui.barLocked and L("Çubuğun konumu kilitlendi.", "Bar position locked.")
 			or L("Çubuğun kilidi açıldı, sürükleyerek taşınabilir.", "Bar unlocked: drag it to move."))
-	elseif word == "scale" or word == "size" then
-		local function pct()
-			local v = math.floor((tonumber(db.ui.barScale) or 1) * 100 + 0.5)
-			return L("%" .. v, v .. "%")
-		end
-		local n = tonumber((arg or ""):match("%d+"))
-		if not n then
-			Print(L("Kullanım: /pf bar scale 50-150 (şu an ", "Usage: /pf bar scale 50-150 (now ") .. pct() .. ")")
+	elseif word == "small" or word == "medium" or word == "large" or word == "size" then
+		local NAMES = { small = L("küçük", "small"), medium = L("orta", "medium"), large = L("büyük", "large") }
+		local name = word ~= "size" and word or (arg or ""):match("%a+")
+		if not NAMES[name] then
+			Print(L("Kullanım: /pf bar small | medium | large (şu an ", "Usage: /pf bar small | medium | large (now ")
+				.. NAMES[UI and UI.barSizeName and UI.barSizeName() or "large"] .. ")")
 			return
 		end
-		if UI and UI.setBarScale(n / 100) then Print(L("Çubuğun boyutu: ", "Bar size: ") .. pct()) end
+		if UI and UI.setBarSize(name) then Print(L("Çubuğun boyutu: ", "Bar size: ") .. NAMES[name]) end
 	elseif word == "left" or word == "center" or word == "centre" or word == "right" then
 		local old = db.ui.barAlign
 		db.ui.barAlign = word == "centre" and "center" or word
@@ -2588,7 +2790,7 @@ local function barCommand(rest)
 	elseif word == "reset" then
 		if UI and UI.resetBarPosition() then Print(L("Çubuk ekranın ortasına alındı.", "Bar moved to the screen center.")) end
 	else
-		Print(L("/pf bar lock | scale 50-150 | left | center | right | reset", "/pf bar lock | scale 50-150 | left | center | right | reset"))
+		Print(L("/pf bar lock | small | medium | large | left | center | right | reset", "/pf bar lock | small | medium | large | left | center | right | reset"))
 		return
 	end
 	changed()
@@ -2619,7 +2821,7 @@ SlashCmdList.PORTALFOREVER = function(input)
 		changed()
 	elseif cmd == "chat" then
 		Core.setChatTab(not db.chatTab)
-		Print(db.chatTab and L("Portal sohbet sekmesi AÇIK.", "Portal chat tab ON.")
+		Print(Core.chatTabNote() or db.chatTab and L("Portal sohbet sekmesi AÇIK.", "Portal chat tab ON.")
 			or L("Portal sohbet sekmesi KAPALI: sohbetler yine genel pencerede.", "Portal chat tab OFF: the chat is back in the main window."))
 		changed()
 	elseif cmd == "confirm" then

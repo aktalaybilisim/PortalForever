@@ -80,6 +80,7 @@ BackdropTemplateMixin = {}
 StaticPopupDialogs = {}
 UnitFactionGroup = function() return "Horde" end
 C_Timer = { After = function(s, fn) timers[#timers + 1] = fn end, NewTicker = function(s, fn) handlers.tick = fn end }
+ERR_ALREADY_IN_GROUP_S = "%s is already in a group."
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) print("  [chat] " .. m) end }
 -- chat windows: the message filters the addon adds, the windows it makes (a scenario adds FCF_OpenNewWindow)
 chatFilters, chatWindows = {}, { "General", "Combat Log" }
@@ -272,7 +273,7 @@ end
 local bar = _G.PortalForeverBar
 ns.UI.setMini(true)
 print("  mini: full shown=" .. tostring(bar.full._shown) .. " icon shown=" .. tostring(bar.mini._shown) .. " saved=" .. tostring(db.ui.barMini))
-bar.mini._OnClick(bar.mini, "LeftButton")
+bar.mini._PostClick(bar.mini, "LeftButton", false)
 print("  icon click: full shown=" .. tostring(bar.full._shown) .. " icon shown=" .. tostring(bar.mini._shown) .. " saved=" .. tostring(db.ui.barMini))
 InCombatLockdown = function() return true end
 ns.UI.setMini(true)
@@ -311,14 +312,18 @@ do
 	if db.ui.barAlign ~= "center" then error("bar: an alignment change in combat should be refused") end
 	db.ui.barPerRow = nil
 	ns.UI.layoutBar()
-	-- scale
-	SlashCmdList.PORTALFOREVER("bar scale 80")
-	print("  scale: " .. tostring(bar._scale) .. " saved " .. tostring(db.ui.barScale))
-	if bar._scale ~= 0.8 or db.ui.barScale ~= 0.8 then error("bar: /pf bar scale 80 should scale the bar to 0.8") end
-	SlashCmdList.PORTALFOREVER("bar scale 500")
-	if bar._scale ~= 1.5 then error("bar: the scale should stop at 150%") end
-	SlashCmdList.PORTALFOREVER("bar scale 100")
-	if bar._scale ~= 1 or db.ui.barScale ~= nil then error("bar: 100% should clear the saved scale") end
+	-- sizes: drawn at their own pixel sizes, no scaling
+	SlashCmdList.PORTALFOREVER("bar small")
+	print("  size small: panel=" .. tostring(bar.panel._w) .. "x" .. tostring(bar.panel._h) .. " button=" .. tostring(bar.adBtn._w)
+		.. " saved " .. tostring(db.ui.barSize) .. " scale " .. tostring(bar._scale))
+	if db.ui.barSize ~= "small" or bar.panel._w ~= 323 or bar.adBtn._w ~= 30 then error("bar: /pf bar small should make the small bar") end
+	SlashCmdList.PORTALFOREVER("bar medium")
+	if db.ui.barSize ~= "medium" or bar.panel._w ~= 374 or bar.action._w ~= 47 then error("bar: /pf bar medium should make the medium bar") end
+	SlashCmdList.PORTALFOREVER("bar size huge")
+	if db.ui.barSize ~= "medium" then error("bar: an unknown size should change nothing") end
+	SlashCmdList.PORTALFOREVER("bar large")
+	if db.ui.barSize ~= nil or bar.panel._w ~= 430 or bar.adBtn._w ~= 40 then error("bar: /pf bar large should clear the saved size") end
+	if bar._scale ~= nil and bar._scale ~= 1 then error("bar: the bar should not be scaled") end
 	-- lock: a drag does nothing
 	SlashCmdList.PORTALFOREVER("bar lock")
 	local moved = false
@@ -643,7 +648,8 @@ end
 do
 	local function eq(a, b) return table.concat(a, ",") == table.concat(b, ",") end
 	if not eq(Core.usableItems(ns.WATER_ITEMS, 45), { 8078, 8077, 3772, 2136, 2288, 5350 }) then error("level: usable water for 45") end
-	if not eq(Core.usableItems(ns.WATER_ITEMS, nil), ns.WATER_ITEMS) then error("level: unknown level should allow every water") end
+	-- unknown level counts as the top one: only the best rank we make (level 55 here), no lower leftovers
+	if not eq(Core.usableItems(ns.WATER_ITEMS, nil), { 8079 }) then error("level: unknown level should get our best water only") end
 	if not eq(Core.usableItems(ns.FOOD_ITEMS, 4), { 5349 }) then error("level: usable food for 4") end
 	if Core.usableItems(ns.WATER_ITEMS, 45) ~= Core.usableItems(ns.WATER_ITEMS, 46) then error("level: the list should be the same table") end
 	if Core.levelRank(60) ~= 7 or Core.levelRank(54) ~= 6 or Core.levelRank(1) ~= 1 then error("level: levelRank") end
@@ -703,9 +709,22 @@ do
 	bar.close._OnClick(bar.close, "LeftButton")
 	print("  X: enabled=" .. tostring(db.enabled) .. " bar shown=" .. tostring(bar._shown) .. " icon=" .. tostring(bar.mini._shown) .. " full=" .. tostring(bar.full._shown))
 	if db.enabled or not bar._shown or not bar.mini._shown or bar.full._shown then error("X: the service should stop and the bar stay as its icon") end
-	bar.mini._OnClick(bar.mini, "LeftButton")
-	print("  icon click: enabled=" .. tostring(db.enabled) .. " full=" .. tostring(bar.full._shown))
-	if not db.enabled or not bar.full._shown then error("icon: a click should start the service and open the bar") end
+	-- service off: the icon conjures, left click water, Shift + left click food
+	ns.UI.applyAction()
+	local m = bar.mini
+	print("  icon (service off): left=" .. tostring(m:GetAttribute("spell1")) .. " shift=" .. tostring(m:GetAttribute("shift-spell1")))
+	if m:GetAttribute("type1") ~= "spell" or m:GetAttribute("spell1") ~= "Spell10140" then error("icon: left click should conjure water") end
+	if m:GetAttribute("shift-spell1") ~= "Spell28612" then error("icon: Shift + left click should conjure food") end
+	m._PostClick(m, "LeftButton", true)
+	m._PostClick(m, "LeftButton", false)
+	if db.enabled then error("icon: a left click conjures, it should not start the service") end
+	m._PostClick(m, "RightButton", true)
+	if db.enabled then error("icon: the right button's down edge should do nothing") end
+	m._PostClick(m, "RightButton", false)
+	ns.UI.applyAction()
+	print("  icon right click: enabled=" .. tostring(db.enabled) .. " full=" .. tostring(bar.full._shown) .. " left=" .. tostring(m:GetAttribute("spell1")))
+	if not db.enabled or not bar.full._shown then error("icon: a right click should start the service and open the bar") end
+	if m:GetAttribute("type1") ~= nil then error("icon: with the service on the icon should cast nothing") end
 	bar.close._OnClick(bar.close, "LeftButton")
 	_G.PortalForeverMinimapButton._OnClick(_G.PortalForeverMinimapButton, "LeftButton")
 	print("  minimap click: enabled=" .. tostring(db.enabled) .. " full=" .. tostring(bar.full._shown))
@@ -910,4 +929,200 @@ do
 	if route("CHAT_MSG_WHISPER", "thx", "Ali") ~= "generalportal" then error("chat tab: switched off, the filter should hide nothing") end
 	db.chatTab = true
 	GetChatWindowInfo, FCF_OpenNewWindow = nil, nil
+end
+
+-- "You are already trading" with no trade window: the hung trade is cancelled and the log says so
+do
+	local cancelled = 0
+	CancelTrade = function() cancelled = cancelled + 1 end
+	clock = clock + 10
+	handlers.frame._OnEvent(nil, "UI_ERROR_MESSAGE", 51, "You are already trading.")
+	handlers.frame._OnEvent(nil, "UI_ERROR_MESSAGE", 51, "You are already trading.") -- right after: not again
+	handlers.frame._OnEvent(nil, "UI_ERROR_MESSAGE", 52, "That player is already trading.")
+	handlers.frame._OnEvent(nil, "UI_ERROR_MESSAGE", 53, "Out of range.")
+	local logged = 0
+	for _, l in ipairs(db.log) do if l:find("trade", 1, true) or l:find("Trade", 1, true) then logged = logged + 1 end end
+	print("  hung trade: cancelled=" .. cancelled .. " log lines=" .. logged)
+	if cancelled ~= 1 then error("hung trade: should be cancelled once") end
+	CancelTrade = nil
+end
+
+-- they invited us to their group: our invite fails with "already in a group" (the request stays), and a group member
+-- with no row who takes our portal gets the tip trade
+do
+	clock = clock + 200
+	Core.clear()
+	db.enabled = true
+	local fmt = ERR_ALREADY_IN_GROUP_S
+	Core.handleRequest("Veli", P.parse("wtb port to uc", false, Core.knownDests()), "Trade", false)
+	local kept = Core.findByName("Veli") ~= nil
+	if fmt then handlers.frame._OnEvent(nil, "CHAT_MSG_SYSTEM", fmt:format("Veli")) end
+	kept = Core.findByName("Veli") ~= nil
+	Core.clear()
+	-- a member with no row; our portal to Undercity
+	local units = UnitName
+	UnitName = function(u) if u == "party1" then return "Ali" end if u == "player" then return "Mage" end end
+	Core.addPortalMembers("UC")
+	local e = Core.findByName("Ali")
+	UnitName = units
+	print("  their group: request kept=" .. tostring(kept) .. " member row=" .. tostring(e and e.state) .. " ported=" .. tostring(e and e.ported))
+	if fmt and not kept then error("their group: 'already in a group' should keep the request") end
+	if not (e and e.ported and e.dest == "UC") then error("their group: a member with no row should get one when our portal opens") end
+	Core.clear()
+end
+
+-- in someone else's group (not the leader): a request waits, and is invited once their group ends
+do
+	clock = clock + 300
+	Core.clear()
+	db.enabled, db.autoInvite = true, true
+	local leader, inParty, units = UnitIsGroupLeader, IsInGroup, UnitName
+	local invited = {}
+	local inv = InviteUnit
+	InviteUnit = function(n) invited[#invited + 1] = n end
+	if C_PartyInfo then C_PartyInfo.InviteUnit = nil end
+	UnitIsGroupLeader = function() return false end
+	IsInGroup = function() return true end
+	UnitName = function(u) if u == "party1" then return "Lider" end if u == "player" then return "Mage" end end
+	Core.handleRequest("Mohd", P.parse("wtb port to uc", false, Core.knownDests()), "Yell", false)
+	local e = Core.findByName("Mohd")
+	local held = e and e.state
+	-- their group ends
+	IsInGroup = function() return false end
+	UnitName = function(u) if u == "player" then return "Mage" end end
+	handlers.frame._OnEvent(nil, "GROUP_ROSTER_UPDATE")
+	UnitIsGroupLeader, IsInGroup, UnitName, InviteUnit = leader, inParty, units, inv
+	print("  not leader: held=" .. tostring(held) .. " invites after the group=" .. #invited .. " state=" .. tostring(e and e.state))
+	if held ~= "waiting" then error("not leader: the request should wait") end
+	if #invited ~= 1 or invited[1] ~= "Mohd" then error("not leader: the request should be invited once the group ends") end
+	Core.clear()
+end
+
+-- a warrior or rogue asking for water and food gets food only; a mana class gets both
+do
+	clock = clock + 400
+	Core.clear()
+	db.enabled = true
+	local names, classes = UnitName, UnitClass
+	UnitName = function(u) if u == "party1" then return "Kaan" end if u == "player" then return "Mage" end end
+	UnitClass = function(u) if u == "party1" then return "Warrior", "WARRIOR" end return "Mage", "MAGE" end
+	Core.handleRequest("Kaan", P.parse("wtb water and food", false, Core.knownDests()), "Trade", false)
+	local w = Core.findByName("Kaan")
+	local warrior = w and { water = w.water, food = w.food }
+	Core.clear()
+	UnitName = function(u) if u == "party1" then return "Ece" end if u == "player" then return "Mage" end end
+	UnitClass = function(u) if u == "party1" then return "Priest", "PRIEST" end return "Mage", "MAGE" end
+	Core.handleRequest("Ece", P.parse("wtb water and food", false, Core.knownDests()), "Trade", false)
+	local m = Core.findByName("Ece")
+	local priest = m and { water = m.water, food = m.food }
+	UnitName, UnitClass = names, classes
+	print("  no mana: warrior water=" .. tostring(warrior and warrior.water) .. " food=" .. tostring(warrior and warrior.food)
+		.. ", priest water=" .. tostring(priest and priest.water) .. " food=" .. tostring(priest and priest.food))
+	if not (warrior and warrior.water == false and warrior.food) then error("no mana: a warrior should get food only") end
+	if not (priest and priest.water and priest.food) then error("no mana: a priest should get water and food") end
+	Core.clear()
+end
+
+-- no lower rank than we conjure for their level: a level 60 player gets only level 55 water, not level 45 leftovers
+do
+	local known = IsSpellKnown
+	local function ids(list) local t = {} for _, id in ipairs(list) do t[#t + 1] = tostring(id) end return table.concat(t, ",") end
+	-- we make level 55 water (rank 7) and level 25 water (rank 4)
+	IsSpellKnown = function(id) return id == 10140 or id == 6127 or known(id) end
+	local top = ids(Core.usableItems(ns.WATER_ITEMS, 60))
+	local mid = ids(Core.usableItems(ns.WATER_ITEMS, 30))
+	-- we make only level 45 water (rank 6): the level 60 player may get 45 or (bought) 55
+	IsSpellKnown = function(id) return id == 10139 end
+	local only45 = ids(Core.usableItems(ns.WATER_ITEMS, 60))
+	IsSpellKnown = known
+	print("  no low water: lvl60=" .. top .. " lvl30=" .. mid .. " lvl60 (we make 45)=" .. only45)
+	if top ~= "8079" then error("no low water: a level 60 player should get level 55 water only") end
+	if mid ~= "3772" then error("no low water: a level 30 player should get level 25 water when we make it") end
+	if only45 ~= "8079,8078" then error("no low water: with level 45 our best, a level 60 player may get 55 or 45 water") end
+end
+
+-- Trade chat is shared by the capitals: a customer heard there may be in another city. The invite whisper says where
+-- we are, and the one-key button offers no portal (a rune for nothing) until the game shows them here.
+do
+	clock = clock + 300
+	Core.clear()
+	local names, exists, dist, maps, info, seen = UnitName, UnitExists, CheckInteractDistance, C_Map.GetBestMapForUnit, C_Map.GetMapInfo, UnitIsVisible
+	local tipFirst, markBefore = db.tipFirst, mark
+	db.enabled, db.tipFirst, mark = true, false, 1
+	UnitName = function(u) if u == "party1" then return "Uzak" end if u == "player" then return "Mage" end end
+	UnitExists = function(u) return u == "party1" end
+	local theirMap = 1454 -- they are in Orgrimmar, we stand in Undercity
+	C_Map.GetBestMapForUnit = function(u) return u == "player" and 1458 or theirMap end
+	C_Map.GetMapInfo = function(id) return { name = id == 1454 and "Orgrimmar" or "Undercity" } end
+	CheckInteractDistance = function() return false end
+	UnitIsVisible = function() return false end
+	Core.handleRequest("Uzak", P.parse("wtb port to tb", false, Core.knownDests(), Core.currentCity()), "Trade", false)
+	Core.onRoster()
+	local e = Core.findByName("Uzak")
+	if not (e and e.state == "grouped" and e.dest == "TB") then error("away: the Trade request should be taken and grouped") end
+	local invite = Core.fill(db.msg.invite, e)
+	local far, away = Core.nextAction(), Core.isAway(e)
+	-- in sight although the map differs (a city of several maps): here
+	UnitIsVisible = function() return true end
+	local inSight = Core.nextAction()
+	-- the game tells nothing (no map for them): not held back
+	UnitIsVisible = function() return false end
+	theirMap = nil
+	local unknown = Core.nextAction()
+	-- they came to our city
+	theirMap = 1458
+	local here = Core.nextAction()
+	print("  away: invite=" .. invite)
+	print("  away: far=" .. far.kind .. " '" .. tostring(far.text) .. "' in sight=" .. inSight.kind .. " unknown=" .. unknown.kind
+		.. " here=" .. here.kind .. " '" .. tostring(here.text) .. "'")
+	if not invite:find("I'm in Undercity", 1, true) then error("away: the invite whisper should say the city we are in") end
+	-- (something else may come first, like conjuring for stock; never their portal)
+	if not away or tostring(far.text):find("Portal:", 1, true) then error("away: no portal for a customer in another city") end
+	if far.kind == "idle" and not tostring(far.text):find("Orgrimmar", 1, true) then error("away: the bar should say where they are") end
+	if inSight.kind ~= "spell" then error("away: a customer in sight is here, whatever the map") end
+	if unknown.kind ~= "spell" then error("away: with no map for them the portal should not be held back") end
+	if here.kind ~= "spell" or not tostring(here.text):find("Thunder Bluff", 1, true) then error("away: the portal should be offered once they are here") end
+	UnitName, UnitExists, CheckInteractDistance, C_Map.GetBestMapForUnit, C_Map.GetMapInfo, UnitIsVisible = names, exists, dist, maps, info, seen
+	db.tipFirst, mark = tipFirst, markBefore
+	Core.clear()
+end
+
+-- Chattynator shows the chat in windows of its own and hides the game's (and runs the game's message filters with
+-- its own frame): no Portal tab is made or used, the filter hides nothing, and our lines go to the main chat
+do
+	local addons, info, open = C_AddOns, GetChatWindowInfo, FCF_OpenNewWindow
+	local window3, frame3 = chatWindows[3], ChatFrame3
+	db.enabled, db.chatTab, db.chatKeep = true, true, false
+	-- a Portal window made before Chattynator was installed is still in the chat settings
+	chatWindows[3] = "Portal"
+	ChatFrame3 = { _lines = {}, AddMessage = function(self, m) self._lines[#self._lines + 1] = m end }
+	GetChatWindowInfo = function(i) local n = chatWindows[i]; if n then return n, 14, 1, 1, 1, 1, true, false, true end end
+	local made = 0
+	FCF_OpenNewWindow = function() made = made + 1 end
+	C_AddOns = { IsAddOnLoaded = function(name) return name == "Chattynator" end }
+	Core.openChatTab()
+	local main, said = DEFAULT_CHAT_FRAME.AddMessage, 0
+	DEFAULT_CHAT_FRAME.AddMessage = function(self, m) said = said + 1 return main(self, m) end
+	ns.Print("with Chattynator")
+	DEFAULT_CHAT_FRAME.AddMessage = main
+	local theirs = {} -- Chattynator's own frame, not a chat window
+	local hidden = chatFilters.CHAT_MSG_WHISPER(theirs, "CHAT_MSG_WHISPER", "port to og pls", "Ali", nil, nil, nil, nil, nil, nil, nil, nil, 990)
+	local group = chatFilters.CHAT_MSG_PARTY(theirs, "CHAT_MSG_PARTY", "ty", "Ali", nil, nil, nil, nil, nil, nil, nil, nil, 991)
+	local note = Core.chatTabNote()
+	print("  chattynator: tab=" .. tostring(ns.chatFrame ~= nil) .. " made=" .. made .. " printed in main=" .. said
+		.. " whisper hidden=" .. tostring(hidden) .. " group hidden=" .. tostring(group) .. " setting=" .. tostring(db.chatTab))
+	if ns.chatFrame or made ~= 0 then error("chattynator: no Portal tab should be found or made") end
+	if said ~= 1 or #ChatFrame3._lines ~= 0 then error("chattynator: our lines should go to the main chat") end
+	if hidden or group then error("chattynator: the filter should hide nothing") end
+	if not db.chatTab then error("chattynator: the setting should be kept") end
+	if not (note and note:find("Chattynator", 1, true)) then error("chattynator: switching the tab on should say why there is none") end
+	-- Chattynator off again: the tab is found
+	C_AddOns = addons
+	Core.openChatTab()
+	if ns.chatFrame ~= ChatFrame3 then error("chattynator: without it the Portal tab should be used again") end
+	if Core.chatTabNote() then error("chattynator: no note without it") end
+	Core.setChatTab(false)
+	db.chatTab = true
+	chatWindows[3], ChatFrame3 = window3, frame3
+	GetChatWindowInfo, FCF_OpenNewWindow = info, open
 end

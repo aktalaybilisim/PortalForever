@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.5.6
+
+- **Works with Chattynator:** Chattynator hides the game's chat windows and shows the chat in its own, so the Portal
+  chat window was never seen, and your customers' whispers, group chat and the addon's own lines showed nowhere.
+  While Chattynator is on, no Portal window is made or used: all of it stays in Chattynator's windows. The setting
+  is kept (Settings > Portal tab says why there is no tab), so the window is back when Chattynator is off. Reported
+  on CurseForge (both builds).
+- **A customer in another city gets no portal until they are with you:** Trade chat is shared by the capitals, so a
+  request you read in Orgrimmar may come from Undercity. Such a customer was invited and the one-key button offered
+  their portal at once, a rune for nothing. Now the button waits ("Ali is away (Undercity): the portal waits for
+  them"), their row shows "Away: Undercity", and the portal is offered once they are in your zone or in sight. The
+  invite whispers now say where you are ("I'm in Orgrimmar", the new `{city}` tag); a text you wrote yourself is
+  kept as it is. Asked on CurseForge (both builds).
+- **Bar sizes: small, medium, large** in place of the 50-150% scale. Medium and small are the large bar at 87% and
+  75%, every part in the same proportions, but drawn at whole pixel sizes rather than scaled, so the letters stay
+  sharp; every text on the bar now has a dark shadow. A scale you set before becomes the nearest size, and the bar
+  stays where it was. Bar tab, or `/pf bar small | medium | large` (both builds).
+- **Conjure from the bar's icon while the service is off:** a left click on the icon conjures water, Shift + left
+  click conjures food (retail: Conjure Refreshment), so you can make your own without starting the service. A right
+  click starts the service and opens the bar; before, a left click did that and a right click opened the main window
+  (the minimap button and `/pf` still open it). Moving the icon by dragging never casts (both builds).
+- **No lower water and food than you make for their level:** a level 60 player is no longer given level 45 water
+  or food left in your bags when you make level 55; the bar conjures level 55 instead. The same for every level: a
+  customer gets the rank you conjure for their level (and anything better they can use). When you don't make that
+  level yet, they get the best you have, as before. WoW Forever / Classic Era.
+- **Water only for mana users:** a warrior or rogue who asks for water (or water and food) gets food only, and the
+  gift for a big tip gives them no water. The class comes from the game once they are in your group or in the trade.
+  Asked for on CurseForge. WoW Forever / Classic Era (retail's Mana Buns are for everyone).
+- **A request that comes while you are in someone else's group** (not the leader) now waits in the queue
+  ("Waiting (not leader)") and is invited by itself once that group ends or you become the leader. Before, it said
+  "You can't invite" and was never invited (both builds).
+- A request left alone now says why in the log (`/pf log`): an ignored or blacklisted player, one served a moment
+  ago (a public request is not taken again for 2 minutes), a full queue, or not being in a city (both builds).
+- **A player who invites you to their group** now gets the trade for the tip like anyone: when your portal opens,
+  a party member with no row becomes a customer of that portal, so the one-key button offers the trade (and leaving
+  without a tip is reported). A request whose invite fails with "already in a group" is kept, as they are often
+  inviting you; before, it was dropped (both builds).
+- A trade that hangs ("You are already trading" with no trade window on screen, for example after a request nobody
+  answered) is cancelled by itself, so the next press opens the trade; before, only a /reload helped. Trades opened,
+  closed and completed, trade requests and the game's trade errors now go to the log (`/pf log`) (both builds).
+
 ## 0.5.5
 
 - A short line in Trade or General with only a portal word and one city ("port uc", "uc portal") is taken as a
