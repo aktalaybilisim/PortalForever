@@ -63,6 +63,8 @@ local F_BAR_OK = makeFont("PortalForeverFontBarOk", 13, 0.42, 0.9, 0.42)
 local F_BAR_WAIT = makeFont("PortalForeverFontBarWait", 13, 0.75, 0.75, 0.75)
 local F_BAR_KEY = makeFont("PortalForeverFontBarKey", 13, 0.92, 0.96, 1)
 local F_BAR_TINY = makeFont("PortalForeverFontBarTiny", 11, 0.85, 0.85, 0.85)
+local F_BAR_COUNT = makeFont("PortalForeverFontBarCount", 13, 1, 1, 1, "OUTLINE")
+local F_BAR_MONEY = makeFont("PortalForeverFontBarMoney", 13, 1, 1, 1)
 
 local GOLD = { 0.86, 0.68, 0.3 }
 local ROUND_EDGE = "Interface\\Tooltips\\UI-Tooltip-Border"
@@ -471,6 +473,24 @@ local function refreshSpells()
 			b.sig = sig
 		end
 	end
+	-- the small bar while the service is off: left click conjures water, Shift + left click food (retail: Conjure
+	-- Refreshment on the left click). With the service on nothing is cast: a click opens the bar.
+	local mini = bar and bar.mini
+	if mini and not combat then
+		local w = not db.enabled and Core.knownRank(ns.CONJURE_WATER) or nil
+		local f = not db.enabled and Core.knownRank(ns.CONJURE_FOOD) or nil
+		local wn, fn = w and Core.spellName(w) or nil, f and Core.spellName(f) or nil
+		local left, shift = wn or fn, wn and fn or nil
+		local sig = tostring(left) .. ":" .. tostring(shift)
+		if mini.sig ~= sig then
+			mini.sig = sig
+			Core.log(L("Simge büyüsü: ", "Icon spells: ") .. tostring(left or "-") .. " / " .. tostring(shift or "-"))
+			mini:SetAttribute("type1", left and "spell" or nil)
+			mini:SetAttribute("spell1", left)
+			mini:SetAttribute("shift-type1", shift and "spell" or nil)
+			mini:SetAttribute("shift-spell1", shift)
+		end
+	end
 	-- the key binding of each city (hidden buttons): the portal when known, nothing for the city we stand in
 	for code, b in pairs(portalKeys) do
 		local d = ns.DEST[code]
@@ -711,7 +731,20 @@ end
 
 -- The bar: a navy panel with a gold frame (big action icon, what comes next, key cap, today's money, the advert
 -- countdown), and the portal / water / food / advert buttons in a row under it.
-local PANEL_W, PANEL_H = 430, 100
+-- The bar comes in three sizes, all in the same proportions: medium and small are the large bar times 0.87 and
+-- 0.75, every part (fonts, icons, buttons, spacing) alike. Each is drawn at its own whole pixel sizes rather than
+-- scaled, so the letters stay sharp; they have a dark shadow to stay readable.
+local BAR_BASE = { w = 430, h = 100, icon = 54, pad = 13, textX = 80, titleY = -16, statusY = -42, textR = -132,
+	ctl = 20, inset = 9, keyW = 108, keyH = 30, keyX = -12, keyY = -38, tinyY = 17, trackY = 10, moneyGap = 13,
+	title = 17, status = 14, key = 14, tiny = 12, count = 14, money = 14 }
+local BAR_RATIO = { large = 1, medium = 0.87, small = 0.75 }
+local BAR_SIZES = {}
+for name, r in pairs(BAR_RATIO) do
+	local t = { ratio = r }
+	for k, v in pairs(BAR_BASE) do t[k] = math.floor(v * r + 0.5) end
+	BAR_SIZES[name] = t
+end
+local S = BAR_SIZES.large -- the size in use (applyBarSize)
 
 -- Moving a window. The bar and the main window hold secure spell buttons, so the game blocks StartMoving and
 -- StopMovingOrSizing on them in combat: a drag is not started in combat, and one still going when combat began is
@@ -763,11 +796,14 @@ local function applyCombatHide()
 	combatHideSet = want
 end
 
--- The bar's look, set on the Bar tab: scale (0.5 to 1.5), the buttons per row and how the rows and the panel line up
+-- The bar's look, set on the Bar tab: its size (small, medium, large), the buttons per row and how the rows and the panel line up
 -- (left, center, right).
 local BAR_SIZE, BAR_GAP, BAR_PER_ROW = 40, 8, 12
 local BAR_DEFAULT_POS = { "CENTER", UIParent, "CENTER", 0, -180 }
-local function barScale() return math.max(0.5, math.min(1.5, tonumber(db.ui.barScale) or 1)) end
+local function barSizeName() return BAR_SIZES[db.ui.barSize] and db.ui.barSize or "large" end
+-- the buttons under the panel, smaller with the bar
+local function barBtn() return math.floor(BAR_SIZE * S.ratio + 0.5) end
+local function barGap() return math.max(3, math.floor(BAR_GAP * S.ratio + 0.5)) end
 local function barPerRow() return math.max(2, math.min(20, math.floor(tonumber(db.ui.barPerRow) or BAR_PER_ROW))) end
 local function barAlign()
 	local a = db.ui.barAlign
@@ -781,24 +817,26 @@ local function placeBarButtons(buttons)
 	local list = {}
 	for i, b in ipairs(buttons) do list[i] = b end
 	list[#list + 1] = bar.adBtn
-	local per, step, total = barPerRow(), BAR_SIZE + BAR_GAP, #list
+	local per, step, total = barPerRow(), barBtn() + barGap(), #list
 	local lines = math.ceil(total / per)
-	bar.fullW = math.max(PANEL_W, 6 + math.min(total, per) * step - BAR_GAP)
-	bar.fullH = PANEL_H + 8 + lines * step - BAR_GAP + 3
+	bar.fullW = math.max(S.w, 6 + math.min(total, per) * step - barGap())
+	bar.fullH = S.h + 8 + lines * step - barGap() + 3
 	local align = barAlign()
 	local function left(w, pad)
 		if align == "center" then return math.floor((bar.fullW - w) / 2 + 0.5) end
 		if align == "right" then return bar.fullW - w - pad end
 		return pad
 	end
-	bar.panelX = left(PANEL_W, 0)
+	bar.panelX = left(S.w, 0)
 	bar.panel:ClearAllPoints()
 	bar.panel:SetPoint("TOPLEFT", bar, "TOPLEFT", bar.panelX, 0)
 	for k, b in ipairs(list) do
 		local line, col = math.floor((k - 1) / per), (k - 1) % per
 		local inLine = math.min(per, total - line * per)
+		b:SetSize(barBtn(), barBtn())
+		if b.count then b.count:SetFontObject(F_BAR_COUNT) end
 		b:ClearAllPoints()
-		at(b, bar.full, left(inLine * step - BAR_GAP, 3) + col * step, -(PANEL_H + 8) - line * step)
+		at(b, bar.full, left(inLine * step - barGap(), 3) + col * step, -(S.h + 8) - line * step)
 	end
 	if not bar.isMini then bar:SetSize(bar.fullW, bar.fullH) end
 end
@@ -814,25 +852,81 @@ function UI.layoutBar()
 	return true
 end
 
--- Scales the bar around its top left corner, so it stays where it is on screen.
-function UI.setBarScale(s)
-	s = math.floor(math.max(0.5, math.min(1.5, tonumber(s) or 1)) * 100 + 0.5) / 100
-	if not bar then db.ui.barScale = s return true end
+-- Sets every part of the bar to the chosen size: fonts, the panel, the icon, the texts, the buttons, the icon-only
+-- bar. Secure buttons move and resize: out of combat only.
+-- a dark shadow under every letter: thin text stays readable on the bar's dark panel and over the world
+local function setFont(f, size, flags)
+	f:SetFont(FONT, size, flags or "")
+	f:SetShadowColor(0, 0, 0, 1)
+	f:SetShadowOffset(1, -1)
+end
+local function applyBarSize()
+	S = BAR_SIZES[barSizeName()]
+	setFont(F_BAR_TITLE, S.title); setFont(F_BAR_IDLE, S.title)
+	setFont(F_BAR_OK, S.status); setFont(F_BAR_WAIT, S.status)
+	setFont(F_BAR_KEY, S.key); setFont(F_BAR_TINY, S.tiny)
+	setFont(F_BAR_COUNT, S.count, "OUTLINE"); setFont(F_BAR_MONEY, S.money)
+	if not (bar and bar.panel) then return end
+	local p = bar.panel
+	p:SetSize(S.w, S.h)
+	bar.action:SetSize(S.icon, S.icon)
+	bar.action:ClearAllPoints()
+	at(bar.action, p, S.pad, -S.pad)
+	bar.money:ClearAllPoints()
+	bar.money:SetPoint("TOPRIGHT", p, "TOPRIGHT", -(S.inset + 2 * S.ctl + S.moneyGap), -(S.inset + 4))
+	-- the title ends where today's money starts (its width changes), the status line where the key cap starts
+	bar.title:ClearAllPoints()
+	bar.title:SetPoint("TOPLEFT", p, "TOPLEFT", S.textX, S.titleY)
+	bar.title:SetPoint("RIGHT", bar.money, "LEFT", -8, 0)
+	bar.status:ClearAllPoints()
+	bar.status:SetPoint("TOPLEFT", p, "TOPLEFT", S.textX, S.statusY)
+	bar.status:SetPoint("RIGHT", p, "RIGHT", S.textR, 0)
+	bar.close:SetSize(S.ctl, S.ctl)
+	bar.close:ClearAllPoints()
+	bar.close:SetPoint("TOPRIGHT", p, "TOPRIGHT", -S.inset, -S.inset)
+	bar.shrink:SetSize(S.ctl, S.ctl)
+	bar.key:SetSize(S.keyW, S.keyH)
+	bar.key:ClearAllPoints()
+	bar.key:SetPoint("TOPRIGHT", p, "TOPRIGHT", S.keyX, S.keyY)
+	bar.progressText:ClearAllPoints()
+	bar.progressText:SetPoint("BOTTOM", p, "BOTTOM", 0, S.tinyY)
+	bar.track:ClearAllPoints()
+	bar.track:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", S.pad, S.trackY)
+	bar.track:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -S.pad, S.trackY)
+	if bar.mini then
+		bar.mini:SetSize(S.icon, S.icon)
+		bar.mini:ClearAllPoints()
+		at(bar.mini, bar, S.pad, -S.pad)
+	end
+	for _, b in ipairs({ bar.action, bar.mini, bar.adBtn }) do
+		if b and b.count then b.count:SetFontObject(F_BAR_COUNT) end
+	end
+	if bar.rowButtons then placeBarButtons(bar.rowButtons) end
+	if bar.isMini then bar:SetSize(S.icon + 2 * S.pad, S.icon + 2 * S.pad) end
+end
+
+-- Small, medium or large; kept where the bar is (by its top left corner).
+function UI.setBarSize(name)
+	if not BAR_SIZES[name] then return false end
+	if not bar then
+		db.ui.barSize = name ~= "large" and name or nil
+		return true
+	end
 	if InCombatLockdown() then
 		ns.Print(L("Savaşta çubuk değiştirilemez, savaştan sonra tekrar dene.", "The bar cannot change in combat; try again after combat."))
 		return false
 	end
-	local old = bar:GetScale() or 1
 	local x, y = bar:GetLeft(), bar:GetTop()
-	db.ui.barScale = s ~= 1 and s or nil
-	bar:SetScale(s)
+	db.ui.barSize = name ~= "large" and name or nil
+	applyBarSize()
 	if x and y then
 		bar:ClearAllPoints()
-		bar:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x * old / s, y * old / s)
+		bar:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
 		savePosition(bar, "bar")
 	end
 	return true
 end
+UI.barSizeName = function() return barSizeName() end
 
 -- Back to the middle of the screen, a little below the centre.
 function UI.resetBarPosition()
@@ -851,7 +945,16 @@ local function buildBar()
 	bar:SetFrameStrata("LOW") -- under every window until the bar is clicked (see the end of buildBar)
 	bar:SetClampedToScreen(true)
 	bar:SetMovable(true)
-	bar:SetScale(barScale()) -- before the position: it was saved in the bar's own (scaled) units
+	-- before 0.5.6 the bar was scaled (50 to 150%): the nearest size takes its place, and the saved position, kept in
+	-- the bar's own scaled units, becomes screen units
+	local old = tonumber(db.ui.barScale)
+	if old then
+		db.ui.barSize = (old < 0.8 and "small") or (old < 0.95 and "medium") or nil
+		local pos = db.ui.bar
+		if type(pos) == "table" then pos.x, pos.y = (pos.x or 0) * old, (pos.y or 0) * old end
+		db.ui.barScale = nil
+	end
+	S = BAR_SIZES[barSizeName()]
 	restorePosition(bar, "bar", BAR_DEFAULT_POS)
 	-- everything of the full bar sits in one frame, so the small bar (only the icon) can hide it at once
 	local full = CreateFrame("Frame", nil, bar)
@@ -860,7 +963,7 @@ local function buildBar()
 
 	local panel = CreateFrame("Frame", nil, full, BackdropTemplateMixin and "BackdropTemplate" or nil)
 	panel:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
-	panel:SetSize(PANEL_W, PANEL_H)
+	panel:SetSize(S.w, S.h)
 	if panel.SetBackdrop then
 		panel:SetBackdrop({ bgFile = WHITE8, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
 		panel:SetBackdropColor(0.03, 0.05, 0.09, 0.96)
@@ -882,6 +985,7 @@ local function buildBar()
 
 	local btn = buildActionButton(panel, "PortalForeverActionButton", 54)
 	at(btn, panel, 13, -13)
+	bar.action = btn
 
 	bar.title = text(panel, F_BAR_TITLE)
 	bar.title:SetPoint("TOPLEFT", panel, "TOPLEFT", 80, -16)
@@ -892,7 +996,7 @@ local function buildBar()
 	bar.status:SetPoint("RIGHT", panel, "RIGHT", -132, 0)
 	bar.status:SetWordWrap(false)
 
-	bar.money = text(panel, F_WHITE, "RIGHT")
+	bar.money = text(panel, F_BAR_MONEY, "RIGHT")
 	bar.money:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -62, -13)
 
 	local close = CreateFrame("Button", nil, panel)
@@ -920,6 +1024,7 @@ local function buildBar()
 	local shrink = CreateFrame("Button", nil, panel)
 	shrink:SetSize(20, 20)
 	shrink:SetPoint("RIGHT", close, "LEFT", -4, 0)
+	bar.shrink = shrink
 	local shrinkSkin = goldFrame(shrink, 10, { fill = { 0.06, 0.12, 0.2, 0.95 }, hairAlpha = 0 })
 	local dash = text(shrinkSkin, F_GOLD, "CENTER")
 	dash:SetPoint("CENTER", shrink, "CENTER", 0, 1)
@@ -943,6 +1048,7 @@ local function buildBar()
 	track:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 13, 10)
 	track:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -13, 10)
 	track:SetHeight(5)
+	bar.track = track
 	track:SetColorTexture(0, 0, 0, 0.55)
 	bar.progress = CreateFrame("StatusBar", nil, panel)
 	bar.progress:SetPoint("TOPLEFT", track, "TOPLEFT", 0, 0)
@@ -952,27 +1058,33 @@ local function buildBar()
 	bar.progress:SetValue(0)
 
 	-- portal / water / food buttons, then the advert button, in rows under the panel (placeBarButtons)
-	bar.adBtn = buildAdButton(full, 0, 0, BAR_SIZE)
-	buildSpellRow(full, 0, 0, BAR_SIZE, BAR_GAP, false, placeBarButtons)
+	bar.adBtn = buildAdButton(full, 0, 0, barBtn())
+	buildSpellRow(full, 0, 0, barBtn(), barGap(), false, placeBarButtons)
 
-	-- the small bar: the action icon alone, where the big icon is. It is not the secure button (a click on that
-	-- would cast): a click opens the bar again, and the key binding keeps working on the hidden one-key button.
-	local mini = CreateFrame("Button", nil, bar)
+	-- the small bar: the action icon alone, where the big icon is. While the service is on, a click opens the bar
+	-- again (the key binding keeps working on the hidden one-key button). While it is off the icon conjures for
+	-- yourself: left click water, Shift + left click food (the spells are set in refreshSpells), and a right click
+	-- starts the service, which opens the bar.
+	local mini = CreateFrame("Button", nil, bar, "SecureActionButtonTemplate")
 	mini:SetSize(54, 54)
 	at(mini, bar, 13, -13)
 	iconFrame(mini)
 	mini.icon:SetTexture(ns.ICON_IDLE)
-	mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	mini:RegisterForClicks("AnyUp", "AnyDown")
+	mini:SetAttribute("useOnKeyDown", false) -- on release: a drag swallows the click, so moving the icon never casts
 	mini:RegisterForDrag("LeftButton")
 	mini:SetScript("OnDragStart", startBarMove)
 	mini:SetScript("OnDragStop", stopBarMove)
-	mini:SetScript("OnClick", function(_, mouse)
+	mini:SetScript("PostClick", function(_, mouse, down)
+		if down then return end
 		if mouse == "RightButton" then
-			UI.toggle()
-		elseif not db.enabled then
-			db.ui.barMini = nil
-			Core.setEnabled(true)
-		else
+			if db.enabled then
+				UI.toggle()
+			else
+				db.ui.barMini = nil
+				Core.setEnabled(true)
+			end
+		elseif db.enabled then
 			UI.setMini(false)
 		end
 	end)
@@ -986,7 +1098,13 @@ local function buildBar()
 		else
 			tipLine(L("Servis kapalı", "Service off"), 1, 0.3, 0.3)
 			tipLine(" ")
-			tipLine(L("Tıkla: servisi başlat   Sağ tık: ana pencere", "Click: start the service   Right click: main window"), 0.8, 0.8, 0.8)
+			local w, f = Core.knownRank(ns.CONJURE_WATER), Core.knownRank(ns.CONJURE_FOOD)
+			if w then tipLine(L("Sol tık: ", "Left click: ") .. tostring(Core.spellName(w)), 0.8, 0.8, 0.8) end
+			if f then
+				tipLine((w and L("Shift + sol tık: ", "Shift + left click: ") or L("Sol tık: ", "Left click: "))
+					.. tostring(Core.spellName(f)), 0.8, 0.8, 0.8)
+			end
+			tipLine(L("Sağ tık: servisi başlat (çubuk açılır)", "Right click: start the service (the bar opens)"), 0.8, 0.8, 0.8)
 		end
 		tipLine(L("Atadığın tuş sıradaki işi yapmaya devam eder.", "Your bound key still does the next action."), 0.8, 0.8, 0.8)
 		GameTooltip:Show()
@@ -998,7 +1116,7 @@ local function buildBar()
 	bar.isMini = (db.ui.barShapeMini or (db.ui.barShapeMini == nil and db.ui.barMini)) and true or false
 	bar.full:SetShown(not bar.isMini)
 	mini:SetShown(bar.isMini)
-	if bar.isMini then bar:SetSize(80, 80) end
+	applyBarSize()
 	bar:Hide()
 
 	-- Like a window: a click on the bar brings it in front of every other window (the world map too), a click anywhere
@@ -1076,7 +1194,7 @@ function UI.applyShape(quiet)
 		bar:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
 		savePosition(bar, "bar")
 	end
-	if on then bar:SetSize(80, 80) else bar:SetSize(bar.fullW, bar.fullH) end
+	if on then bar:SetSize(S.icon + 2 * S.pad, S.icon + 2 * S.pad) else bar:SetSize(bar.fullW, bar.fullH) end
 	if not quiet then Core.log(on and L("Çubuk küçültüldü", "Bar minimized") or L("Çubuk açıldı", "Bar opened")) end
 end
 
@@ -1268,6 +1386,12 @@ local function stateText(e)
 	if e.remote and e.state == "grouped" then
 		if e.arrived then return "|cff00ff00" .. L("Yanındasın", "With them") .. "|r" end
 		return "|cffff8800" .. L("Uzakta: ", "Away: ") .. (Core.zoneOf(e.unit) or "?") .. "|r"
+	end
+	if e.state == "grouped" and not e.ported and Core.isAway(e) then
+		return "|cffff8800" .. L("Uzakta: ", "Away: ") .. (Core.zoneOf(e.unit) or "?") .. "|r"
+	end
+	if e.state == "waiting" and e.notLeader then
+		return "|cffff8800" .. L("Sırada (lider değilsin)", "Waiting (not leader)") .. "|r"
 	end
 	return stateTexts()[e.state] or e.state
 end
@@ -1888,11 +2012,17 @@ local function buildSettingsPage(p)
 	label(p, L("Sohbet", "Chat"), x, -250, F_HEAD)
 	-- the Portal tab: customers' whispers, group chat and our lines in a chat tab of their own
 	local tab = check(p, L("Portal sekmesi", "Portal tab"), x, -268, nil, function() return db.chatTab end,
-		function(v) Core.setChatTab(v) end)
+		function(v)
+			Core.setChatTab(v)
+			local note = Core.chatTabNote()
+			if note then ns.Print(note) end
+		end)
 	tab:HookScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		tipLine(L("Müşteri fısıltıları, grup sohbeti ve Portal Forever satırları ayrı bir \"Portal\" sohbet sekmesinde.",
 			"Customers' whispers, group chat and Portal Forever's lines in a \"Portal\" chat tab of their own."), 1, 1, 1)
+		local note = Core.chatTabNote()
+		if note then tipLine(note, 1, 0.5, 0.25) end
 		GameTooltip:Show()
 	end)
 	tab:HookScript("OnLeave", hideTip)
@@ -1964,13 +2094,18 @@ local function buildBarPage(p)
 
 	label(p, L("Boyut", "Size"), 0, -30, F_HEAD)
 	label(p, L("Çubuğun boyutu", "Bar size"), 4, -55)
-	keep(stepper(p, 200, -52, function() return math.floor(barScale() * 100 + 0.5) end,
-		function(v) return UI.setBarScale(v / 100) end, 5, 50, 150, function(v) return v .. "%" end))
-	local normal = button(p, "100%", 64, 22, function()
-		UI.setBarScale(1)
-		reload()
-	end)
-	at(normal, p, 346, -52)
+	local sizes = { { "small", L("Küçük", "Small") }, { "medium", L("Orta", "Medium") }, { "large", L("Büyük", "Large") } }
+	for i, z in ipairs(sizes) do
+		local b = button(p, z[2], 84, 22, function()
+			UI.setBarSize(z[1])
+			reload()
+		end)
+		at(b, p, 200 + (i - 1) * 90, -52)
+		b.load = function()
+			if barSizeName() == z[1] then b:LockHighlight() else b:UnlockHighlight() end
+		end
+		keep(b)
+	end
 
 	label(p, L("Konum", "Position"), 0, -92, F_HEAD)
 	keep(check(p, L("Konumu kilitle (sürükleyince taşınmaz)", "Lock the position (dragging does not move it)"), 0, -112, nil,
@@ -2008,8 +2143,8 @@ local function buildBarPage(p)
 	keep(check(p, L("Sadece büyük simge kalsın (çubuktaki - düğmesi de yapar)", "Only the big icon (the bar's - button does this too)"), 0, -286, nil,
 		function() return db.ui.barMini end, function(v) UI.setMini(v) end))
 
-	label(p, L("Komutlar: /pf bar lock  |  /pf bar scale 80  |  /pf bar center  |  /pf bar reset",
-		"Commands: /pf bar lock  |  /pf bar scale 80  |  /pf bar center  |  /pf bar reset"), 0, -330, F_SMALL)
+	label(p, L("Komutlar: /pf bar lock  |  /pf bar small  |  /pf bar center  |  /pf bar reset",
+		"Commands: /pf bar lock  |  /pf bar small  |  /pf bar center  |  /pf bar reset"), 0, -330, F_SMALL)
 
 	p:HookScript("OnShow", reload)
 end
@@ -2262,7 +2397,7 @@ local function buildOptionsPanel()
 	logo:SetPoint("TOPLEFT", 16, -16)
 	logo:SetTexture(ns.LOGO)
 
-	local title = text(panel, F_BAR_TITLE)
+	local title = text(panel, F_EARN)
 	title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 16, -8)
 	title:SetText("Portal Forever  v" .. ns.VERSION)
 	local about = text(panel, F_WHITE)

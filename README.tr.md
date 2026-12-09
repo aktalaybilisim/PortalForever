@@ -17,7 +17,7 @@ trade açar ya da scroll kullanır.
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
 | **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>-retail.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.5. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.6. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -64,6 +64,7 @@ Sürüm 0.5.5. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
 - **Büyük tipe hediye.** Trade'e en az 50 gümüş koyana aynı pencereye 1 stack su ve 1 stack yemek eklenir.
   Su/yemek trade'i Su ve yemek bölümündeki satırı kullanır; sadece portal trade'i Portal bölümündeki
   **Tip gelince su/yemek ver** ile çalışır (varsayılan kapalı).
+- **Su sadece mana kullananlara.** Savaşçı ve haydut su yerine yemek alır.
 - **Mahsur oyuncular.** *Scroll of Liminal Passage* ile hearthstone'u olmayan oyuncunun yanına gidip portalı orada
   açarsınız.
 - **Kilitli kutular.** *Scroll of Khadgar's Unlocking* ile 125 seviyeye kadar kutuları trade penceresinden açarsınız.
@@ -72,7 +73,8 @@ Sürüm 0.5.5. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
 - **Portal sohbet sekmesi.** Müşterilerinizle fısıltılar (onların ve sizin), servis açıkken grup sohbeti ve addonun
   kendi satırları General'in yanındaki "Portal" sekmesine gider, General temiz kalır. Diğer fısıltılar yerinde
   kalır. Sohbet penceresinin hemen üstünde ayrı bir pencere olarak açılır: sekmesinden sürükleyerek taşıyın,
-  köşesinden boyutlandırın. Ayarlar'dan ya da `/pf chat` ile kapanır.
+  köşesinden boyutlandırın. Ayarlar'dan ya da `/pf chat` ile kapanır. Sohbeti kendi pencerelerinde gösteren
+  Chattynator açıkken Portal sekmesi yapılmaz: bu satırlar Chattynator pencerelerinde kalır.
 - **Ev işleri.** İşi biten oyuncu 45 saniye sonra, tek tuşa bir sonraki basışınızla gruptan çıkarılır; sessiz kalan fısıltı sekmeleri kapanır.
 - **Türkçe ve İngilizce arayüz.** Yeni kurulum İngilizce açılır; Ayarlar sekmesinden ya da `/pf lang tr` ile Türkçeye
   geçin, çıkan pencere arayüzü yeniden yüklemeyi sorar (eski sürümden gelen ayarlar Türkçe kalır). Oyun yazı tiplerinde olmayan ş ğ ı harfleri s g i
@@ -146,8 +148,8 @@ Aynı oyuncu 2 dakika içinde genel kanalda tekrar sorarsa atlanır. Sırada en 
 
 | Durum | Fısıltı |
 |---|---|
-| Şehir belli | `invite`: "Hi Ali! Inviting you for a portal to Undercity. Tips are welcome :)" |
-| Şehir yok | `whereTo`: "Hi Ali! Inviting you. Where do you want to go? (Org / TB)" |
+| Şehir belli | `invite`: "Hi Ali! Inviting you for a portal to Undercity. I'm in Orgrimmar. Tips are welcome :)" |
+| Şehir yok | `whereTo`: "Hi Ali! Inviting you, I'm in Undercity. Where do you want to go? (Org / TB)" |
 | Mahsur oyuncu | `remoteInvite`: handa beklemesini ister, fiyatı söyler |
 | Sadece kutu | `lockbox`: kutuyu trade'in en alt yuvasına koymasını söyler |
 | Grup dolu | `full`; oyuncu bekler, yer açılınca davet edilir |
@@ -318,8 +320,9 @@ Aynı çubuk **WoW Classic Era**'da, level 1 bir mage'de: henüz portal ya da su
 
 - **Büyük ikon:** sıradaki iş. Yapacak iş yokken logo görünür. Tıklayınca işi yapar.
 - **Başlık ve durum:** sıradaki iş. Yeşil ✓ hazır, gri ⏳ bekliyor demektir ("Sırada 2 kişi").
-- **Sağ üst:** bugünkü kazanç ve servisi durduran **X**. Çubuk simgesine küçülür; simgeye (ya da minimap düğmesine)
-  tıklayınca servis yeniden başlar. Ayarlar'da "Tek tuş çubuğunu göster" kapatılmadıkça çubuk ekranda kalır.
+- **Sağ üst:** bugünkü kazanç ve servisi durduran **X**. Çubuk simgesine küçülür. Servis kapalıyken simgeye sol tık
+  su, Shift + sol tık yemek yapar (kendiniz için); simgeye sağ tık (ya da minimap düğmesine tık) servisi yeniden
+  başlatır ve çubuğu açar. Ayarlar'da "Tek tuş çubuğunu göster" kapatılmadıkça çubuk ekranda kalır.
 - **-** (X'in solunda): çubuğu büyük simgesine küçültür. Simgeye tıklayınca çubuk geri açılır; atadığınız tuş bu
   arada da sıradaki işi yapar. Seçim sonraki girişte de kalır.
 - **Tuş butonu:** atadığınız tuşu ("Space") ya da "Tıkla" yazar; o da işi yapar.
@@ -330,10 +333,10 @@ Aynı çubuk **WoW Classic Era**'da, level 1 bir mage'de: henüz portal ya da su
   - Boru: sol tık reklamı Ayarlar'daki kanala gönderir, sağ tık bağırır (yell). Shift basılıyken aynı şekilde mahsur
     oyuncu reklamını gönderir. Reklam zamanı gelince çerçevesi kırmızı olur.
 - Çubuğu sürükleyerek taşıyın. Sağ tıklayınca ana pencere açılır.
-- Çok mu büyük ya da yolunuza mı çıkıyor? Ana pencerenin **Çubuk** sekmesi **boyutunu** (%50 ile %150 arası)
+- Çok mu büyük ya da yolunuza mı çıkıyor? Ana pencerenin **Çubuk** sekmesi **boyutunu** (küçük, orta ya da büyük)
   ayarlar, yanlışlıkla sürüklenmesin diye **konumunu kilitler**, ekranın ortasına geri alır, paneldeki alt
   düğmeleri **sola, ortaya ya da sağa** hizalar ve **bir sırada kaç düğme** olacağını belirler (az düğme çubuğu
-  daraltır). Sohbetten de olur: `/pf bar lock`, `/pf bar scale 80`, `/pf bar center`, `/pf bar reset`.
+  daraltır). Sohbetten de olur: `/pf bar lock`, `/pf bar small`, `/pf bar center`, `/pf bar reset`.
 
 ## Ana pencere
 
@@ -413,7 +416,7 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 | `/pf bar` | Çubuğu gizler ya da gösterir |
 | `/pf chat` | Portal sohbet sekmesini açar ya da kapatır |
 | `/pf confirm` | Kendi portalınızda ikinci tık onayını açar ya da kapatır |
-| `/pf bar lock` / `scale 50-150` / `left` / `center` / `right` / `reset` | Çubuğu kilitler ya da kilidi açar, boyutlandırır, düğmelerini hizalar, ekranın ortasına geri alır |
+| `/pf bar lock` / `small` / `medium` / `large` / `left` / `center` / `right` / `reset` | Çubuğu kilitler ya da kilidi açar, boyutlandırır, düğmelerini hizalar, ekranın ortasına geri alır |
 | `/pf minimap` | Minimap simgesini gizler ya da gösterir (simgeye Ctrl + sol tık da gizler) |
 | `/pf stats` | Kazanç ve portal sayısı; `/pf stats reset` sıfırlar |
 | `/pf config` | Ayarlar sekmesini açar |
@@ -467,6 +470,7 @@ Her fısıltı Mesajlar sekmesinden değiştirilebilir; **Varsayılana dön** es
 |---|---|
 | `{name}` | oyuncunun ilk adı |
 | `{dest}` | istediği şehir |
+| `{city}` | bulunduğunuz yer: başkentin adı, başka yerde bölgenin adı |
 | `{dests}` | açabildiğiniz şehirler (bulunduğunuz şehir hariç; mahsur oyuncu mesajlarında hepsi) |
 | `{service}` | istediği şey, İngilizce ("a portal to Undercity and water") |
 | `{price}` | fiyatınız |

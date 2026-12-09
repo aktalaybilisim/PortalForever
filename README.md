@@ -16,7 +16,7 @@ trade or use a scroll.
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
 | **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>-retail.zip`, see [Retail](#retail-midnight) |
 
-Version 0.5.5. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.6. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -62,6 +62,7 @@ Version 0.5.5. Everything runs inside the game. There is no desktop program and 
 - **Gift for big tips**: a player who puts at least 50 silver in the trade gets a stack of water and a stack of food
   added to the same trade. A water/food trade uses the gift row in the Water and food section; a portal-only trade
   uses **Hand over supplies on a tip** in the Portal section (off by default).
+- **Water only for mana users**: warriors and rogues get food in place of water.
 - **Stuck players**: with *Scroll of Liminal Passage* you go to a player who has no hearthstone and open the portal
   next to them.
 - **Lockboxes**: with *Scroll of Khadgar's Unlocking* you open lockboxes up to level 125 through the trade window.
@@ -71,7 +72,8 @@ Version 0.5.5. Everything runs inside the game. There is no desktop program and 
 - **Portal chat tab**: your customers' whispers (theirs and yours), group chat while the service is on and the
   addon's own lines go to a "Portal" chat tab next to General, so General stays clean. Other whispers stay where
   they were. It opens as a window of its own right above the chat window: move it by its tab, size it by its
-  corner. Off in Settings or with `/pf chat`.
+  corner. Off in Settings or with `/pf chat`. With Chattynator, which shows the chat in windows of its own, no
+  Portal tab is made: these lines stay in Chattynator's windows.
 - **Housekeeping**: served players are removed from the group with your next key press after 45 seconds, and quiet whisper tabs are closed.
 - **English and Turkish interface**: a new install is in English. Switch on the Settings tab or with `/pf lang tr`;
   a popup offers to reload the interface. In Turkish, the letters the game fonts lack (ş ğ ı) are written as s g i; `/pf harf` switches them
@@ -146,8 +148,8 @@ If **Auto invite** is on, the player is invited at once and gets a whisper:
 
 | Situation | Whisper |
 |---|---|
-| City known | `invite`: "Hi Ali! Inviting you for a portal to Undercity. Tips are welcome :)" |
-| No city | `whereTo`: "Hi Ali! Inviting you. Where do you want to go? (Org / TB)" |
+| City known | `invite`: "Hi Ali! Inviting you for a portal to Undercity. I'm in Orgrimmar. Tips are welcome :)" |
+| No city | `whereTo`: "Hi Ali! Inviting you, I'm in Undercity. Where do you want to go? (Org / TB)" |
 | Stuck player | `remoteInvite`: asks them to wait in an inn and gives the price |
 | Lockbox only | `lockbox`: put the box in the bottom trade slot |
 | Group full | `full`; the player waits and is invited when a place frees up |
@@ -324,9 +326,10 @@ The same bar on **WoW Classic Era**, on a level 1 mage: no portal or conjure spe
 - **Big icon**: the next action. When there is nothing to do it shows the logo. A click does the action.
 - **Title and status**: what comes next. A green ✓ means it is ready; a grey ⏳ means it is waiting
   ("2 players in the queue").
-- **Top right**: what you earned today, and **X**, which stops the service: the bar shrinks to its icon, and a click
-  on the icon (or on the minimap button) starts the service again. The bar stays on screen unless you switch it off
-  in Settings ("Show the one-key bar").
+- **Top right**: what you earned today, and **X**, which stops the service: the bar shrinks to its icon. While the
+  service is off, a left click on the icon conjures water and Shift + left click conjures food, for yourself; a right
+  click on the icon (or a click on the minimap button) starts the service again and opens the bar. The bar stays on
+  screen unless you switch it off in Settings ("Show the one-key bar").
 - **-** (left of X): minimizes the bar to its big icon. A click on the icon brings the bar back; your bound key
   keeps doing the next action meanwhile. The choice is kept between logins.
 - **Key cap**: shows the key you bound ("Space") or "Click", and does the action too.
@@ -338,10 +341,10 @@ The same bar on **WoW Classic Era**, on a level 1 mage: no portal or conjure spe
   - The horn: left click sends the advert to the channel set in Settings, right click yells it. With Shift held,
     it sends the stuck-player advert the same way. Its frame turns red when an advert is due.
 - Drag the bar to move it. Right-click it to open the main window.
-- Too big, or in the way? The **Bar** tab of the main window sets its **size** (50% to 150%), **locks** its
+- Too big, or in the way? The **Bar** tab of the main window sets its **size** (small, medium or large), **locks** its
   position so a stray drag cannot move it, moves it back to the screen center, lines the buttons under the panel
   up **left, center or right**, and sets **how many buttons go in a row** (fewer makes the bar narrower). The
-  same from chat: `/pf bar lock`, `/pf bar scale 80`, `/pf bar center`, `/pf bar reset`.
+  same from chat: `/pf bar lock`, `/pf bar small`, `/pf bar center`, `/pf bar reset`.
 
 ## The main window
 
@@ -421,7 +424,7 @@ There are two adverts:
 | `/pf bar` | Hide or show the bar |
 | `/pf chat` | Switch the Portal chat tab on or off |
 | `/pf confirm` | Switch the second-click check on your own portal on or off |
-| `/pf bar lock` / `scale 50-150` / `left` / `center` / `right` / `reset` | Lock or unlock the bar, size it, line up its buttons, move it back to the screen center |
+| `/pf bar lock` / `small` / `medium` / `large` / `left` / `center` / `right` / `reset` | Lock or unlock the bar, size it, line up its buttons, move it back to the screen center |
 | `/pf minimap` | Hide or show the minimap icon (Ctrl + left click on the icon hides it too) |
 | `/pf stats` | Earnings and portal count; `/pf stats reset` clears them |
 | `/pf config` | Open the Settings tab |
@@ -475,6 +478,7 @@ Every whisper can be changed on the Messages tab, and **Back to default** restor
 |---|---|
 | `{name}` | the player's first name |
 | `{dest}` | the city they asked for |
+| `{city}` | where you stand: the capital's name, elsewhere the zone's |
 | `{dests}` | the cities you can open (without the one you are in; every one in stuck-player messages) |
 | `{service}` | what they asked for, in English ("a portal to Undercity and water") |
 | `{price}` | your price |

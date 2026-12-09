@@ -83,6 +83,7 @@ local originCases = {
 	{ "wtb port to org", "OG", "OG" },           -- only one city named: kept
 	{ "wtb port from org", nil, "OG" },          -- only the origin named: kept
 	{ "need port to undercity", "OG", "UC" },
+	{ "wtb UC  port", "OG", "UC" },
 	{ "port uc", "OG", "UC" },                   -- no asking word: a short line with a portal word and one city
 	{ "poratl uc", "OG", "UC" },                 -- typo of "portal"
 	{ "uc portal", "OG", "UC" },
