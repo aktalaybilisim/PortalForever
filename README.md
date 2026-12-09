@@ -60,7 +60,8 @@ Version 0.5.5. Everything runs inside the game. There is no desktop program and 
 - **Options page**: Portal Forever is listed under Esc > Options > AddOns, with buttons into its own window.
 - **Tip tracking**: today, this session, all time, the last 14 days and the last tips with names.
 - **Gift for big tips**: a player who puts at least 50 silver in the trade gets a stack of water and a stack of food
-  added to the same trade.
+  added to the same trade. A water/food trade uses the gift row in the Water and food section; a portal-only trade
+  uses **Hand over supplies on a tip** in the Portal section (off by default).
 - **Stuck players**: with *Scroll of Liminal Passage* you go to a player who has no hearthstone and open the portal
   next to them.
 - **Lockboxes**: with *Scroll of Khadgar's Unlocking* you open lockboxes up to level 125 through the trade window.
@@ -208,6 +209,9 @@ When a trade opens with a player in the queue:
   already getting;
 - when the trade completes, the tip is the gold you gained during the trade.
 
+A trade without a water/food request (a portal-only trade) gets the gift only when **Hand over supplies on a tip**
+is on in the Portal section; it is off by default, so such a trade stays empty.
+
 The tip is added to today's total and to the tip list. The player gets the `thanks` whisper ("Thank you for the 1g
 tip, Ali!").
 
@@ -265,7 +269,8 @@ and fills the trade window by itself.
 On the Portals tab: `[x] At least [0]g [50]s [0]c tip gets [1] stack of water + [1] stack of food as a gift`.
 The amount has a box each for gold, silver and copper: for 1 gold write 1 in the gold box, not 100 silver.
 The gift goes into the same trade window, so you only press Accept. A player who already gets water receives only
-the food, and the other way round.
+the food, and the other way round. This row is for water/food trades; a portal-only trade uses **Hand over supplies
+on a tip** in the Portal section instead (off by default).
 
 ### Stuck players (Scroll of Liminal Passage)
 *"Teleport to a party member. Both you and the target must be resting at an inn or city."*
@@ -447,6 +452,7 @@ All settings are saved per account in `PortalForeverDB`. The main defaults:
 | Stock to keep: water / food | 2 / 1 stacks | Portals |
 | Ask for the tip before the portal | off | Portals |
 | Trade portal customers for the tip | on | Portals |
+| Hand over supplies on a tip | off | Portals |
 | Big-tip gift | on, 50 silver, 1 water + 1 food | Portals |
 | Advert reminder | 5 min | Advert |
 | Portal links in the advert | on | Advert |

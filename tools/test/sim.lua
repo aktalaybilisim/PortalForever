@@ -911,3 +911,40 @@ do
 	db.chatTab = true
 	GetChatWindowInfo, FCF_OpenNewWindow = nil, nil
 end
+
+-- portalTipSupplies: a portal-only tip gets nothing unless the Portal toggle is on
+do
+	local unitName, targetMoney, addMessage = UnitName, GetTargetTradeMoney, DEFAULT_CHAT_FRAME.AddMessage
+	local said = {}
+	DEFAULT_CHAT_FRAME.AddMessage = function(self, m) said[#said + 1] = m; addMessage(self, m) end
+	GetTargetTradeMoney = function() return 5000 end
+	local autoInvite, bonusOn, portalSupplies = db.autoInvite, db.bonusOn, db.portalTipSupplies
+	db.autoInvite, db.bonusOn = false, true
+	bagItems = { 8079, 8079, 8079, 22895, 22895, 22895 }
+	local function run(name, ask)
+		Core.clear()
+		said = {}
+		UnitName = function(u) if u == "NPC" then return name end return unitName(u) end
+		Core.handleRequest(name, P.parse(ask, true, Core.knownDests()), "Whisper", true)
+		handlers.frame._OnEvent(nil, "TRADE_SHOW")
+		handlers.frame._OnEvent(nil, "TRADE_MONEY_CHANGED")
+		UnitName = unitName
+		return table.concat(said, "\n")
+	end
+	db.portalTipSupplies = false
+	local off = run("Portaloff", "port to og pls")
+	print("  portal-only tip, toggle off: " .. tostring(off:find("water/food") == nil))
+	if off:find("water/food") then error("portalTipSupplies: off must not add water/food") end
+	db.portalTipSupplies = true
+	local on = run("Portalonto", "port to og pls")
+	print("  portal-only tip, toggle on: " .. tostring(on:find("gift water/food") ~= nil))
+	if not on:find("gift water/food") then error("portalTipSupplies: on should hand over the gift") end
+	db.portalTipSupplies = false
+	local water = run("Watertrade", "water pls")
+	print("  water trade keeps the Water and food gift: " .. tostring(water:find("gift water/food") ~= nil))
+	if not water:find("gift water/food") then error("portalTipSupplies: a water trade should keep the big-tip gift") end
+	db.autoInvite, db.bonusOn, db.portalTipSupplies = autoInvite, bonusOn, portalSupplies
+	GetTargetTradeMoney, DEFAULT_CHAT_FRAME.AddMessage, UnitName = targetMoney, addMessage, unitName
+	bagItems = nil
+	Core.clear()
+end

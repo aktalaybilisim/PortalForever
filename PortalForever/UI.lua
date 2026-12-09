@@ -1502,16 +1502,25 @@ local function buildPortalsPage(p)
 	check(p, L("Portal açılınca grup sohbetine yaz:", "On portal, say in group chat:"), 0, -150, "partyAnnounce")
 	check(p, L("Portal müşterisine tip için trade aç", "Open a tip trade after the portal"), 300, -150, "tipTrade")
 	edit(p, 600, 30, -176, function() return db.msg.portalUp end, function(v) db.msg.portalUp = v end)
-	check(p, L("Portaldan önce tip iste", "Ask for a tip before the portal"), 0, -200, "tipFirst")
-	check(p, L("İşi biten müşteriyi gruptan çıkar", "Kick served customers from group"), 300, -200, "autoKick")
+	local portalSupplies = check(p, L("Tip gelince su/yemek ver", "Hand over supplies on a tip"), 0, -200, "portalTipSupplies")
+	portalSupplies:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(ns.T(L("Tip gelince su/yemek ver", "Hand over supplies on a tip")))
+		GameTooltip:AddLine(ns.T(L("Sadece portal isteyen müşteri aşağıdaki büyük tip miktarı kadar verirse su/yemek verilir. Kapalıyken böyle bir trade'e hiçbir şey eklenmez; su/yemek isteyen trade'lerdeki büyük tip hediyesi ayrıdır.",
+			"A portal-only customer (or any trade without a water/food request) gets water/food when they tip at least the big-tip amount below. Off: such a trade gets nothing; the big-tip gift for water/food trades is separate.")), 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	portalSupplies:SetScript("OnLeave", hideTip)
+	check(p, L("Portaldan önce tip iste", "Ask for a tip before the portal"), 300, -200, "tipFirst")
+	check(p, L("İşi biten müşteriyi gruptan çıkar", "Kick served customers from group"), 0, -224, "autoKick")
 
-	label(p, L("Su ve yemek", "Water and food"), 0, -238, F_HEAD)
-	numberSetting(p, L("Müşteri başına su (stack)", "Water per customer (stacks)"), "waterStacks", 0, -260, 1, 6, 200)
-	numberSetting(p, L("Müşteri başına yemek (stack)", "Food per customer (stacks)"), "foodStacks", 0, -286, 0, 6, 200)
-	numberSetting(p, L("Hazırda tut: su (stack)", "Keep ready: water (stacks)"), "keepWater", 320, -260, 0, 20, 200)
-	numberSetting(p, L("Hazırda tut: yemek (stack)", "Keep ready: food (stacks)"), "keepFood", 320, -286, 0, 20, 200)
+	label(p, L("Su ve yemek", "Water and food"), 0, -248, F_HEAD)
+	numberSetting(p, L("Müşteri başına su (stack)", "Water per customer (stacks)"), "waterStacks", 0, -270, 1, 6, 200)
+	numberSetting(p, L("Müşteri başına yemek (stack)", "Food per customer (stacks)"), "foodStacks", 0, -296, 0, 6, 200)
+	numberSetting(p, L("Hazırda tut: su (stack)", "Keep ready: water (stacks)"), "keepWater", 320, -270, 0, 20, 200)
+	numberSetting(p, L("Hazırda tut: yemek (stack)", "Keep ready: food (stacks)"), "keepFood", 320, -296, 0, 20, 200)
 	-- (no "open trade by itself": the client allows a trade only from a click; the one-key button offers it)
-	check(p, L("Su/yemeği trade penceresine kendisi koysun", "Put water/food in the trade window by itself"), 0, -316, "autoFillTrade")
+	check(p, L("Su/yemeği trade penceresine kendisi koysun", "Put water/food in the trade window by itself"), 0, -326, "autoFillTrade")
 
 	-- gift for a big tip: [x] En az [50] gümüş tip koyana [1] stack su + [1] stack yemek hediye
 	local function num(key, min, max)
@@ -1520,28 +1529,28 @@ local function buildPortalsPage(p)
 			if n then db[key] = math.max(min, math.min(max, math.floor(n))) end
 		end
 	end
-	local bonus = check(p, "", 0, -346, "bonusOn")
+	local bonus = check(p, "", 0, -356, "bonusOn")
 	bonus:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(ns.T(L("Hediye su ve yemek", "Gift water and food")))
-		GameTooltip:AddLine(ns.T(L("Trade'e bu kadar ya da daha fazla para koyan oyuncuya, almadığı su ve yemek aynı pencereye eklenir. Sen sadece kabul edersin.",
-			"A player who puts this much money or more in the trade gets the water and food they did not take added to the same window. You only accept.")), 1, 1, 1, true)
+		GameTooltip:AddLine(ns.T(L("Su/yemek trade'inde bu kadar ya da daha fazla para koyan oyuncuya, almadığı su ve yemek aynı pencereye eklenir. Sen sadece kabul edersin.",
+			"In a water/food trade, a player who puts this much money or more gets the water and food they did not take added to the same window. You only accept.")), 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	bonus:SetScript("OnLeave", hideTip)
 	local function box(w, x, key, min, max)
 		local get, set = num(key, min, max)
-		edit(p, w, x, -346, get, set, true)
+		edit(p, w, x, -356, get, set, true)
 	end
 	-- the smallest tip in gold, silver and copper, kept as copper (bonusMinCopper)
-	label(p, L("En az", "Min"), 28, -349)
+	label(p, L("En az", "Min"), 28, -359)
 	local COIN = { 10000, 100, 1 }
 	local COIN_MAX = { 9999, 99, 99 }
 	local COIN_ICON = { "Interface\\MoneyFrame\\UI-GoldIcon", "Interface\\MoneyFrame\\UI-SilverIcon", "Interface\\MoneyFrame\\UI-CopperIcon" }
 	local cx = 68
 	for i = 1, 3 do
 		local w = i == 1 and 34 or 26
-		edit(p, w, cx, -346, function()
+		edit(p, w, cx, -356, function()
 			local total = tonumber(db.bonusMinCopper) or 0
 			return math.floor(total / COIN[i]) % (i == 1 and 1000000 or 100)
 		end, function(v)
@@ -1550,14 +1559,14 @@ local function buildPortalsPage(p)
 			local old = math.floor(total / COIN[i]) % (i == 1 and 1000000 or 100)
 			db.bonusMinCopper = math.max(1, total + (n - old) * COIN[i])
 		end, true)
-		label(p, "|T" .. COIN_ICON[i] .. ":13:13|t", cx + w + 3, -349)
+		label(p, "|T" .. COIN_ICON[i] .. ":13:13|t", cx + w + 3, -359)
 		cx = cx + w + 22
 	end
-	label(p, L("tip koyana", "tip gets"), cx, -349)
+	label(p, L("tip koyana", "tip gets"), cx, -359)
 	box(30, cx + 66, "bonusWater", 0, 6)
-	label(p, L("stack su +", "water +"), cx + 102, -349)
+	label(p, L("stack su +", "water +"), cx + 102, -359)
 	box(30, cx + 168, "bonusFood", 0, 6)
-	label(p, L("stack yemek hediye", "food stacks as a gift"), cx + 204, -349)
+	label(p, L("stack yemek hediye", "food stacks as a gift"), cx + 204, -359)
 end
 
 local function refreshPortals()
