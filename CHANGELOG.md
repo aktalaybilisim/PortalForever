@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.7
 
 - **Call customers to an open portal:** while your portal stands, the horn on the bar (or a click on the countdown)
   sends a new advert, "Portal to Undercity is open for 42 more sec! Want in? /w me 'inv Undercity'": left click to
