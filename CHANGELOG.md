@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Hand over supplies on a tip** (Portal section, off by default): a portal-only customer who tips at least the
+  big-tip amount below gets water/food only when this is on. Water/food trades keep the existing big-tip gift row
+  in the Water and food section.
+
 ## 0.5.6
 
 - **Works with Chattynator:** Chattynator hides the game's chat windows and shows the chat in its own, so the Portal

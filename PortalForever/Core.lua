@@ -1593,13 +1593,21 @@ function Core.fillTrade()
 	end
 end
 
--- A tip of at least db.bonusMinCopper: water and food stacks as a gift, for the kinds the player is not getting yet.
+-- A tip of at least db.bonusMinCopper hands over water/food. A water/food trade uses the Water and food gift
+-- checkbox; anything without a supply request (a portal-only trade) needs "Hand over supplies on a tip" in the
+-- Portal section.
 local function giveBonus(t)
-	if t.bonusGiven or not (db.enabled and db.bonusOn) then return end
+	if t.bonusGiven or not db.enabled then return end
+	local e = t.entry
+	if e and (e.water or e.food) then
+		if not db.bonusOn then return end
+	elseif not db.portalTipSupplies then
+		return
+	end
 	local min = tonumber(db.bonusMinCopper) or 0
 	if min <= 0 or (t.money or 0) < min then return end
 	t.bonusGiven = true
-	local level = (t.entry and Core.levelOf(t.entry)) or Core.levelOf(nil, "NPC")
+	local level = (e and Core.levelOf(e)) or Core.levelOf(nil, "NPC")
 	local kinds = {}
 	-- no water for a class that uses no mana
 	if not t.plannedWater and (t.water or 0) == 0 and Core.usesMana("NPC") ~= false then
@@ -1610,7 +1618,7 @@ local function giveBonus(t)
 	end
 	if #kinds == 0 then return end
 	local n = placeInTrade(t, kinds)
-	local who = (t.entry and t.entry.short) or t.name or "?"
+	local who = (e and e.short) or t.name or "?"
 	if n > 0 then
 		Print(string.format(L("%s %s tip koydu: hediye su/yemek trade'e ekleniyor.", "%s put in a %s tip: adding gift water/food to the trade."),
 			tostring(who), Core.money(t.money)))

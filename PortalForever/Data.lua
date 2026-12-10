@@ -137,6 +137,7 @@ ns.DEFAULTS = {
 	tipFirst = false,       -- arm the portal only after the player traded a tip
 	autoTrade = true,       -- unused since 0.3.1: the client allows a trade only from a click, the one-key button offers it
 	tipTrade = true,        -- the button offers portal customers a trade for the tip (before the portal with tipFirst, after it otherwise)
+	portalTipSupplies = false, -- hand water/food to a portal-only customer on a big tip
 	autoFillTrade = true,   -- put the water/food stacks into the trade window
 	waterStacks = 2,        -- stacks given when the player does not say how many
 	foodStacks = 1,

@@ -62,6 +62,8 @@ Sürüm 0.5.6. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
   penceresini açar.
 - **Tip takibi.** Bugün, bu oturum ve toplam kazanç; son 14 gün; isimleriyle son tipler.
 - **Büyük tipe hediye.** Trade'e en az 50 gümüş koyana aynı pencereye 1 stack su ve 1 stack yemek eklenir.
+  Su/yemek trade'i Su ve yemek bölümündeki satırı kullanır; sadece portal trade'i Portal bölümündeki
+  **Tip gelince su/yemek ver** ile çalışır (varsayılan kapalı).
 - **Su sadece mana kullananlara.** Savaşçı ve haydut su yerine yemek alır.
 - **Mahsur oyuncular.** *Scroll of Liminal Passage* ile hearthstone'u olmayan oyuncunun yanına gidip portalı orada
   açarsınız.
@@ -208,6 +210,9 @@ Sıradaki bir oyuncuyla trade açılınca:
 - oyuncu **50 gümüş ya da daha fazla** koyarsa, zaten almadığı şeyler için hediye (1 su + 1 yemek stack'i) eklenir;
 - trade tamamlanınca tip, trade sırasında kazandığınız para olarak hesaplanır.
 
+Su/yemek istemeyen bir trade (sadece portal) hediyeyi sadece Portal bölümündeki **Tip gelince su/yemek ver**
+açıkken alır; varsayılan kapalıdır, böyle bir trade boş kalır.
+
 Tip bugünün toplamına ve tip listesine eklenir. Oyuncu `thanks` fısıltısını alır ("Thank you for the 1g tip,
 Ali!").
 
@@ -264,7 +269,8 @@ penceresini kendisi doldurur.
 Portallar sekmesinde: `[x] En az [0]a [50]g [0]b tip koyana [1] stack su + [1] stack yemek hediye`.
 Miktarın altın, gümüş ve bakır için ayrı kutusu var: 1 altın için 100 gümüş değil, altın kutusuna 1 yazın.
 Hediye aynı trade penceresine konur, siz sadece kabul edersiniz. Zaten su alan oyuncu sadece yemeği alır, yemek
-alan da sadece suyu.
+alan da sadece suyu. Bu satır su/yemek trade'leri içindir; sadece portal trade'i bunun yerine Portal bölümündeki
+**Tip gelince su/yemek ver** ayarını kullanır (varsayılan kapalı).
 
 ### Mahsur oyuncular (Scroll of Liminal Passage)
 *"Teleport to a party member. Both you and the target must be resting at an inn or city."*
@@ -441,6 +447,7 @@ Bütün ayarlar hesap bazında `PortalForeverDB` içinde saklanır. Başlıca va
 | Hazır tutulacak stok: su / yemek | 2 / 1 stack | Portallar |
 | Portaldan önce tip iste | kapalı | Portallar |
 | Portal müşterisine tip için trade aç | açık | Portallar |
+| Tip gelince su/yemek ver | kapalı | Portallar |
 | Büyük tipe hediye | açık, 50 gümüş, 1 su + 1 yemek | Portallar |
 | Reklam hatırlatma | 5 dk | Reklam |
 | Reklamda portal linkleri | açık | Reklam |
