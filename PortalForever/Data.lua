@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.5.6"
+ns.VERSION = "0.5.7"
 
 -- The game's fonts (Friz Quadrata in tooltips and buttons) have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text
 -- the addon shows goes through ns.T, which writes them as s, g, i (ç, ö, ü are in the fonts and stay).
@@ -165,7 +165,8 @@ ns.DEFAULTS = {
 	listenOther = true,     -- Services, LookingForGroup, World and similar channels
 	listenSay = true,       -- /say and /yell
 	listenWhisper = true,
-	adChannel = "trade",    -- say, yell, or (part of) a channel name: "trade", "services - city", ...
+	adChannel = "trade",    -- say, yell, or the channel from Core.channelOptions(): "zone:<n>", or a channel's name
+	zoneKinds = {},         -- zoneChannelID -> "general"/"trade"/"other": pins a number the client numbers oddly (/pf zone)
 	adLinks = true,         -- {dests} in the advert as clickable portal spell links
 	adRemind = 5,           -- minutes after the last advert before the advert button asks for a new one (0 = never)
 	price = "Free, tips welcome", -- shown in messages as {price}

@@ -1,6 +1,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local P = ns.Parser
+local CH = ns.Channels
 
 -- The service: chat watch, customer queue, invites, whispers, trades, tips and the next action of the big button.
 local Core = {}
@@ -1971,25 +1972,14 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Advert (only from a click or a typed command: the game sends public lines only then)
 
-local function channelId(word)
-	if not GetChannelName then return nil end
-	word = tostring(word or ""):lower()
-	for i = 1, 20 do
-		local id, name = GetChannelName(i)
-		if type(id) == "number" and id > 0 and type(name) == "string" and name:lower():find(word, 1, true) then return id end
-	end
-	return nil
-end
-
 -- The chat channels we are in, for the advert's channel list: { { label, value } }, Say and Yell first.
+-- A zone channel is saved as "zone:<number>" (its type, not its name), so the setting keeps meaning the same channel
+-- in another city and in another language; a player-made channel is saved by the name this client shows.
 function Core.channelOptions()
 	local out = { { label = "Say", value = "say" }, { label = "Yell", value = "yell" } }
-	if not GetChannelName then return out end
-	for i = 1, 20 do
-		local id, name = GetChannelName(i)
-		if type(id) == "number" and id > 0 and type(name) == "string" and name ~= "" and not name:lower():find("magetaxi", 1, true) then
-			out[#out + 1] = { label = id .. ". " .. name, value = name:lower() }
-		end
+	for _, rec in ipairs(CH.list()) do
+		out[#out + 1] = { label = rec.name,
+			value = (type(rec.zone) == "number" and rec.zone > 0) and ("zone:" .. rec.zone) or rec.name }
 	end
 	return out
 end
@@ -2053,9 +2043,10 @@ function Core.advertise(remote, kind)
 	if ch == "say" or ch == "yell" then
 		ok = sendNow(text, ch:upper())
 	else
-		local id = channelId(ch)
+		-- the number is read fresh: it moves when a channel is joined or left (Channels.lua)
+		local id = CH.resolve(ch)
 		if not id then
-			Print(L("Kanal bulunamadı: ", "Channel not found: ") .. ch
+			Print(L("Kanal bulunamadı: ", "Channel not found: ") .. CH.label(ch)
 				.. L(" (şehirde misin? Ayarlardan kanalı değiştirebilirsin).", " (are you in a city? You can change the channel in Settings)."))
 			return
 		end
@@ -2074,16 +2065,9 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Chat in
 
-local function channelKind(name)
-	name = tostring(name or ""):lower()
-	if name:find("magetaxi", 1, true) then return nil end
-	if name:find("trade", 1, true) then return "trade" end
-	if name:find("general", 1, true) then return "general" end
-	if name:find("services", 1, true) or name:find("lookingforgroup", 1, true) or name:find("looking for group", 1, true)
-		or name:find("world", 1, true) or name:find("lfg", 1, true) then return "other" end
-	return nil
-end
-
+-- Which channel a public line came from is decided by the number the client puts into the event, not by the channel's
+-- name: the name is the one thing that differs per language, and the old English match ("general", "trade") is why
+-- nothing was heard on a client that is not English. Channels.lua holds that table.
 function Core.inCity()
 	if C_Map and C_Map.GetBestMapForUnit then
 		local ok, id = pcall(C_Map.GetBestMapForUnit, "player")
@@ -2548,16 +2532,30 @@ local function start()
 	stats()
 
 	DROP_PATTERNS = {}
+	-- chat channels: the numbers this client uses for General and Trade, learned now and logged, so a build that
+	-- numbers them another way is visible in /pf log before anything is listened to
+	CH.setDB(db)
+	CH.rebuild()
+	CH.migrate()
+	for _, line in ipairs(CH.describe()) do log(L("Kanal: ", "Channel: ") .. line) end
 	for _, g in ipairs({ "ERR_DECLINE_GROUP_S", "ERR_ALREADY_IN_GROUP_S", "ERR_BAD_PLAYER_NAME_S", "ERR_INVITE_PLAYER_REFUSED_S" }) do
 		local p = systemPattern(_G[g])
 		if p then DROP_PATTERNS[#DROP_PATTERNS + 1] = { pattern = p, keep = g == "ERR_ALREADY_IN_GROUP_S" } end
 	end
 
-	on("CHAT_MSG_CHANNEL", function(text, sender, _, channelName, _, _, _, _, baseName)
-		local kind = channelKind((baseName and baseName ~= "") and baseName or channelName)
-		if kind == "trade" and db.listenTrade then onPublic(text, sender, "Trade")
-		elseif kind == "general" and db.listenGeneral then onPublic(text, sender, "General")
-		elseif kind == "other" and db.listenOther then onPublic(text, sender, tostring(baseName or channelName))
+	-- The channel is recognised by the number the client puts into the event (argument 7), never by its name: that is
+	-- the one thing which changes with the language (Channels.lua). A player-made channel has no number; there the name
+	-- this client shows is matched against a short list, and only the setting decides whether it is read at all.
+	on("CHAT_MSG_CHANNEL", function(text, sender, _, channelName, _, _, zoneChannelID, _, baseName)
+		local name = (type(baseName) == "string" and baseName ~= "") and baseName
+			or (type(channelName) == "string" and channelName or "")
+		local kind = CH.kindOf(zoneChannelID, name)
+		if kind == "trade" then
+			if db.listenTrade then onPublic(text, sender, "Trade") end
+		elseif kind == "general" then
+			if db.listenGeneral then onPublic(text, sender, "General") end
+		elseif kind == "other" then
+			if db.listenOther then onPublic(text, sender, name ~= "" and name or "CHANNEL") end
 		end
 	end)
 	on("CHAT_MSG_SAY", function(text, sender) if db.listenSay then onPublic(text, sender, "Say") end end)
@@ -2685,7 +2683,13 @@ local function start()
 	-- Reagent Economy stops working after a death (until a relog): look again once alive
 	on("PLAYER_ALIVE", function() Core.checkRunes(); changed() end)
 	on("PLAYER_UNGHOST", function() Core.checkRunes(); changed() end)
-	on("ZONE_CHANGED_NEW_AREA", changed)
+	-- a new zone can join or drop channels (the numbering moves with it): the table is rebuilt, and an advert target
+	-- saved as a name from before 0.5.7 gets its chance to become zone:<n>
+	on("ZONE_CHANGED_NEW_AREA", function()
+		CH.rebuild()
+		CH.migrate()
+		changed()
+	end)
 	on("PLAYER_UPDATE_RESTING", changed)
 	on("PLAYER_REGEN_ENABLED", changed)
 
@@ -2759,6 +2763,8 @@ local function helpLines()
 			"/pf harf  turn the Turkish letters ş ğ ı on/off (leave off if you see boxes)"),
 		L("/pf lang en | tr  arayüz dili (İngilizce / Türkçe), yeniden yüklemeyi sorar", "/pf lang en | tr  interface language (English / Turkish), asks to reload"),
 		L("/pf test <mesaj>  bir mesajın nasıl algılanacağını dene", "/pf test <message>  try how a message is understood"),
+		L("/pf channels  kanalların numaraları ve her birinin türü (hangi kanal dinleniyor)", "/pf channels  the numbers of your channels and the kind of each (what is being read)"),
+		L("/pf zone <numara> <general|trade|other>  bir kanal numarasını sabitle", "/pf zone <number> <general|trade|other>  pin a channel number"),
 		L("/pf log [sayı | clear]  addonun son yaptıkları (davet, trade, tuş...); oyun bir işlemi engellerse buraya bak",
 			"/pf log [count | clear]  what the addon did last (invite, trade, key...); look here when the game blocks a call"),
 		L("Tek tuş: Esc > Key Bindings > Portal Forever, ya da makro: /click PortalForeverActionButton",
@@ -2894,6 +2900,31 @@ SlashCmdList.PORTALFOREVER = function(input)
 			Print(L("Arayüz dili: ", "Interface language: ") .. ((db.lang == "tr") and L("Türkçe", "Turkish") or L("İngilizce", "English"))
 				.. L(". Değiştirmek için: /pf lang en | tr", ". To change it: /pf lang en | tr"))
 		end
+	elseif cmd == "channels" then
+		-- what the client says about the channels we are in: the number each line carries and the kind we give it
+		CH.rebuild()
+		local zones = {}
+		for zone in pairs(CH.kindByZone) do zones[#zones + 1] = zone end
+		table.sort(zones)
+		for _, zone in ipairs(zones) do
+			Print(string.format("  zone %d = %s", zone, CH.kindByZone[zone]))
+		end
+		local list = CH.describe()
+		if #list == 0 then Print(L("  kanal yok", "  no channels")) end
+		for _, line in ipairs(list) do Print("  " .. line) end
+	elseif cmd == "zone" and rest ~= "" then
+		-- pin a number by hand when a client numbers its channels another way than /1 General, /2 Trade
+		local n, kind = rest:match("^%s*(%d+)%s*(%S*)%s*$")
+		n, kind = tonumber(n), tostring(kind or ""):lower()
+		if not n or not (CH.KINDS[kind] or kind == "other") then
+			Print(L("Kullanım: /pf zone <numara> <general|trade|other>", "Usage: /pf zone <number> <general|trade|other>"))
+			return
+		end
+		db.zoneKinds = db.zoneKinds or {}
+		db.zoneKinds[n] = kind
+		CH.rebuild()
+		Print(string.format("zone %d = %s", n, kind))
+		changed()
 	elseif cmd == "clear" then
 		Core.clear()
 		Print(L("Sıra temizlendi.", "Queue cleared."))

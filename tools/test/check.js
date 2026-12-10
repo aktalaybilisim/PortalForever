@@ -7,7 +7,7 @@ const { lua, lauxlib, lualib, to_luastring } = fengari;
 
 const dir = process.argv[2];
 let failed = false;
-for (const f of ["Data.lua", "Parser.lua", "Core.lua", "UI.lua"]) {
+for (const f of ["Data.lua", "Parser.lua", "Channels.lua", "Core.lua", "UI.lua"]) {
 	const src = fs.readFileSync(path.join(dir, f), "latin1"); // raw bytes, as the game's Lua 5.1 reads them
 	try {
 		luaparse.parse(src, { luaVersion: "5.1", encodingMode: "pseudo-latin1" });

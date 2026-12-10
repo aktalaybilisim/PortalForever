@@ -549,7 +549,7 @@ end
 local function adTooltip(self)
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
 	tipLine(L("Reklam yap", "Advertise"))
-	tipLine(L("Kanal: ", "Channel: ") .. tostring(db.adChannel or "trade"), 1, 1, 1)
+	tipLine(L("Kanal: ", "Channel: ") .. (ns.Channels and ns.Channels.label(db.adChannel or "trade") or tostring(db.adChannel or "trade")), 1, 1, 1)
 	tipLine(L("Sol tık: reklamı kanala gönder   Sağ tık: bağır (yell)", "Left click: send the advert to the channel   Right click: yell it"), 1, 1, 1)
 	tipLine(L("Shift ile: mahsur oyuncu reklamı (sol kanal, sağ bağır)", "With Shift: the stuck player advert (left channel, right yell)"), 0.8, 0.8, 0.8)
 	local ago = Core.lastAdAgo()

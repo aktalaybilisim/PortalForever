@@ -118,15 +118,59 @@ GetMoney = function() return 0 end
 GetRealZoneText = function() return "Undercity" end
 SlashCmdList = {}
 
+-- The channels we are in, as the client reports them: GetChannelName gives the number to send to, and the client's
+-- channel info gives zoneChannelID (1 General, 2 Trade, 22 LocalDefense, 46 Trade (Local), 0 a player-made channel).
+local joinedChannels = {
+	{ id = 1, name = "General - Undercity", zone = 1 },
+	{ id = 2, name = "Trade - Undercity", zone = 2 },
+	{ id = 3, name = "LocalDefense - Undercity", zone = 22 },
+	{ id = 5, name = "ForeverItemFinder", zone = 0 },
+}
+GetChannelName = function(i)
+	local c = joinedChannels[i]
+	if not c then return 0 end
+	return c.id, c.name
+end
+C_ChatInfo = {
+	GetChannelInfoFromIdentifier = function(name)
+		for _, c in ipairs(joinedChannels) do if c.name == name then return { zoneChannelID = c.zone } end end
+	end,
+}
+
 local ns = {}
 assert(loadfile(dir .. "/Data.lua"))("PortalForever", ns)
 assert(loadfile(dir .. "/Parser.lua"))("PortalForever", ns)
+assert(loadfile(dir .. "/Channels.lua"))("PortalForever", ns)
 assert(loadfile(dir .. "/Core.lua"))("PortalForever", ns)
 assert(loadfile(dir .. "/UI.lua"))("PortalForever", ns)
 local Core = ns.Core
 handlers.frame._OnEvent(nil, "PLAYER_LOGIN")
 local db = Core.db()
 db.enabled = true
+
+-- A public line is taken by the number the client puts into the event, not by the channel's name: a Russian or
+-- Turkish client calls its channels "Общий: Штормград" / "Genel: Orgrimmar", and matching the English words
+-- "general"/"trade" never fires there.
+do
+	Core.clear()
+	handlers.frame._OnEvent(nil, "CHAT_MSG_CHANNEL", "wtb portal to org", "Ali", "", "Торговля: Штормград", "", "", 2, 2, "Торговля")
+	print("  trade channel with a Russian name: " .. #Core.queue)
+	if #Core.queue ~= 1 then error("channels: a line from the trade channel should be taken by its number") end
+	Core.clear()
+	handlers.frame._OnEvent(nil, "CHAT_MSG_CHANNEL", "wtb portal to org", "Ali", "", "ForeverItemFinder", "", "", 0, 5, "ForeverItemFinder")
+	if #Core.queue ~= 0 then error("channels: a player-made channel should not be read") end
+	Core.clear()
+	-- a zone channel is stored by its number: the advert keeps going there in another city, without the name
+	joinedChannels[#joinedChannels + 1] = { id = 4, name = "Trade (Local) - Stormwind", zone = 46 }
+	db.adChannel = "zone:46"
+	sent = {}
+	clock = clock + 120
+	Core.advertise()
+	print("  advert to zone:46: " .. tostring(sent[1] and sent[1]:sub(1, 24)))
+	if not (sent[1] and sent[1]:match("^CHANNEL 4")) then error("channels: a zone target should resolve to the channel number") end
+	joinedChannels[#joinedChannels] = nil
+	db.adChannel = "trade"
+end
 
 local function show(label)
 	local okUI, err = pcall(ns.UI.applyAction)
@@ -620,7 +664,7 @@ do
 	handlers.frame._OnEvent(nil, "CHAT_MSG_SYSTEM", SECRET)
 	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", SECRET, SECRET)
 	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER_INFORM", "hi", SECRET)
-	handlers.frame._OnEvent(nil, "CHAT_MSG_CHANNEL", SECRET, "Ali", "", "2. Trade - City", "", "", 0, 2, "Trade")
+	handlers.frame._OnEvent(nil, "CHAT_MSG_CHANNEL", SECRET, "Ali", "", "Trade - City", "", "", 2, 2, "Trade")
 	DEFAULT_CHAT_FRAME.AddMessage = add
 	issecretvalue = before
 	print("  secret chat: errors=" .. errors)
