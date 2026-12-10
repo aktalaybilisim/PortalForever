@@ -912,6 +912,33 @@ do
 	end
 	Core.portalAdvertise("yell")
 	if #sent ~= before + 1 then error("portal ad: a second one within 10 s should wait") end
+	-- the direction: a chat channel is read in every capital, so the line says where the portal starts
+	-- ("UC 2 Thunder Bluff"); a yelled line is heard only here and reads "to Thunder Bluff"
+	if not yelled:find("Portal to Thunder Bluff is open", 1, true) then error("portal ad: a yell carries no direction") end
+	clock = clock + 11
+	local channelName = GetChannelName
+	GetChannelName = function(i) if i == 2 then return 2, "Trade (Services) - City" end return 0, nil end
+	Core.portalAdvertise()
+	GetChannelName = channelName
+	local inChannel = sent[#sent] or ""
+	print("  open portal, channel: " .. inChannel)
+	if #sent ~= before + 2 or not inChannel:find("^CHANNEL") or not inChannel:find("Portal UC 2 Thunder Bluff is open for 49", 1, true) then
+		error("portal ad: the channel line should read UC 2 Thunder Bluff")
+	end
+	do
+		local channel, yell, links = Core.adText(), Core.adText(false, "yell"), db.adLinks
+		db.adLinks = false
+		local plain, plainYell = Core.adText(), Core.adText(false, "yell")
+		local before2 = db.adChannel
+		db.adChannel = "say"
+		local said = Core.adText()
+		db.adChannel, db.adLinks = before2, links
+		print("  advert, channel: " .. channel:sub(1, 60) .. " | plain: " .. plain:sub(1, 40) .. " | yell: " .. plainYell:sub(1, 40))
+		if not channel:find("UC 2 ", 1, true) then error("advert: the channel line should start the cities with UC 2") end
+		if not plain:find("portals UC 2 ", 1, true) then error("advert: the plain channel line should read portals UC 2 ...") end
+		if yell:find(" 2 ", 1, true) or not plainYell:find("portals to ", 1, true) then error("advert: a yell carries no direction") end
+		if said:find(" 2 ", 1, true) then error("advert: the say channel carries no direction") end
+	end
 	clock = clock + 61
 	if Core.openPortal() then error("portal ad: the portal should be closed after 60 s") end
 	Core.clear()

@@ -627,6 +627,8 @@ function Core.fill(template, e, extra)
 		lockbox = Core.lockboxOn() and string.format(" + lockbox opening (up to %d)", tonumber(db.lockboxSkill) or 125) or "",
 		gold = extra and extra.gold or "",
 		secs = extra and extra.secs or "",
+		-- "UC 2 Orgrimmar" in a chat channel (Core.adFrom), "to Orgrimmar" anywhere else
+		route = extra and extra.route or ("to " .. (e and e.dest and ns.DEST[e.dest] and ns.DEST[e.dest].name or "your city")),
 		pin = extra and extra.pin or "",
 		mark = (db.selfMark and string.format(" - look for the %s over my head!", ns.MARKS_EN[Core.markIcon()])) or "",
 	}
@@ -1791,10 +1793,21 @@ local function spellLink(id)
 	return nil
 end
 
+-- "UC 2 " for a line that goes to a chat channel: Trade chat is shared by the capitals, so the reader has to know
+-- where the portal starts ("UC 2 Orgrimmar"). Say and yell are heard only around us and carry no direction:
+-- there, and outside a city we know, it is "". kind = "yell" for a yelled line.
+function Core.adFrom(kind)
+	local ch = kind == "yell" and "yell" or (db.adChannel or "trade")
+	if ch == "say" or ch == "yell" then return "" end
+	local here = Core.currentCity()
+	local d = here and ns.DEST[here]
+	return d and (d.short .. " 2 ") or ""
+end
+
 -- The advert as it will be sent: {dests} as portal links when that is on and the line still fits in 255 characters.
 -- Returns the text and its length as the game counts it (a link counts in full).
 -- remote = the advert for stuck players: every known portal, written as city names (the template reads "a portal to").
-function Core.adText(remote)
+function Core.adText(remote, kind)
 	local template = remote and db.msg.remoteAd or db.msg.ad
 	if remote then
 		local s = Core.fill(template, nil, { dests = Core.destList(true, true) })
@@ -1802,8 +1815,10 @@ function Core.adText(remote)
 		return s, #s
 	end
 	-- the links already read "Portal: ...", so the plain form carries the word itself
-	local plain = Core.fill(template, nil, { dests = "portals to " .. Core.destList(true) })
-	if #plain > 255 then plain = Core.fill(template, nil, { dests = "portals to " .. Core.destList() }) end
+	local from = Core.adFrom(kind)
+	local word = from ~= "" and ("portals " .. from) or "portals to "
+	local plain = Core.fill(template, nil, { dests = word .. Core.destList(true) })
+	if #plain > 255 then plain = Core.fill(template, nil, { dests = word .. Core.destList() }) end
 	if db.adLinks then
 		local links = {}
 		for _, code in ipairs(Core.offerDests()) do
@@ -1811,7 +1826,7 @@ function Core.adText(remote)
 			if link then links[#links + 1] = link end
 		end
 		if #links > 0 then
-			local linked = Core.fill(template, nil, { dests = table.concat(links, " ") })
+			local linked = Core.fill(template, nil, { dests = from .. table.concat(links, " ") })
 			if #linked <= 255 then return linked, #linked end
 		end
 	end
@@ -1831,7 +1846,7 @@ function Core.advertise(remote, kind)
 			"Out of Rune of Portals: advert not sent (it sells portals). Buy runes or turn Portal off in Settings.") .. "|r")
 		return
 	end
-	local text = Core.adText(remote)
+	local text = Core.adText(remote, kind)
 	if #text > 255 then
 		Print(L("Reklam 255 karakterden uzun, Reklam sekmesinden kısalt.", "The advert is longer than 255 characters, shorten it on the Advert tab."))
 		return
@@ -1872,7 +1887,9 @@ function Core.portalAdvertise(kind)
 		Print(string.format(L("Tekrar göndermek için %d sn bekle.", "Wait %d s before sending it again."), 10 - math.floor(now() - lastPortalAd)))
 		return
 	end
-	local text = Core.fill(template, { dest = code }, { secs = tostring(left) })
+	local from = Core.adFrom(kind)
+	local text = Core.fill(template, { dest = code },
+		{ secs = tostring(left), route = from ~= "" and (from .. ns.DEST[code].name) or nil })
 	if #text > 255 then
 		Print(L("Açık portal reklamı 255 karakterden uzun, Reklam sekmesinden kısalt.", "The open-portal advert is longer than 255 characters, shorten it on the Advert tab."))
 		return
@@ -2368,7 +2385,7 @@ local function start()
 	for _, old in ipairs(ns.OLD_DEFAULTS.price) do
 		if db.price == old then db.price = ns.DEFAULTS.price end
 	end
-	for _, key in ipairs({ "invite", "whereTo" }) do
+	for _, key in ipairs({ "invite", "whereTo", "portalAd" }) do
 		for _, old in ipairs(ns.OLD_DEFAULTS[key] or {}) do
 			if db.msg[key] == old then db.msg[key] = ns.DEFAULTS.msg[key] end
 		end

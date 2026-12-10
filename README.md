@@ -399,6 +399,9 @@ their own. Instead the addon does the following:
 
 - builds the text: `{dests}` becomes clickable portal links, or "portals to Orgrimmar / Thunder Bluff" when the
   links would not fit in 255 characters;
+- says where the portal starts when the advert goes to a chat channel, as Trade chat is read in every capital:
+  "UC 2 [Portal: Orgrimmar]", "portals UC 2 Orgrimmar / Thunder Bluff", "Portal UC 2 Orgrimmar is open for 42 more
+  sec!". A said or yelled advert is heard only around you and carries no direction;
 - leaves out the city you are standing in (in Undercity it offers only Orgrimmar and Thunder Bluff);
 - adds "+ lockbox opening (up to 125)" when you sell lockboxes and carry the scroll;
 - counts down to the next advert (5 minutes by default) and turns the horn red when it is due;

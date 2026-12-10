@@ -390,6 +390,9 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 
 - metni hazırlar: `{dests}` tıklanabilir portal linklerine dönüşür; linkler 255 karaktere sığmazsa "portals to
   Orgrimmar / Thunder Bluff" yazılır;
+- reklam bir sohbet kanalına gidiyorsa portalın nereden açıldığını yazar, çünkü Trade kanalı bütün başkentlerde
+  okunur: "UC 2 [Portal: Orgrimmar]", "portals UC 2 Orgrimmar / Thunder Bluff", "Portal UC 2 Orgrimmar is open for
+  42 more sec!". Say ve yell ile giden reklam sadece çevrenizde duyulur, ona yön yazılmaz;
 - bulunduğunuz şehri çıkarır (Undercity'deyken sadece Orgrimmar ve Thunder Bluff önerilir);
 - kutu satıyorsanız ve scroll üzerinizdeyse "+ lockbox opening (up to 125)" ekler;
 - sonraki reklama geri sayar (varsayılan 5 dakika) ve zamanı gelince boruyu kırmızı yapar;

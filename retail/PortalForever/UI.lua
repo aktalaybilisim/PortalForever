@@ -1785,8 +1785,8 @@ local function buildAdvertPage(p)
 	portalAd:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		tipLine(L("Açık portal reklamı", "Open-portal advert"))
-		GameTooltip:AddLine(T(L("Portalın açıkken borazana ya da ekrandaki geri sayıma tıklayınca gider (sol tık kanala, sağ tık yell). {dest} portalın şehri, {secs} kalan saniye. Gelen oyuncu açık portala katılır, ikinci portal açılmaz.",
-			"Sent while your portal stands, by a click on the horn or the countdown on screen (left: the channel, right: yell). {dest} the portal's city, {secs} seconds left. Who comes joins the open portal, no second one is cast.")), 0.8, 0.8, 0.8, true)
+		GameTooltip:AddLine(T(L("Portalın açıkken borazana ya da ekrandaki geri sayıma tıklayınca gider (sol tık kanala, sağ tık yell). {dest} portalın şehri, {secs} kalan saniye, {route} portalın yönü (kanalda \"UC 2 Orgrimmar\", yell'de \"to Orgrimmar\"). Gelen oyuncu açık portala katılır, ikinci portal açılmaz.",
+			"Sent while your portal stands, by a click on the horn or the countdown on screen (left: the channel, right: yell). {dest} the portal's city, {secs} seconds left, {route} its direction (\"UC 2 Orgrimmar\" in the channel, \"to Orgrimmar\" when yelled). Who comes joins the open portal, no second one is cast.")), 0.8, 0.8, 0.8, true)
 		GameTooltip:Show()
 	end)
 	portalAd:SetScript("OnLeave", hideTip)

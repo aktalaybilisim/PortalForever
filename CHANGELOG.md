@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **The portal's direction in Trade chat:** Trade chat is read in every capital, so an advert sent to a chat channel
+  now says where the portal starts: "WTS UC 2 [Portal: Orgrimmar] [Portal: Thunder Bluff]" (or "portals UC 2
+  Orgrimmar / Thunder Bluff" when the links do not fit), and the open-portal advert reads "Portal UC 2 Orgrimmar
+  is open for 42 more sec!". Said or yelled adverts are heard only where you stand and stay as they were ("Portal
+  to Orgrimmar is open"). The open-portal text has a new `{route}` tag for this; a text you wrote yourself is kept
+  as it is. Asked by a player (both builds).
+
 ## 0.5.7
 
 - **Call customers to an open portal:** while your portal stands, the horn on the bar (or a click on the countdown)
