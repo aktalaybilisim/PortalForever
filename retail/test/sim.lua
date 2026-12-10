@@ -159,6 +159,7 @@ for _, s in ipairs(sent) do if s:find("here", 1, true) then print("  pin " .. s)
 for _, s in ipairs(sent) do print("  sent " .. s) end
 
 -- the mark rides along with the next click: a new group, no icon yet, a portal customer
+clock = clock + 120 -- the earlier Orgrimmar portal is closed (one that stands is joined, not cast again)
 IsInGroup = function() return false end
 Core.onRoster()
 IsInGroup = function() return true end
@@ -761,6 +762,61 @@ do
 	Core.clear()
 end
 
+-- The portal buttons count the customers in the group who wait for each city: up as they join, down as they go
+-- through the portal (the game shows them on another map once it is open) or leave the group.
+do
+	clock = clock + 300
+	Core.clear()
+	local names, exists, dist, maps, seen = UnitName, UnitExists, CheckInteractDistance, C_Map.GetBestMapForUnit, UnitIsVisible
+	local tipFirst, markBefore, kick = db.tipFirst, mark, db.autoKick
+	db.enabled, db.tipFirst, mark, db.autoKick = true, false, 1, false
+	local HERE, THERE = 1458, 1454 -- we stand in Undercity; Orgrimmar is behind the portal
+	local party = { party1 = "Bir", party2 = "Iki", party3 = "Uc" }
+	local map = { party1 = HERE, party2 = HERE, party3 = HERE }
+	UnitName = function(u) if u == "player" then return "Mage" end return party[u] end
+	UnitExists = function(u) return party[u] ~= nil end
+	C_Map.GetBestMapForUnit = function(u) if u == "player" then return HERE end return map[u] end
+	CheckInteractDistance = function(u) return map[u] == HERE end
+	UnitIsVisible = function(u) return map[u] == HERE end
+	local function shown(code)
+		for _, b in ipairs(_G.PortalForeverBar.rowButtons) do
+			if b.slot.kind == "portal" and b.slot.code == code then return tostring(b.wait._text) end
+		end
+		return "?"
+	end
+	local function both() return shown("OG") .. "/" .. shown("TB") end
+	local function ask(name, city)
+		Core.handleRequest(name, P.parse("wtb port to " .. city, false, Core.knownDests(), Core.currentCity()), "Trade", false)
+		Core.onRoster()
+	end
+	local none = both()
+	ask("Bir", "og")
+	local one = both()
+	ask("Iki", "og"); ask("Uc", "tb")
+	local joined = both()
+	handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417) -- Portal: Orgrimmar
+	handlers.tick()
+	local opened = both() -- open, nobody went through yet
+	map.party1 = THERE -- Bir went through
+	handlers.tick()
+	local through = both()
+	local _, who = Core.portalWaiting()
+	local left = table.concat(who.OG or {}, ",")
+	party.party2 = nil -- Iki left the group
+	Core.onRoster()
+	local gone = both()
+	print("  waiting on portals (OG/TB): none=" .. none .. " one=" .. one .. " joined=" .. joined .. " opened=" .. opened
+		.. " through=" .. through .. " (" .. left .. ") left=" .. gone)
+	if none ~= "/" then error("waiting: no number while nobody waits") end
+	if one ~= "1/" or joined ~= "2/1" then error("waiting: the number should go up as customers join the group") end
+	if opened ~= "2/1" then error("waiting: opening the portal alone should not lower the number") end
+	if through ~= "1/1" or left ~= "Iki" then error("waiting: a customer who went through should no longer count") end
+	if gone ~= "/1" then error("waiting: a customer who left the group should no longer count") end
+	UnitName, UnitExists, CheckInteractDistance, C_Map.GetBestMapForUnit, UnitIsVisible = names, exists, dist, maps, seen
+	db.tipFirst, mark, db.autoKick = tipFirst, markBefore, kick
+	Core.clear()
+end
+
 -- Chattynator shows the chat in windows of its own and hides the game's (and runs the game's message filters with
 -- its own frame): no Portal tab is made or used, the filter hides nothing, and our lines go to the main chat
 do
@@ -799,4 +855,64 @@ do
 	db.chatTab = true
 	chatWindows[3], ChatFrame3 = window3, frame3
 	GetChatWindowInfo, FCF_OpenNewWindow = info, open
+end
+
+-- we stand in Undercity: "port to uc" comes from someone in another capital (Trade chat is shared), so it is not
+-- taken; a portal to another city is
+do
+	clock = clock + 500
+	Core.clear()
+	db.enabled, db.listenSay = true, true
+	local before = #db.log
+	handlers.frame._OnEvent(nil, "CHAT_MSG_YELL", "wtb port to uc", "Kaya")
+	local here = Core.findByName("Kaya")
+	local logged = false
+	for i = before + 1, #db.log do if db.log[i]:find("Kaya", 1, true) then logged = true end end
+	handlers.frame._OnEvent(nil, "CHAT_MSG_YELL", "wtb port to tb", "Deniz")
+	local other = Core.findByName("Deniz")
+	print("  portal to the city we stand in: taken=" .. tostring(here ~= nil) .. " logged=" .. tostring(logged)
+		.. ", to TB: " .. tostring(other and other.dest))
+	if here then error("here: a portal to the city we stand in should not be taken") end
+	if not logged then error("here: the log should say why it was not taken") end
+	if not (other and other.dest == "TB") then error("here: a portal to another city should be taken") end
+	Core.clear()
+end
+
+-- our portal: how long it stays open counts down on screen, then the line goes
+do
+	clock = clock + 600
+	handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11420)
+	local f = _G.PortalForeverPortalTimer
+	local first = f and f.text._text
+	clock = clock + 52
+	f._OnUpdate(f, 0.2)
+	local late = f.text._text
+	clock = clock + 9
+	f._OnUpdate(f, 0.2)
+	print("  portal timer: " .. tostring(first) .. " | " .. tostring(late) .. " | shown after 61 s: " .. tostring(f._shown))
+	if not (first and first:find("60") and first:find("Thunder Bluff")) then error("portal timer: should start at 60 s") end
+	if not late:find("8") then error("portal timer: should count down") end
+	if f._shown then error("portal timer: should go once the portal is closed") end
+	Core.clear()
+end
+
+-- while our portal stands, the horn calls customers to it; one who comes joins the open portal (no second cast)
+do
+	clock = clock + 700
+	Core.clear()
+	handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11420)
+	local code, left = Core.openPortal()
+	local before = #sent
+	Core.portalAdvertise("yell")
+	local yelled = sent[#sent] or ""
+	print("  open portal: " .. tostring(code) .. " " .. tostring(left) .. " s | " .. yelled)
+	if code ~= "TB" or left ~= 60 then error("portal ad: the open portal should be TB, 60 s") end
+	if #sent ~= before + 1 or not yelled:find("^YELL") or not yelled:find("Thunder Bluff", 1, true) or not yelled:find("60", 1, true) then
+		error("portal ad: should yell the open portal with the seconds left")
+	end
+	Core.portalAdvertise("yell")
+	if #sent ~= before + 1 then error("portal ad: a second one within 10 s should wait") end
+	clock = clock + 61
+	if Core.openPortal() then error("portal ad: the portal should be closed after 60 s") end
+	Core.clear()
 end

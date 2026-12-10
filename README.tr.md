@@ -67,6 +67,9 @@ Sürüm 0.5.6. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
   açarsınız.
 - **Kilitli kutular.** *Scroll of Khadgar's Unlocking* ile 125 seviyeye kadar kutuları trade penceresinden açarsınız.
 - **Reklam.** Tıklanabilir portal linkleri, gerçek geri sayım ve hatırlatma. Bulunduğunuz şehir listeden çıkarılır.
+- **Açık portal reklamı.** Portalınız açıkken borazana (ya da ekrandaki geri sayıma) tıklayınca yeni müşteri
+  çağrılır: "Portal to Undercity is open for 42 more sec! Want in?" (sol tık reklam kanalı, sağ tık yell). Gelen
+  oyuncu açık portala katılır, ikinci portal açılmaz.
 - **Ekran uyarısı.** Her yeni istek ve sonradan söylenen şehir ekranın ortasında büyük yazıyla çıkar.
 - **Portal sohbet sekmesi.** Müşterilerinizle fısıltılar (onların ve sizin), servis açıkken grup sohbeti ve addonun
   kendi satırları General'in yanındaki "Portal" sekmesine gider, General temiz kalır. Diğer fısıltılar yerinde
@@ -195,6 +198,8 @@ Büyük ikona tıklayın, çubuktaki tuş butonuna tıklayın ya da atadığın�
 Portal büyünüz tamamlanınca:
 
 - o şehri isteyen gruptaki herkes **Portal açıldı** olarak işaretlenir;
+- çubuğun hemen üstünde portalın ne kadar açık kalacağı geri sayılır ("Undercity portalı: 45 sn"), 20 sn'den
+  sonra sarı, 10 sn'den sonra kırmızı;
 - **Portal açılınca grup sohbetine yaz** açıksa gruba bir satır gider;
 - portal bugünün sayılarına eklenir;
 - sonra tek tuş, tip vermemiş her oyuncu için "Tip için trade aç" önerir (**Portal müşterisine tip için trade aç**

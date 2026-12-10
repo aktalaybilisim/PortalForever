@@ -12,6 +12,7 @@ Core.queue = queue
 local lastInvite = {}     -- lower-case name -> GetTime() of the last invite
 local trade               -- the open trade: { entry, name, money, water, food }
 local lastAd
+local lastPortalAd -- the open-portal advert: its own 10 s pause
 local lastYell -- the advert yelled (right click on the horn): its own 30 s pause
 
 local STATS_DEFAULT = { portals = 0, gold = 0, customers = 0, water = 0, food = 0, day = "", today = {} }
@@ -394,9 +395,19 @@ function Core.portalReady() return Core.runeCount() > 0 or Core.reagentFree() en
 function Core.portalsOn() return db.sellPortals and Core.portalReady() end
 
 -- What the parser may accept: our portals while portals are on sale, nothing otherwise.
+-- The portals a request may ask for: the known ones, but not the city we stand in. Trade chat is shared by the
+-- capitals, so "port to UC" read while we are in Undercity comes from someone in another city, and a portal here
+-- takes nobody there: such a request is left alone (water or food in the same line is still taken).
 local function parseKnown()
 	if not Core.portalsOn() then return {} end
-	return (Core.knownDests())
+	local set = Core.knownDests()
+	local here = Core.currentCity()
+	if not (here and set[here]) then return set end
+	local out = {}
+	for code in pairs(set) do
+		if code ~= here then out[code] = true end
+	end
+	return out
 end
 
 -- Few runes left: every drop to RUNE_WARN or below is said in chat and on screen, with a sound; 0 also stops the
@@ -805,6 +816,7 @@ function Core.fill(template, e, extra)
 		conj = Core.conjText(),
 		lockbox = Core.lockboxOn() and string.format(" + lockbox opening (up to %d)", tonumber(db.lockboxSkill) or 125) or "",
 		gold = extra and extra.gold or "",
+		secs = extra and extra.secs or "",
 		pin = extra and extra.pin or "",
 		offer = extra and extra.offer or "",
 		mark = (db.selfMark and string.format(" - look for the %s over my head!", ns.MARKS_EN[Core.markIcon()])) or "",
@@ -1120,9 +1132,18 @@ function Core.foodOnly(e, unit)
 end
 
 local function onJoined(e)
+	-- our portal to their city still stands (they answered the open-portal advert): no second portal, they walk in
+	local openCode = Core.openPortal()
+	if openCode and e.dest == openCode and not e.ported and not e.remote then
+		e.ported = true
+		countCustomer(e)
+		scheduleKick(e) -- the one-key button offers the trade for the tip
+		whisperT(e, "portalUp")
+		log(L("Açık portala katıldı: ", "Joined for the open portal: ") .. tostring(e.short) .. " (" .. openCode .. ")")
+	end
 	Core.foodOnly(e)
 	if e.remote then return end -- far away: the scroll step comes first, the tip is asked on arrival
-	if db.tipFirst and (e.dest or e.portal) and (e.tip or 0) == 0 then whisperT(e, "tipFirst") end
+	if db.tipFirst and (e.dest or e.portal) and not e.ported and (e.tip or 0) == 0 then whisperT(e, "tipFirst") end
 	-- their level is known only now: water or food below it is said once (when they named a level, the invite said it)
 	if (e.water or e.food) and not e.level and not e.lowTold then
 		local offer = Core.lowOffer(e)
@@ -1458,11 +1479,38 @@ function Core.portalMouseUp()
 	end
 end
 
-function Core.portalOpened() portalUntil = now() + 65 end
+local portalCode, portalClosesAt -- the city of the portal that stands now, and when it closes
+function Core.portalOpened(code)
+	portalUntil = now() + 65
+	portalCode, portalClosesAt = code, now() + (ns.PORTAL_SECONDS or 60)
+end
+
+-- Our portal that still stands: its city code and the whole seconds left, else nil.
+function Core.openPortal()
+	if not (portalCode and portalClosesAt) then return nil end
+	local left = math.floor(portalClosesAt - now())
+	if left < 1 then return nil end
+	return portalCode, left
+end
 
 -- Our portal opened in a party: a member with no row (they invited us to their group, or asked in words we did not
 -- catch) gets one, as a customer of this portal, so the one-key button offers the trade for the tip and leaving
 -- without one is reported, as for anyone. Not in a raid (a raid is not a customer group), only with the service on.
+-- Customers in our group who still wait to go through a city's portal: city code -> how many, and city code ->
+-- their names. A customer counts from joining the group until they went through the portal (e.gone: seen on
+-- another map after it was opened) or left the group. The portal buttons show the number.
+function Core.portalWaiting()
+	local count, names = {}, {}
+	for _, e in ipairs(queue) do
+		if e.state == "grouped" and e.dest and not e.gone then
+			count[e.dest] = (count[e.dest] or 0) + 1
+			names[e.dest] = names[e.dest] or {}
+			table.insert(names[e.dest], e.short)
+		end
+	end
+	return count, names
+end
+
 function Core.addPortalMembers(code)
 	if not (db.enabled and inGroup()) or inRaid() then return end
 	for _, u in ipairs(groupUnits()) do
@@ -1492,7 +1540,7 @@ local function onSpell(unit, _, spellId)
 	local code = PORTAL_SPELLS[spellId]
 	if code or CONJURE_SPELLS[spellId] then log(L("Büyü: ", "Spell: ") ..tostring(Core.spellName(spellId) or spellId)) end
 	if code then
-		Core.portalOpened()
+		Core.portalOpened(code)
 		addStat("portals", 1)
 		for _, e in ipairs(queue) do
 			if e.state == "grouped" and (e.dest == code or (e.portal and not e.dest)) and not e.ported then
@@ -1502,6 +1550,8 @@ local function onSpell(unit, _, spellId)
 			end
 		end
 		Core.addPortalMembers(code)
+		-- how long it stays open, counting down on screen
+		if ns.UI and ns.UI.showPortalTimer then ns.UI.showPortalTimer(code, ns.PORTAL_SECONDS) end
 		if db.partyAnnounce then groupSay(Core.fill(db.msg.portalUp, { dest = code })) end
 		changed()
 	elseif CONJURE_SPELLS[spellId] then
@@ -2067,6 +2117,48 @@ function Core.advertise(remote, kind)
 	changed()
 end
 
+-- While our portal stands: "Portal to Undercity is open for 42 more sec! Want in?" to the advert channel, or yelled
+-- (kind = "yell"). Only from a click (the horn, or the portal countdown): the game sends public lines only then.
+function Core.portalAdvertise(kind)
+	local code, left = Core.openPortal()
+	if not code then
+		Print(L("Açık portal yok.", "No portal is open."))
+		return
+	end
+	local template = db.msg.portalAd
+	if type(template) ~= "string" or template == "" then
+		Print(L("Açık portal reklamı boş (Reklam sekmesi).", "The open-portal advert is empty (Advert tab)."))
+		return
+	end
+	if lastPortalAd and now() - lastPortalAd < 10 then
+		Print(string.format(L("Tekrar göndermek için %d sn bekle.", "Wait %d s before sending it again."), 10 - math.floor(now() - lastPortalAd)))
+		return
+	end
+	local text = Core.fill(template, { dest = code }, { secs = tostring(left) })
+	if #text > 255 then
+		Print(L("Açık portal reklamı 255 karakterden uzun, Reklam sekmesinden kısalt.", "The open-portal advert is longer than 255 characters, shorten it on the Advert tab."))
+		return
+	end
+	local ch = kind == "yell" and "yell" or (db.adChannel or "trade")
+	local ok
+	if ch == "say" or ch == "yell" then
+		ok = sendNow(text, ch:upper())
+	else
+		local id = channelId(ch)
+		if not id then
+			Print(L("Kanal bulunamadı: ", "Channel not found: ") .. ch
+				.. L(" (şehirde misin? Ayarlardan kanalı değiştirebilirsin).", " (are you in a city? You can change the channel in Settings)."))
+			return
+		end
+		ok = sendNow(text, "CHANNEL", id)
+	end
+	if ok then
+		lastPortalAd = now()
+		log(L("Açık portal reklamı: ", "Open-portal advert: ") .. text)
+	end
+	changed()
+end
+
 function Core.lastAdAgo()
 	return lastAd and (now() - lastAd) or nil
 end
@@ -2099,7 +2191,16 @@ end
 
 local function onPublic(text, sender, source)
 	if not db.enabled then return end
-	local req = P.parse(text, false, parseKnown(), Core.currentCity())
+	local here = Core.currentCity()
+	local req = P.parse(text, false, parseKnown(), here)
+	if not req and here then
+		-- a portal to the city we stand in: said in the log, so the missed line can be traced
+		local all = P.parse(text, false, (Core.knownDests()), here)
+		if all and all.dest == here then
+			log(L("Bulunduğun şehre portal istiyor, alınmadı: ", "Wants a portal to the city you are in, not taken: ")
+				.. tostring(sender) .. " (" .. tostring(ns.DEST[here] and ns.DEST[here].short or here) .. ")")
+		end
+	end
 	if req and db.citiesOnly and not Core.inCity() then
 		log(L("Şehirde değilsin, istek alınmadı: ", "Not in a city, request not taken: ") .. tostring(sender))
 		return
@@ -2694,6 +2795,8 @@ local function start()
 		local t, dirty = now(), false
 		for i = #queue, 1, -1 do
 			local e = queue[i]
+			-- their portal is open and the game shows them on another map: they went through (Core.portalWaiting)
+			if e.ported and not e.gone and Core.isAway(e) then e.gone = true; dirty = true end
 			if e.state == "invited" and t - (e.invitedAt or t) > 90 then
 				table.remove(queue, i); dirty = true
 			elseif (e.state == "new" or e.state == "waiting") and t - e.at > 600 then
