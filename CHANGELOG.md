@@ -2,9 +2,34 @@
 
 ## Unreleased
 
+- **The portal's direction in Trade chat:** Trade chat is read in every capital, so an advert sent to a chat channel
+  now says where the portal starts: "WTS UC 2 [Portal: Orgrimmar] [Portal: Thunder Bluff]" (or "portals UC 2
+  Orgrimmar / Thunder Bluff" when the links do not fit), and the open-portal advert reads "Portal UC 2 Orgrimmar
+  is open for 42 more sec!". Said or yelled adverts are heard only where you stand and stay as they were ("Portal
+  to Orgrimmar is open"). The open-portal text has a new `{route}` tag for this; a text you wrote yourself is kept
+  as it is. Asked by a player (both builds).
 - **Hand over supplies on a tip** (Portal section, off by default): a portal-only customer who tips at least the
   big-tip amount below gets water/food only when this is on. Water/food trades keep the existing big-tip gift row
   in the Water and food section.
+
+## 0.5.7
+
+- **Call customers to an open portal:** while your portal stands, the horn on the bar (or a click on the countdown)
+  sends a new advert, "Portal to Undercity is open for 42 more sec! Want in? /w me 'inv Undercity'": left click to
+  the advert channel, right click yelled. The bar's bottom line says so while the portal is open. A player who comes
+  for that city joins the open portal: no second portal is offered, they get the "portal is up" whisper and the trade
+  for the tip as usual. The text is on the Advert tab ("Portal open"; `{secs}` = seconds left) (both builds).
+- **Portal countdown on screen:** once your portal is cast, a line right above the bar shows how long it stays open
+  ("Portal to Undercity: 45 s"), yellow from 20 s and red from 10 s, and goes when the portal closes (both builds).
+- **No more requests for a portal to the city you stand in:** Trade chat is shared by the capitals, so "port to UC"
+  read while you are in Undercity comes from someone in another city, and a portal from here takes nobody there.
+  Such a request was taken, the player invited, and the bar waited with "you are already in this city". Now it is
+  left alone and the log says why (`/pf log`); water or food asked in the same line is still taken. 0.5.2 only
+  skipped your city when the line named another one too ("port to UC from Org") (both builds).
+- **How many wait for each portal:** every portal button (on the bar and in the Portals tab) shows a green number in
+  its top left corner: the customers in your group who asked for that city. It goes up as they join the group and
+  down as each one goes through the portal (the game shows them on another map once it is open) or leaves the
+  group; no number when nobody waits. Hover the button to see who they are. Asked by a player (both builds).
 
 ## 0.5.6
 

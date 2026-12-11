@@ -16,7 +16,7 @@ trade or use a scroll.
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
 | **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>-retail.zip`, see [Retail](#retail-midnight) |
 
-Version 0.5.6. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.7. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -68,6 +68,9 @@ Version 0.5.6. Everything runs inside the game. There is no desktop program and 
 - **Lockboxes**: with *Scroll of Khadgar's Unlocking* you open lockboxes up to level 125 through the trade window.
 - **Adverts** with clickable portal links, a real countdown and a reminder. The city you stand in is left out of
   the list.
+- **Open-portal advert**: while your portal stands, the horn (or a click on the countdown) calls more customers:
+  "Portal to Undercity is open for 42 more sec! Want in?" (left click: the advert channel, right click: yell). Who
+  comes joins the open portal, no second one is cast.
 - **On-screen alert** in big letters for every new request, and when a player names their city later.
 - **Portal chat tab**: your customers' whispers (theirs and yours), group chat while the service is on and the
   addon's own lines go to a "Portal" chat tab next to General, so General stays clean. Other whispers stay where
@@ -197,6 +200,8 @@ Click the big icon, click the key cap on the bar, or press your key. All three d
 When your portal spell goes off:
 
 - every player in the group who wanted that city is marked **Portal open**;
+- a countdown right above the bar shows how long the portal stays open ("Portal to Undercity: 45 s"), yellow
+  from 20 s and red from 10 s;
 - if **Write in group chat when the portal is up** is on, one line goes to the group;
 - the portal is counted in today's numbers;
 - the one-key button then offers "Trade for the tip" to each of them who has not tipped (with **Trade portal
@@ -399,6 +404,9 @@ their own. Instead the addon does the following:
 
 - builds the text: `{dests}` becomes clickable portal links, or "portals to Orgrimmar / Thunder Bluff" when the
   links would not fit in 255 characters;
+- says where the portal starts when the advert goes to a chat channel, as Trade chat is read in every capital:
+  "UC 2 [Portal: Orgrimmar]", "portals UC 2 Orgrimmar / Thunder Bluff", "Portal UC 2 Orgrimmar is open for 42 more
+  sec!". A said or yelled advert is heard only around you and carries no direction;
 - leaves out the city you are standing in (in Undercity it offers only Orgrimmar and Thunder Bluff);
 - adds "+ lockbox opening (up to 125)" when you sell lockboxes and carry the scroll;
 - counts down to the next advert (5 minutes by default) and turns the horn red when it is due;

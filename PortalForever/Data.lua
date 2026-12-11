@@ -1,6 +1,7 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.5.6"
+ns.VERSION = "0.5.7"
+ns.PORTAL_SECONDS = 60 -- a mage portal stays open one minute
 
 -- The game's fonts (Friz Quadrata in tooltips and buttons) have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text
 -- the addon shows goes through ns.T, which writes them as s, g, i (ç, ö, ü are in the fonts and stay).
@@ -180,6 +181,9 @@ ns.DEFAULTS = {
 		invite = "Hi {name}! Inviting you for {service}. I'm in {city}. Tips are welcome :)",
 		whereTo = "Hi {name}! Inviting you, I'm in {city}. Where do you want to go? ({dests})",
 		portalUp = "Portal to {dest} is up, click it! Safe travels :)",
+		-- sent from the horn (or a click on the portal countdown) while our portal stands: {secs} seconds left,
+		-- {route} "UC 2 Orgrimmar" in a chat channel and "to Orgrimmar" when said or yelled
+		portalAd = "Portal {route} is open for {secs} more sec! Want in? /w me 'inv {dest}' :)",
 		trade = "Opening trade for your {service}.",
 		thanks = "Thank you for the {gold} tip, {name}! Have fun :)",
 		full = "Group is full right now, I will invite you in a moment!",
@@ -213,6 +217,7 @@ ns.DEFAULTS = {
 ns.OLD_DEFAULTS = {
 	invite = { "Hi {name}! Inviting you for {service}. Tips are welcome :)" },
 	whereTo = { "Hi {name}! Inviting you. Where do you want to go? ({dests})" },
+	portalAd = { "Portal to {dest} is open for {secs} more sec! Want in? /w me 'inv {dest}' :)" },
 	ad = {
 		"[Portals] Mage portals to {dests} + conjured water & food! /w me 'inv' - tips welcome :)",
 		"WTS portals to {dests} + conjured water & food! Price: {price}. /w me 'inv' :)",
@@ -225,6 +230,6 @@ ns.OLD_DEFAULTS = {
 
 -- What the message tokens mean, shown in the settings window.
 function ns.tokensHelp()
-	return ns.L("{name} oyuncu  {dest} şehir  {city} bulunduğun yer  {dests} açabildiğin şehirler  {service} istek  {price} fiyat  {rprice} yanına gitme fiyatı  {conj} su/yemek seviyesi  {lockbox} kutu açma notu  {gold} gelen tip  {pin} harita pinin  {mark} başındaki işaret  {offer} verebildiğin su/yemek seviyesi",
-		"{name} player  {dest} city  {city} where you are  {dests} cities you can open  {service} request  {price} price  {rprice} price to come to them  {conj} water/food level  {lockbox} lockbox note  {gold} tip received  {pin} your map pin  {mark} the icon over your head  {offer} the water/food level you can give")
+	return ns.L("{name} oyuncu  {dest} şehir  {city} bulunduğun yer  {dests} açabildiğin şehirler  {service} istek  {price} fiyat  {rprice} yanına gitme fiyatı  {conj} su/yemek seviyesi  {lockbox} kutu açma notu  {gold} gelen tip  {secs} portalın kalan saniyesi  {route} portalın yönü  {pin} harita pinin  {mark} başındaki işaret  {offer} verebildiğin su/yemek seviyesi",
+		"{name} player  {dest} city  {city} where you are  {dests} cities you can open  {service} request  {price} price  {rprice} price to come to them  {conj} water/food level  {lockbox} lockbox note  {gold} tip received  {secs} seconds the portal stays open  {route} the portal's direction  {pin} your map pin  {mark} the icon over your head  {offer} the water/food level you can give")
 end

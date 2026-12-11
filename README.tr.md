@@ -17,7 +17,7 @@ trade açar ya da scroll kullanır.
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
 | **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>-retail.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.6. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.7. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -69,6 +69,9 @@ Sürüm 0.5.6. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
   açarsınız.
 - **Kilitli kutular.** *Scroll of Khadgar's Unlocking* ile 125 seviyeye kadar kutuları trade penceresinden açarsınız.
 - **Reklam.** Tıklanabilir portal linkleri, gerçek geri sayım ve hatırlatma. Bulunduğunuz şehir listeden çıkarılır.
+- **Açık portal reklamı.** Portalınız açıkken borazana (ya da ekrandaki geri sayıma) tıklayınca yeni müşteri
+  çağrılır: "Portal to Undercity is open for 42 more sec! Want in?" (sol tık reklam kanalı, sağ tık yell). Gelen
+  oyuncu açık portala katılır, ikinci portal açılmaz.
 - **Ekran uyarısı.** Her yeni istek ve sonradan söylenen şehir ekranın ortasında büyük yazıyla çıkar.
 - **Portal sohbet sekmesi.** Müşterilerinizle fısıltılar (onların ve sizin), servis açıkken grup sohbeti ve addonun
   kendi satırları General'in yanındaki "Portal" sekmesine gider, General temiz kalır. Diğer fısıltılar yerinde
@@ -197,6 +200,8 @@ Büyük ikona tıklayın, çubuktaki tuş butonuna tıklayın ya da atadığın�
 Portal büyünüz tamamlanınca:
 
 - o şehri isteyen gruptaki herkes **Portal açıldı** olarak işaretlenir;
+- çubuğun hemen üstünde portalın ne kadar açık kalacağı geri sayılır ("Undercity portalı: 45 sn"), 20 sn'den
+  sonra sarı, 10 sn'den sonra kırmızı;
 - **Portal açılınca grup sohbetine yaz** açıksa gruba bir satır gider;
 - portal bugünün sayılarına eklenir;
 - sonra tek tuş, tip vermemiş her oyuncu için "Tip için trade aç" önerir (**Portal müşterisine tip için trade aç**
@@ -391,6 +396,9 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 
 - metni hazırlar: `{dests}` tıklanabilir portal linklerine dönüşür; linkler 255 karaktere sığmazsa "portals to
   Orgrimmar / Thunder Bluff" yazılır;
+- reklam bir sohbet kanalına gidiyorsa portalın nereden açıldığını yazar, çünkü Trade kanalı bütün başkentlerde
+  okunur: "UC 2 [Portal: Orgrimmar]", "portals UC 2 Orgrimmar / Thunder Bluff", "Portal UC 2 Orgrimmar is open for
+  42 more sec!". Say ve yell ile giden reklam sadece çevrenizde duyulur, ona yön yazılmaz;
 - bulunduğunuz şehri çıkarır (Undercity'deyken sadece Orgrimmar ve Thunder Bluff önerilir);
 - kutu satıyorsanız ve scroll üzerinizdeyse "+ lockbox opening (up to 125)" ekler;
 - sonraki reklama geri sayar (varsayılan 5 dakika) ve zamanı gelince boruyu kırmızı yapar;

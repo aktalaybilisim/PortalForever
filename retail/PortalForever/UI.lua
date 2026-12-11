@@ -56,6 +56,7 @@ local F_GRAY = makeFont("PortalForeverFontGray", 13, 0.5, 0.5, 0.5)
 local F_HEAD = makeFont("PortalForeverFontHead", 14, 1, 0.82, 0)
 local F_EARN = makeFont("PortalForeverFontEarn", 16, 1, 0.82, 0)
 local F_COUNT = makeFont("PortalForeverFontCount", 13, 1, 1, 1, "OUTLINE")
+local F_QUEUE = makeFont("PortalForeverFontQueue", 16, 0.35, 1, 0.35, "OUTLINE") -- customers waiting for a portal
 -- the bar
 local F_BAR_TITLE = makeFont("PortalForeverFontBarTitle", 17, 1, 0.88, 0.56)
 local F_BAR_IDLE = makeFont("PortalForeverFontBarIdle", 17, 0.72, 0.72, 0.72)
@@ -64,7 +65,9 @@ local F_BAR_WAIT = makeFont("PortalForeverFontBarWait", 13, 0.75, 0.75, 0.75)
 local F_BAR_KEY = makeFont("PortalForeverFontBarKey", 13, 0.92, 0.96, 1)
 local F_BAR_TINY = makeFont("PortalForeverFontBarTiny", 11, 0.85, 0.85, 0.85)
 local F_BAR_COUNT = makeFont("PortalForeverFontBarCount", 13, 1, 1, 1, "OUTLINE")
+local F_BAR_QUEUE = makeFont("PortalForeverFontBarQueue", 16, 0.35, 1, 0.35, "OUTLINE")
 local F_BAR_MONEY = makeFont("PortalForeverFontBarMoney", 13, 1, 1, 1)
+local F_TIMER = makeFont("PortalForeverFontTimer", 20, 0.45, 1, 0.45, "OUTLINE")
 
 local GOLD = { 0.86, 0.68, 0.3 }
 local ROUND_EDGE = "Interface\\Tooltips\\UI-Tooltip-Border"
@@ -386,6 +389,11 @@ local function spellTooltip(self)
 		end
 		tipLine(Core.spellKnown(d.portal) and L("Tıkla: Portal (grup için)", "Click: Portal (for the group)")
 			or L("Portal büyüsü bilinmiyor", "Portal spell not known"), 1, 1, 1)
+		local _, names = Core.portalWaiting()
+		if names[s.code] then
+			tipLine(string.format(L("Grupta bekleyen: %d (%s)", "Waiting in the group: %d (%s)"), #names[s.code],
+				table.concat(names[s.code], ", ")), 0.35, 1, 0.35)
+		end
 	else
 		local id = Core.knownRank(ns.CONJURE_FOOD)
 		tipLine(L("Mana Bun yap", "Conjure Mana Buns"))
@@ -412,6 +420,9 @@ local function iconFrame(b)
 	b.border = goldFrame(b, 12, { pad = 3, hairAlpha = 0.14 })
 	b.count = text(b.border, F_COUNT, "RIGHT")
 	b.count:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
+	-- portal buttons: how many customers in the group wait for this city (green, top left; empty when none)
+	b.wait = text(b.border, F_QUEUE, "LEFT")
+	b.wait:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -3)
 end
 
 -- Spell buttons on `parent` from (x, y), perRow to a row, rowStep pixels between rows. withLabels: a name under
@@ -482,6 +493,7 @@ local function refreshSpells()
 	end
 	local food = Core.countItems(ns.FOOD_ITEMS)
 	local here = Core.currentCity()
+	local waiting = Core.portalWaiting()
 	for _, b in ipairs(spellButtons) do
 		local s = b.slot
 		local left, right
@@ -492,6 +504,8 @@ local function refreshSpells()
 			-- only the portal, never the self teleport (one wrong click sent the mage away); the city we stand in:
 			-- nothing, so its portal cannot be opened by mistake
 			if not b.here then left = pk and d.portal or nil end
+			local n = not b.here and waiting[s.code] or 0
+			b.wait:SetText(n > 0 and tostring(n) or "")
 			b.count:SetText("")
 		else
 			left = Core.knownRank(ns.CONJURE_FOOD)
@@ -611,7 +625,12 @@ local function buildAdButton(parent, x, y, size)
 	b.icon:SetTexture(AD_ICON)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:SetScript("OnClick", function(self, mouse)
-		Core.advertise(false, mouse == "RightButton" and "yell" or nil)
+		if Core.openPortal() then
+			-- our portal stands: call customers to it ("open for 42 more sec")
+			Core.portalAdvertise(mouse == "RightButton" and "yell" or nil)
+		else
+			Core.advertise(false, mouse == "RightButton" and "yell" or nil)
+		end
 		adTooltip(self)
 	end)
 	b:SetScript("OnEnter", adTooltip)
@@ -650,6 +669,12 @@ local function refreshAdButtons()
 		value, label, r, g, b = 1, L("Reklam zamanı!  Borazana tıkla", "Advert time!  Click the horn"), 0.9, 0.22, 0.18
 	elseif state == "ago" then
 		label = L("Son reklam ", "Last advert ") .. clock(secs) .. L(" önce", " ago")
+	end
+	local pcode, pleft = Core.openPortal()
+	if pcode then
+		value, r, g, b = pleft / (ns.PORTAL_SECONDS or 60), 0.3, 0.8, 0.4
+		label = string.format(L("%s portalı açık %d sn: borazana tıkla, müşteri çağır", "Portal to %s open %d s: click the horn for customers"),
+			ns.DEST[pcode].short, pleft)
 	end
 	bar.progress:SetValue(math.max(0, math.min(1, value)))
 	bar.progress:SetStatusBarColor(r, g, b)
@@ -871,6 +896,7 @@ local function placeBarButtons(buttons)
 		local inLine = math.min(per, total - line * per)
 		b:SetSize(barBtn(), barBtn())
 		if b.count then b.count:SetFontObject(F_BAR_COUNT) end
+		if b.wait then b.wait:SetFontObject(F_BAR_QUEUE) end
 		b:ClearAllPoints()
 		at(b, bar.full, left(inLine * step - barGap(), 3) + col * step, -(S.h + 8) - line * step)
 	end
@@ -902,6 +928,7 @@ local function applyBarSize()
 	setFont(F_BAR_OK, S.status); setFont(F_BAR_WAIT, S.status)
 	setFont(F_BAR_KEY, S.key); setFont(F_BAR_TINY, S.tiny)
 	setFont(F_BAR_COUNT, S.count, "OUTLINE"); setFont(F_BAR_MONEY, S.money)
+	setFont(F_BAR_QUEUE, S.count + 3, "OUTLINE")
 	if not (bar and bar.panel) then return end
 	local p = bar.panel
 	p:SetSize(S.w, S.h)
@@ -1746,11 +1773,23 @@ local function buildAdvertPage(p)
 		function(v) db.price = v; UI.refreshAdvert() end)
 	label(p, L("Kanal", "Channel"), 4, -138)
 	dropdown(p, 240, 126, -134, Core.channelOptions, function() return db.adChannel end, function(v) db.adChannel = v end)
-	label(p, L("Hatırlatma (dakika, 0 = kapalı)", "Reminder (minutes, 0 = off)"), 4, -170)
-	edit(p, 40, 210, -166, function() return db.adRemind end, function(v)
+	label(p, L("Hatırlatma (dk, 0 = kapalı)", "Reminder (min, 0 = off)"), 390, -138)
+	edit(p, 40, 586, -134, function() return db.adRemind end, function(v)
 		local n = tonumber(v)
 		if n then db.adRemind = math.max(0, math.min(120, math.floor(n))) end
 	end, true)
+
+	-- sent from the horn (or the countdown) while our portal stands
+	label(p, L("Portal açıkken", "Portal open"), 4, -170)
+	local portalAd = edit(p, 520, 126, -166, function() return db.msg.portalAd end, function(v) db.msg.portalAd = v end)
+	portalAd:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		tipLine(L("Açık portal reklamı", "Open-portal advert"))
+		GameTooltip:AddLine(T(L("Portalın açıkken borazana ya da ekrandaki geri sayıma tıklayınca gider (sol tık kanala, sağ tık yell). {dest} portalın şehri, {secs} kalan saniye, {route} portalın yönü (kanalda \"UC 2 Orgrimmar\", yell'de \"to Orgrimmar\"). Gelen oyuncu açık portala katılır, ikinci portal açılmaz.",
+			"Sent while your portal stands, by a click on the horn or the countdown on screen (left: the channel, right: yell). {dest} the portal's city, {secs} seconds left, {route} its direction (\"UC 2 Orgrimmar\" in the channel, \"to Orgrimmar\" when yelled). Who comes joins the open portal, no second one is cast.")), 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	portalAd:SetScript("OnLeave", hideTip)
 
 	local send = button(p, L("Kanala gönder", "Send to channel"), 160, 26, function() Core.advertise() end)
 	at(send, p, 0, -196)
@@ -1885,6 +1924,77 @@ end
 
 -- The Portal chat tab was just made: a chat window made by an addon leaves the chat box marked as touched by an addon,
 -- which can stop your own typed lines until the next reload. A popup offers the reload (its Yes is the player's click).
+-- After our portal is cast: how long it stays open, counting down on screen right above the bar (at the top of the
+-- screen when the bar is hidden): "Portal to Undercity: 45 s", yellow from 20 s, red from 10 s. A plain frame, so
+-- it shows and hides in combat too; the next portal starts it again.
+local portalTimer
+local function updatePortalTimer(f)
+	local left = (f.closesAt or 0) - GetTime()
+	if left <= 0 then
+		f:Hide()
+		return
+	end
+	local secs = math.ceil(left)
+	if f.shownSecs == secs then return end
+	f.shownSecs = secs
+	f.text:SetText(string.format(L("%s portalı: %d sn", "Portal to %s: %d s"), f.destName, secs))
+	if secs <= 10 then
+		f.text:SetTextColor(1, 0.3, 0.25)
+	elseif secs <= 20 then
+		f.text:SetTextColor(1, 0.82, 0)
+	else
+		f.text:SetTextColor(0.45, 1, 0.45)
+	end
+end
+
+function UI.showPortalTimer(code, seconds)
+	local d = ns.DEST[code]
+	if not d then return end
+	local f = portalTimer
+	if not f then
+		f = CreateFrame("Button", "PortalForeverPortalTimer", UIParent)
+		f:SetSize(300, 30)
+		f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		f:SetScript("OnClick", function(_, mouse) Core.portalAdvertise(mouse == "RightButton" and "yell" or nil) end)
+		f:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			tipLine(L("Müşteri çağır", "Call customers"))
+			tipLine(L("Sol tık: açık portal reklamı reklam kanalına", "Left click: the open-portal advert to the advert channel"), 0.8, 0.8, 0.8)
+			tipLine(L("Sağ tık: yell", "Right click: yell it"), 0.8, 0.8, 0.8)
+			GameTooltip:Show()
+		end)
+		f:SetScript("OnLeave", hideTip)
+		f:SetFrameStrata("HIGH")
+		f.icon = f:CreateTexture(nil, "ARTWORK")
+		f.icon:SetSize(26, 26)
+		f.icon:SetPoint("RIGHT", f, "CENTER", -70, 0)
+		f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		f.text = text(f, F_TIMER, "LEFT")
+		f.text:SetPoint("LEFT", f.icon, "RIGHT", 8, 0)
+		local acc = 0
+		f:SetScript("OnUpdate", function(self, elapsed)
+			acc = acc + (elapsed or 0)
+			if acc < 0.1 then return end
+			acc = 0
+			updatePortalTimer(self)
+		end)
+		f:Hide()
+		portalTimer = f
+	end
+	f.destName = d.name
+	f.icon:SetTexture(d.icon)
+	f.closesAt = GetTime() + (tonumber(seconds) or 60)
+	f.shownSecs = nil
+	f:ClearAllPoints()
+	if bar and bar:IsVisible() then
+		f:SetPoint("BOTTOM", bar, "TOP", 0, 8)
+	else
+		f:SetPoint("TOP", UIParent, "TOP", 0, -150)
+	end
+	f:Show()
+	updatePortalTimer(f)
+end
+
 function UI.askChatReload()
 	if not (StaticPopupDialogs and StaticPopup_Show and ReloadUI) then
 		ns.Print(L("Portal sekmesi hazır. Sohbet kutusu sorunsuz çalışsın diye bir kez /reload yaz.",
