@@ -17,7 +17,7 @@ trade açar ya da scroll kullanır.
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
 | **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>-retail.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.7. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.8. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -73,11 +73,16 @@ Sürüm 0.5.7. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
   çağrılır: "Portal to Undercity is open for 42 more sec! Want in?" (sol tık reklam kanalı, sağ tık yell). Gelen
   oyuncu açık portala katılır, ikinci portal açılmaz.
 - **Ekran uyarısı.** Her yeni istek ve sonradan söylenen şehir ekranın ortasında büyük yazıyla çıkar.
-- **Portal sohbet sekmesi.** Müşterilerinizle fısıltılar (onların ve sizin), servis açıkken grup sohbeti ve addonun
-  kendi satırları General'in yanındaki "Portal" sekmesine gider, General temiz kalır. Diğer fısıltılar yerinde
-  kalır. Sohbet penceresinin hemen üstünde ayrı bir pencere olarak açılır: sekmesinden sürükleyerek taşıyın,
-  köşesinden boyutlandırın. Ayarlar'dan ya da `/pf chat` ile kapanır. Sohbeti kendi pencerelerinde gösteren
-  Chattynator açıkken Portal sekmesi yapılmaz: bu satırlar Chattynator pencerelerinde kalır.
+- **Portal sohbet penceresi.** Müşterilerinizle fısıltılar (onların ve sizin), grup sohbeti ve addonun kendi
+  satırları addonun kendi "Portal" penceresine gider, General temiz kalır. Diğer fısıltılar yerinde kalır. Servis
+  açılınca sohbetin hemen üstünde açılır, servis kapanınca kapanır: üzerinden sürükleyerek taşıyın, köşesinden
+  boyutlandırın, tekerlekle kaydırın, isme tıklayıp fısıldayın, yazı boyutu için **A-** / **A+**. Penceredeki **Sohbete tak**
+  düğmesine basılırsa (başlığına sağ tık, Ayarlar > **Sohbet sekmesi olarak** ya da `/pf chat tab` de olur; geri
+  dönmek için sekmeyi kapatın ya da `/pf chat window` yazın) oyunun sohbetinde,
+  General'in yanında bir sekme olur; sekmesinden sürükleyip dışarı alabilirsiniz. Yeni sekme bir kez /reload ister
+  ve servis kapalıyken de yerinde kalır. Ayarlar'dan ya da `/pf chat` ile kapanır. Sohbeti
+  kendi pencerelerinde gösteren Chattynator açıkken Portal penceresi açılmaz: bu satırlar Chattynator
+  pencerelerinde kalır.
 - **Ev işleri.** İşi biten oyuncu 45 saniye sonra, tek tuşa bir sonraki basışınızla gruptan çıkarılır; sessiz kalan fısıltı sekmeleri kapanır.
 - **Türkçe ve İngilizce arayüz.** Yeni kurulum İngilizce açılır; Ayarlar sekmesinden ya da `/pf lang tr` ile Türkçeye
   geçin, çıkan pencere arayüzü yeniden yüklemeyi sorar (eski sürümden gelen ayarlar Türkçe kalır). Oyun yazı tiplerinde olmayan ş ğ ı harfleri s g i
@@ -231,6 +236,9 @@ ayrılınca satırı sıradan silinir.
 
 **Kara liste.** Portal, su, yemek ya da kutu açma alıp tip vermeden gruptan ayrılan olunca sohbette "Ali tip vermeden
 gitti" yazar ve bir pencere **Kara listeye al** / **Alma** diye sorar. Siz evet demeden kimse kara listeye girmez.
+Aynı oyuncuya bir kez **Tipsiz gidene** fısıltısı da gider: bir dahaki sefere küçük bir tipin hoş olacağını söyleyen
+nazik bir satır. Yalnızca kesin bir şey alana gider: trade ile su, yemek ya da kutu açma, ya da geçtiği görülen
+portal (metni boşaltırsanız gönderilmez).
 Kara listedekinin genel kanaldaki istekleri atlanır. Fısıltıyla istek
 yaparsa ya da fiyat sorarsa 10 dakikada bir **Kara listedeki fısıldayınca** mesajını alır: "Sorry Ali, you left
 without a tip last time, so no service. A tip in a trade clears it." Trade'de tip verirse listeden çıkar. Soru Ayarlar
@@ -383,7 +391,7 @@ Resimler İngilizce arayüzden (Türkçe arayüzün düzeni aynı); oyuncu isiml
 | **Portallar** | Etiketli portal butonları; rune, su, yemek ve scroll sayıları; portal seçenekleri; su ve yemek miktarları; hazır tutulacak stok; büyük tipe hediye. |
 | **Reklam** | Canlı önizlemeli ve karakter sayaçlı reklam metni, fiyat, kanal, hatırlatma dakikası, gönder butonu; fiyatı ve seçenekleriyle mahsur oyuncu reklamı. |
 | **Geçmiş** | Son 14 gün (müşteri, portal, su, yemek, kazanç), son 18 tip ve sıfırlama butonu. |
-| **Ayarlar** | Otomatik işler, çıkarma süresi, ne sattığınız, kutu seviyesi, görünüm, dinlenen kanallar, yok sayılanlar ve kara liste, ekran uyarısı, Portal sohbet sekmesi ve fısıltı sekmeleri ve seçilebilir sekiz simgesiyle başınızdaki işaret. |
+| **Ayarlar** | Otomatik işler, çıkarma süresi, ne sattığınız, kutu seviyesi, görünüm, dinlenen kanallar, yok sayılanlar ve kara liste, ekran uyarısı, Portal sohbet penceresi ve fısıltı sekmeleri ve seçilebilir sekiz simgesiyle başınızdaki işaret. |
 | **Mesajlar** | Bütün fısıltı şablonları ve `{etiket}` listesi. |
 | **Çubuk** | Çubuğun boyutu, konum kilidi, ortaya alma, panel altındaki düğmelerin hizası (sol, orta, sağ), bir sıradaki düğme sayısı ve küçük (sadece simge) çubuk. |
 
@@ -422,7 +430,8 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 | `/pf ad` | Reklamı gönderir |
 | `/pf ad2` | Mahsur oyuncu reklamını gönderir |
 | `/pf bar` | Çubuğu gizler ya da gösterir |
-| `/pf chat` | Portal sohbet sekmesini açar ya da kapatır |
+| `/pf chat` | Portal sohbetini açar ya da kapatır |
+| `/pf chat tab` / `/pf chat window` | Portal sohbeti oyunun sohbetinde sekme ya da ayrı pencere olur |
 | `/pf confirm` | Kendi portalınızda ikinci tık onayını açar ya da kapatır |
 | `/pf bar lock` / `small` / `medium` / `large` / `left` / `center` / `right` / `reset` | Çubuğu kilitler ya da kilidi açar, boyutlandırır, düğmelerini hizalar, ekranın ortasına geri alır |
 | `/pf minimap` | Minimap simgesini gizler ya da gösterir (simgeye Ctrl + sol tık da gizler) |
@@ -465,7 +474,8 @@ Bütün ayarlar hesap bazında `PortalForeverDB` içinde saklanır. Başlıca va
 | Ekran uyarısı | açık | Ayarlar |
 | Savaşta çubuğu ve pencereyi gizle (tuşunuz yine çalışır) | açık | Ayarlar |
 | Kendimi işaretle (gruptayken, servis açıkken) | açık, yıldız | Ayarlar |
-| Portal sohbet sekmesi (müşteri sohbeti General'den ayrı) | açık | Ayarlar |
+| Portal sohbeti (müşteri sohbeti General'den ayrı, servis açıkken) | açık | Ayarlar |
+| Portal sohbeti ayrı pencere yerine oyunun sohbetinde sekme olsun | kapalı | Ayarlar |
 | Müşteri sohbeti General'de de kalsın | kapalı | Ayarlar |
 | Sessiz fısıltı sekmesini kapat | 45 sn, servis açıkken | Ayarlar |
 | Fiyat `{price}` | "Free, tips welcome" | Reklam |
@@ -489,7 +499,7 @@ Her fısıltı Mesajlar sekmesinden değiştirilebilir; **Varsayılana dön** es
 | `{pin}` | durduğunuz yere harita pini linki |
 | `{mark}` | **Kendimi işaretle** açıkken " - look for the star over my head!", değilse boş |
 
-Şablonlar: `invite`, `whereTo`, `full`, `tipFirst`, `priceAnswer`, `blacklisted`, `trade`, `thanks`, `portalUp`, `remoteInvite`, `remoteHere`,
+Şablonlar: `invite`, `whereTo`, `full`, `tipFirst`, `priceAnswer`, `blacklisted`, `noTip`, `inGroup`, `trade`, `thanks`, `portalUp`, `remoteInvite`, `remoteHere`,
 `lockbox`, `mapPin`, `ad`, `remoteAd`. Boş şablon gönderilmez: harita pini fısıltısını durdurmak için `mapPin`'i
 silin.
 

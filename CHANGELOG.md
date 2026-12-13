@@ -1,7 +1,45 @@
 # Changelog
 
-## Unreleased
+## 0.5.8
 
+- **Who whispers only "inv" is a portal customer now:** the advert asks for "/w me 'inv'", and a player who did just
+  that and never named a city was not counted for the portal you opened. No trade for the tip was offered for them
+  and nothing was said when they left without one. Now a customer in your group who named no city takes the portal
+  you open: the one-key button offers the trade for the tip, and leaving without one is reported (both builds).
+- **A polite whisper to who leaves without a tip:** "Hi Ali! I got no tip for a portal to Orgrimmar this time. A
+  small tip next time would mean a lot, it keeps the portals coming. Safe travels :)". Sent once, and only to who
+  got something for certain: water, food or an opened box in a trade, or a portal they were seen going through
+  (next to you first, then on another map). Who left the group standing beside you, who answered from another
+  city and never came, and a group member who asked for nothing get no whisper; you are still told. The text is
+  on the Messages tab ("Left without a tip"); empty switches it off, and so does **Ask about who leaves without a
+  tip** (both builds).
+- **"You are already in a group":** when an invite fails because the player is in a group already, they now get a
+  whisper saying so, once ("Leave it and whisper me 'inv' again, or invite me"). Before, they heard nothing and
+  waited. Messages tab, "Already in a group" (both builds).
+- **"Press the key to trade" on screen:** the game opens a trade only from a click or key press, so the addon cannot
+  open it by itself. When a customer comes within reach, big letters now say "Ali is next to you: press the key to
+  trade", once per customer (both builds).
+- **Portal chat is a window of its own:** the Portal chat was one of the game's chat windows, so it could land in
+  the chat dock next to General and its lines seemed to move there. It is now the addon's own window: customers'
+  whispers, group chat and the addon's lines are written into it, it opens when the service goes on and closes when
+  the service goes off. Drag it to move, hold its bottom right corner and pull to size it, scroll with the wheel, click a name to whisper,
+  and make the text smaller or bigger with **A-** / **A+** at its top. Lines start at the bottom, as in the game's
+  chat. The old "Portal" chat tab is closed once per character; no /reload is asked for the window (both builds).
+- **...or a tab in the chat, your choice:** the **Into chat** button on the window (or a right click on its title
+  line), Settings > **As a chat tab (next to General)**, or `/pf chat tab` and `/pf chat window`. As a tab, the
+  Portal chat is in the game's chat: docked next to General, and dragged out
+  by its tab like any chat tab. The lines are written into it the same way, so they no longer slip into General.
+  A new tab asks for one /reload (a chat window made by an addon marks the chat box until then), so the tab stays
+  in place while the service is off instead of being made again each time. Close the tab (right click on it) and
+  the Portal chat goes back to its own window (both builds).
+- Settings: the channels to listen to are two to a row, so the Chat block has room for its new line.
+- Lines that were not taken as a request go to the log (`/pf log`): a whisper or a public line that speaks of a
+  portal, a mage, water, food or a city and still was no request (a public one once per player every five
+  minutes). A missed request can be found there. Other whispers are not written down (both builds).
+- A customer who "inv"s from another capital is no longer counted for the portal you open where you stand, and a
+  customer who got water is no longer counted for a portal cast for someone else (both builds).
+- Fixed: a right click on a queue row opens a whisper to that player again on WoW Forever and Classic Era, and a
+  customer's whisper tab is not closed while you type in it (the game moved both functions).
 - **The portal's direction in Trade chat:** Trade chat is read in every capital, so an advert sent to a chat channel
   now says where the portal starts: "WTS UC 2 [Portal: Orgrimmar] [Portal: Thunder Bluff]" (or "portals UC 2
   Orgrimmar / Thunder Bluff" when the links do not fit), and the open-portal advert reads "Portal UC 2 Orgrimmar
