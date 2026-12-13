@@ -2031,23 +2031,6 @@ function UI.chatWindow()
 	end
 	sizeButton("A+", 1, -6, L("Yazıyı büyüt", "Bigger text"))
 	sizeButton("A-", -1, -32, L("Yazıyı küçült", "Smaller text"))
-	-- into the game's chat as a tab (the same as Settings > As a chat tab)
-	local function toChat()
-		Core.setChatDock(true)
-		local note = Core.chatTabNote()
-		if note then ns.Print(note) end
-		Core.changed()
-	end
-	local dockTip = L("Portal sohbetini oyunun sohbetine, General'in yanına sekme olarak taşır (bir kez /reload ister). Geri almak için sekmeye sağ tıklayıp pencereyi kapat ya da /pf chat window yaz.",
-		"Moves the Portal chat into the game's chat as a tab next to General (asks for one /reload). To bring the window back, right-click the tab and close it, or type /pf chat window.")
-	local dockButton = button(f, L("Sohbete tak", "Into chat"), 78, 16, toChat)
-	dockButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -60, -3)
-	dockButton:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:AddLine(T(dockTip), 1, 1, 1, true) -- wrapped
-		GameTooltip:Show()
-	end)
-	dockButton:SetScript("OnLeave", hideTip)
 	-- a right click on the title line: the same choices as a small menu of our own (the game's drop-down menu is
 	-- left alone: an addon using it can mark the game's own menus)
 	local menu, catcher
@@ -2071,7 +2054,6 @@ function UI.chatWindow()
 				menu:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.9)
 			end
 			local items = {
-				{ L("Sohbete sekme olarak tak", "Move into the chat as a tab"), toChat },
 				{ L("Yazıyı büyüt", "Bigger text"), function() db.ui.chatFont = math.min(CHAT_FONT_MAX, (tonumber(db.ui.chatFont) or baseSize) + 1); applySize() end, true },
 				{ L("Yazıyı küçült", "Smaller text"), function() db.ui.chatFont = math.max(CHAT_FONT_MIN, (tonumber(db.ui.chatFont) or baseSize) - 1); applySize() end, true },
 				{ L("Portal sohbetini kapat", "Switch the Portal chat off"), function()
@@ -2346,23 +2328,6 @@ local function buildSettingsPage(p)
 	end)
 	tab:HookScript("OnLeave", hideTip)
 	check(p, L("General'de de kalsın", "Also keep in General"), x + 150, -218, "chatKeep")
-	-- where it is: a tab in the game's chat (dragged out by its tab like any chat tab) or the window of our own
-	local dock = check(p, L("Sohbet sekmesi olarak (General'in yanında)", "As a chat tab (next to General)"), x, -244, nil, function() return db.chatDock end,
-		function(v)
-			Core.setChatDock(v)
-			local note = Core.chatTabNote()
-			if note then ns.Print(note) end
-		end)
-	dock:HookScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		tipLine(L("İşaretli: Portal sohbeti oyunun sohbetinde, General'in yanında bir sekme. Sekmesinden sürükleyip dışarı alabilirsin.",
-			"Ticked: the Portal chat is a tab in the game's chat, next to General. Drag it out by its tab if you like."), 1, 1, 1)
-		tipLine(L("İşaretsiz: ayrı pencere, servis kapanınca kapanır.", "Not ticked: a window of its own, closed with the service."), 1, 1, 1)
-		tipLine(L("Sekme ilk açıldığında bir kez /reload istenir; sekme servis kapalıyken de yerinde kalır.",
-			"A new tab asks for one /reload; the tab stays where it is while the service is off."), 0.8, 0.8, 0.8)
-		GameTooltip:Show()
-	end)
-	dock:HookScript("OnLeave", hideTip)
 	check(p, L("Sessiz fısıltı sekmesini kapat, sn:", "Close quiet whisper tabs after s:"), x, -270, "closeWhispers")
 	edit(p, 40, x + 250, -270, function() return db.closeWhisperDelay end, function(v)
 		local n = tonumber(v)

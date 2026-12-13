@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.5.8"
+ns.VERSION = "0.5.9"
 ns.PORTAL_SECONDS = 60 -- a mage portal stays open one minute
 
 -- The game's fonts (Friz Quadrata in tooltips and buttons) have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text
@@ -135,7 +135,7 @@ ns.DEFAULTS = {
 	closeWhisperDelay = 45, -- seconds
 	chatTab = true,         -- customers' whispers, group chat and our own lines go to a "Portal" window of their own (service on)
 	chatKeep = false,       -- ... and stay in the other chat windows too
-	chatDock = false,       -- where that Portal chat is: false a window of the addon's own, true a tab in the game's chat
+	chatDock = false,       -- always false since 0.5.9 (a tab in the game's chat broke the game's whisper tabs)
 	tipFirst = false,       -- arm the portal only after the player traded a tip
 	autoTrade = true,       -- unused since 0.3.1: the client allows a trade only from a click, the one-key button offers it
 	tipTrade = true,        -- the button offers portal customers a trade for the tip (before the portal with tipFirst, after it otherwise)

@@ -16,7 +16,7 @@ trade or use a scroll.
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
 | **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>-retail.zip`, see [Retail](#retail-midnight) |
 
-Version 0.5.8. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.9. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -74,10 +74,8 @@ Version 0.5.8. Everything runs inside the game. There is no desktop program and 
 - **Portal chat window**: your customers' whispers (theirs and yours), group chat and the addon's own lines go to a
   "Portal" window of the addon's own, so General stays clean. Other whispers stay where they were. It opens right
   above the chat when the service goes on and closes when it goes off: drag it to move, size it by its corner,
-  scroll with the wheel, click a name to whisper, **A-** / **A+** for the text size. Or press **Into chat** on the window
-  (also a right click on its title, Settings > **As a chat tab**, or `/pf chat tab`; back with `/pf chat window`
-  or by closing the tab) and it is a tab in the game's chat next to General, which
-  you can drag out by its tab; a new tab asks for one /reload and stays while the service is off. Off in Settings or with `/pf chat`. With Chattynator, which shows
+  scroll with the wheel, click a name to whisper, **A-** / **A+** for the text size. (Version 0.5.8 could also put it in the game's chat as a tab;
+  that tab kept the game's "new whisper tab" from opening, so it is gone and the window is used.) Off in Settings or with `/pf chat`. With Chattynator, which shows
   the chat in windows of its own, the Portal window is not opened: these lines stay in Chattynator's windows.
 - **Housekeeping**: served players are removed from the group with your next key press after 45 seconds, and quiet whisper tabs are closed.
 - **English and Turkish interface**: a new install is in English. Switch on the Settings tab or with `/pf lang tr`;
@@ -432,7 +430,6 @@ There are two adverts:
 | `/pf ad2` | Send the stuck-player advert |
 | `/pf bar` | Hide or show the bar |
 | `/pf chat` | Switch the Portal chat on or off |
-| `/pf chat tab` / `/pf chat window` | The Portal chat as a tab in the game's chat, or as a window of its own |
 | `/pf confirm` | Switch the second-click check on your own portal on or off |
 | `/pf bar lock` / `small` / `medium` / `large` / `left` / `center` / `right` / `reset` | Lock or unlock the bar, size it, line up its buttons, move it back to the screen center |
 | `/pf minimap` | Hide or show the minimap icon (Ctrl + left click on the icon hides it too) |

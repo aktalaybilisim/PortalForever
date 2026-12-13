@@ -933,75 +933,31 @@ do
 	Core.clear()
 end
 
--- the Portal chat as a tab in the game's chat (Settings > As a chat tab): a game chat window named "Portal", made
--- once (a reload is offered), with nothing of the game's own in it: our lines are written in. It stays while the
--- service is off; switching back to the window, or closing the tab, puts the Portal chat in the window again
+-- No Portal tab in the game's chat any more (0.5.9): it kept the game's whisper tabs from opening. A tab of 0.5.8
+-- (chatDock on) is closed once per character and the Portal chat is the window; asking for a tab makes none
 do
 	clock = clock + 60
 	Core.clear()
-	local opened, cleared, reloads = 0, 0, 0
-	local frames = {}
-	local function chatFrame(i)
-		local got = {}
-		local f = { got = got, messageTypeList = { "SAY", "WHISPER" }, AddMessage = function(_, m) got[#got + 1] = m end }
-		f.RemoveAllMessageGroups = function(self) cleared = cleared + 1; self.messageTypeList = {} end
-		f.RemoveAllChannels = function() end
-		frames[i] = f
-		return f
-	end
+	local opened, closed = 0, 0
 	GetChatWindowInfo = function(i) local n = chatWindows[i]; if n then return n, 14, 1, 1, 1, 1, true, false, true end end
-	FCF_OpenNewWindow = function(name)
-		opened = opened + 1
-		chatWindows[3] = name
-		ChatFrame3 = chatFrame(3)
-		return ChatFrame3
-	end
-	local askReload = ns.UI.askChatReload
-	ns.UI.askChatReload = function() reloads = reloads + 1 end
-	db.enabled, db.chatTab, db.chatKeep, db.chatDock = true, true, false, false
+	FCF_OpenNewWindow = function(name) opened = opened + 1; chatWindows[3] = name; return ChatFrame3 end
+	chatWindows[3] = "Portal"
+	ChatFrame3 = { messageTypeList = {}, AddMessage = function() end, RemoveAllMessageGroups = function() end, RemoveAllChannels = function() end }
+	db.enabled, db.chatTab, db.chatKeep, db.chatDock, db.chatUndocked = true, true, false, true, nil
+	db.chatMoved = { [Core.charKey and Core.charKey() or "x"] = true }
 	Core.openChatTab(true)
 	local win, lines = _G.PortalForeverChat, ns.chatFrame
-	if not (win and win._shown and lines) then error("chat tab: the window should be open first") end
+	print("  no chat tab: old tab closed=" .. tostring(chatWindows[3] == nil) .. " docked=" .. tostring(db.chatDock)
+		.. " window shown=" .. tostring(win and win._shown))
+	if chatWindows[3] then error("no chat tab: the Portal tab of 0.5.8 should be closed") end
+	if db.chatDock or not (win and win._shown) or ns.chatFrame ~= lines then error("no chat tab: the Portal chat should be the window") end
 	Core.setChatDock(true)
-	local tab = ChatFrame3
-	print("  chat tab: made=" .. opened .. " reload asked=" .. reloads .. " window shown=" .. tostring(win._shown)
-		.. " lines go to the tab=" .. tostring(ns.chatFrame == tab) .. " game groups left=" .. #(tab and tab.messageTypeList or { 1 }))
-	if opened ~= 1 or reloads ~= 1 then error("chat tab: one tab should be made and one reload offered") end
-	if win._shown then error("chat tab: the window of our own should be closed") end
-	if ns.chatFrame ~= tab or #tab.messageTypeList ~= 0 then error("chat tab: our lines go to the tab, and nothing of the game's own") end
-	-- a customer's whisper: hidden in General by the filter, written into the tab
-	Core.handleRequest("Ali", P.parse("wtb water", true, Core.knownDests()), "Whisper", true)
-	local before = #tab.got
-	local hidden = chatFilters.CHAT_MSG_WHISPER(DEFAULT_CHAT_FRAME, "CHAT_MSG_WHISPER", "thx a lot", "Ali", nil, nil, nil, nil, nil, nil, nil, nil, 1201)
-	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "thx a lot", "Ali", "", "", "", "", 0, 0, "", 0, 1201)
-	local written = false
-	for i = before + 1, #tab.got do if tab.got[i]:find("thx a lot", 1, true) then written = true end end
-	if not (hidden and written) then error("chat tab: a customer's whisper should be in the tab and not in General") end
-	-- the service goes off: the tab stays (making it again would want another reload), nothing is hidden
-	Core.setEnabled(false)
-	local offHidden = chatFilters.CHAT_MSG_WHISPER(DEFAULT_CHAT_FRAME, "CHAT_MSG_WHISPER", "u there?", "Ali", nil, nil, nil, nil, nil, nil, nil, nil, 1202)
-	print("  chat tab, service off: tab kept=" .. tostring(chatWindows[3] == "Portal") .. " hidden in General=" .. tostring(offHidden) .. " made=" .. opened)
-	if chatWindows[3] ~= "Portal" or offHidden or ns.chatFrame then error("chat tab: with the service off the tab stays and nothing is moved") end
-	Core.setEnabled(true)
-	if opened ~= 1 or ns.chatFrame ~= tab then error("chat tab: the service back on uses the same tab") end
-	-- back to the window: the tab is closed, the window opens
-	Core.setChatDock(false)
-	print("  chat tab, back to the window: tab closed=" .. tostring(chatWindows[3] == nil) .. " window shown=" .. tostring(win._shown))
-	if chatWindows[3] or not win._shown or ns.chatFrame ~= lines then error("chat tab: back to the window of our own") end
-	-- the player closes the tab by hand: the Portal chat goes back to the window
-	Core.setChatDock(true)
-	if opened ~= 2 or win._shown then error("chat tab: switched on again, a tab is made") end
-	FCF_Close(ChatFrame3)
-	for _ = 1, 2 do local tm = timers; timers = {}; for _, fn in ipairs(tm) do pcall(fn) end end
-	print("  chat tab, closed by hand: docked=" .. tostring(db.chatDock) .. " window shown=" .. tostring(win._shown))
-	if db.chatDock or not win._shown or ns.chatFrame ~= lines then error("chat tab: closed by hand, the window comes back") end
-	-- every chat window in use: no tab can be made, the window stays
-	for i = 3, 10 do chatWindows[i] = "Mine" .. i end
-	Core.setChatDock(true)
-	if db.chatDock or opened ~= 2 or not win._shown then error("chat tab: with no free chat window the window of our own stays") end
-	for i = 3, 10 do chatWindows[i] = nil end
-	ns.UI.askChatReload = askReload
-	GetChatWindowInfo, FCF_OpenNewWindow, ChatFrame3 = nil, nil, nil
+	if opened ~= 0 or db.chatDock then error("no chat tab: no tab is made any more") end
+	chatWindows[3] = "Portal" -- the player's own tab by that name later on: left alone
+	Core.openChatTab(true)
+	if not chatWindows[3] then error("no chat tab: the old tab is closed only once") end
+	chatWindows[3], ChatFrame3 = nil, nil
+	GetChatWindowInfo, FCF_OpenNewWindow = nil, nil
 	Core.setChatTab(false)
 	Core.clear()
 end

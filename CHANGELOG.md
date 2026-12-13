@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.9
+
+- **Whisper tabs open again:** with the Portal chat as a tab in the game's chat (0.5.8), the game's own whisper tabs
+  ("New whispers: new tab") stopped opening and whispers and Battle.net messages were hard to find. That tab was a
+  chat window of the game, so it did this even with the addon off. The tab option is gone: the Portal chat is always
+  the window of its own, and a Portal tab from 0.5.8 is closed once per character at login. The **Into chat**
+  button, its title menu line, Settings > **As a chat tab** and `/pf chat tab` are gone with it (both builds).
+
 ## 0.5.8
 
 - **Who whispers only "inv" is a portal customer now:** the advert asks for "/w me 'inv'", and a player who did just

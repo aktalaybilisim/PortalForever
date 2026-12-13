@@ -17,7 +17,7 @@ trade açar ya da scroll kullanır.
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
 | **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>-retail.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.8. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.9. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -74,11 +74,9 @@ Sürüm 0.5.8. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
 - **Portal sohbet penceresi.** Müşterilerinizle fısıltılar (onların ve sizin), grup sohbeti ve addonun kendi
   satırları addonun kendi "Portal" penceresine gider, General temiz kalır. Diğer fısıltılar yerinde kalır. Servis
   açılınca sohbetin hemen üstünde açılır, servis kapanınca kapanır: üzerinden sürükleyerek taşıyın, köşesinden
-  boyutlandırın, tekerlekle kaydırın, isme tıklayıp fısıldayın, yazı boyutu için **A-** / **A+**. Penceredeki **Sohbete tak**
-  düğmesine basılırsa (başlığına sağ tık, Ayarlar > **Sohbet sekmesi olarak** ya da `/pf chat tab` de olur; geri
-  dönmek için sekmeyi kapatın ya da `/pf chat window` yazın) oyunun sohbetinde,
-  General'in yanında bir sekme olur; sekmesinden sürükleyip dışarı alabilirsiniz. Yeni sekme bir kez /reload ister
-  ve servis kapalıyken de yerinde kalır. Ayarlar'dan ya da `/pf chat` ile kapanır. Sohbeti
+  boyutlandırın, tekerlekle kaydırın, isme tıklayıp fısıldayın, yazı boyutu için **A-** / **A+**. (0.5.8 sürümü onu oyunun sohbetine sekme olarak
+  da koyabiliyordu; o sekme oyunun "yeni fısıltı sekmesi"nin açılmasını engellediği için kaldırıldı, pencere
+  kullanılır.) Ayarlar'dan ya da `/pf chat` ile kapanır. Sohbeti
   kendi pencerelerinde gösteren Chattynator açıkken Portal penceresi açılmaz: bu satırlar Chattynator
   pencerelerinde kalır.
 - **Ev işleri.** İşi biten oyuncu 45 saniye sonra, tek tuşa bir sonraki basışınızla gruptan çıkarılır; sessiz kalan fısıltı sekmeleri kapanır.
@@ -425,7 +423,6 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 | `/pf ad2` | Mahsur oyuncu reklamını gönderir |
 | `/pf bar` | Çubuğu gizler ya da gösterir |
 | `/pf chat` | Portal sohbetini açar ya da kapatır |
-| `/pf chat tab` / `/pf chat window` | Portal sohbeti oyunun sohbetinde sekme ya da ayrı pencere olur |
 | `/pf confirm` | Kendi portalınızda ikinci tık onayını açar ya da kapatır |
 | `/pf bar lock` / `small` / `medium` / `large` / `left` / `center` / `right` / `reset` | Çubuğu kilitler ya da kilidi açar, boyutlandırır, düğmelerini hizalar, ekranın ortasına geri alır |
 | `/pf minimap` | Minimap simgesini gizler ya da gösterir (simgeye Ctrl + sol tık da gizler) |

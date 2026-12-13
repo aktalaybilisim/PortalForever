@@ -2600,6 +2600,24 @@ function Core.openChatTab(migrate)
 	if migrate then chatTab.ready = true end
 	local me = unitKeys("player")[1]
 	if type(db.chatMoved) ~= "table" then db.chatMoved = {} end
+	-- No more Portal tab in the game's chat (0.5.9): a game chat window docked next to General kept the game's own
+	-- whisper tabs ("New whispers: new tab") from opening, and the window is the game's, so it did so with the addon
+	-- off too. A tab of 0.5.8 is closed once per character; the Portal chat is the window of our own.
+	db.chatDock = false
+	if type(db.chatUndocked) ~= "table" then db.chatUndocked = {} end
+	if chatTab.ready and me and not db.chatUndocked[me] then
+		db.chatUndocked[me], db.chatMoved[me] = true, true
+		local ok, old = pcall(findChatTab)
+		if ok and old and FCF_Close then
+			chatTab.game = nil
+			chatTab.closing = true
+			pcall(FCF_Close, old)
+			chatTab.closing = false
+			log(L("Portal sohbet sekmesi kapatıldı (fısıltı sekmelerini bozuyordu)", "Portal chat tab closed (it broke the whisper tabs)"))
+			Print(L("Portal sekmesi sohbetten kaldırıldı: oyunun yeni fısıltı sekmelerinin açılmasını engelliyordu. Portal sohbeti artık kendi penceresinde.",
+				"The Portal tab is gone from the chat: it kept the game's new whisper tabs from opening. The Portal chat is in its own window now."))
+		end
+	end
 	local on = db.chatTab and true or false
 	local other = on and Core.chatReplacer() or nil
 	if other and not chatTab.told then
@@ -2649,8 +2667,9 @@ function Core.setChatTab(on)
 end
 
 -- Where the Portal chat is: true a tab in the game's chat, false a window of the addon's own.
-function Core.setChatDock(on)
-	db.chatDock = on and true or false
+-- (0.5.9: always the window; the tab in the game's chat broke the game's whisper tabs)
+function Core.setChatDock()
+	db.chatDock = false
 	Core.openChatTab()
 end
 
@@ -3099,9 +3118,13 @@ SlashCmdList.PORTALFOREVER = function(input)
 		changed()
 	elseif cmd == "chat" and (rest:lower() == "tab" or rest:lower() == "window") then
 		db.chatTab = true
-		Core.setChatDock(rest:lower() == "tab")
-		Print(Core.chatTabNote() or db.chatDock and L("Portal sohbeti: sohbetin içinde sekme.", "Portal chat: a tab in the chat.")
-			or L("Portal sohbeti: ayrı pencere (servis açıkken görünür).", "Portal chat: a window of its own (shown while the service is on)."))
+		Core.setChatDock(false)
+		if rest:lower() == "tab" then
+			Print(L("Sohbet sekmesi seçeneği kaldırıldı: oyunun yeni fısıltı sekmelerini bozuyordu. Portal sohbeti kendi penceresinde.",
+				"The chat tab option is gone: it broke the game's new whisper tabs. The Portal chat is in its own window."))
+		else
+			Print(Core.chatTabNote() or L("Portal sohbeti: ayrı pencere (servis açıkken görünür).", "Portal chat: a window of its own (shown while the service is on)."))
+		end
 		changed()
 	elseif cmd == "chat" then
 		Core.setChatTab(not db.chatTab)
