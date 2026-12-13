@@ -17,7 +17,7 @@ trade açar ya da scroll kullanır.
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
 | **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>-retail.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.9. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.10. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -74,7 +74,7 @@ Sürüm 0.5.9. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
 - **Portal sohbet penceresi.** Müşterilerinizle fısıltılar (onların ve sizin), grup sohbeti ve addonun kendi
   satırları addonun kendi "Portal" penceresine gider, General temiz kalır. Diğer fısıltılar yerinde kalır. Servis
   açılınca sohbetin hemen üstünde açılır, servis kapanınca kapanır: üzerinden sürükleyerek taşıyın, köşesinden
-  boyutlandırın, tekerlekle kaydırın, isme tıklayıp fısıldayın, yazı boyutu için **A-** / **A+**. (0.5.8 sürümü onu oyunun sohbetine sekme olarak
+  boyutlandırın, tekerlekle kaydırın, isme tıklayıp fısıldayın, yazı boyutu için **A-** / **A+**, yazışmaları düz metin olarak kopyalamak için **Kopyala** (Ctrl+C); sağ tıkla **Geçmiş sohbeti temizle**. Çubuktaki sohbet balonu Portal sohbetini açar ve kapatır (gri: kapalı, fısıltılar oyunun sohbetinde kalır). (0.5.8 sürümü onu oyunun sohbetine sekme olarak
   da koyabiliyordu; o sekme oyunun "yeni fısıltı sekmesi"nin açılmasını engellediği için kaldırıldı, pencere
   kullanılır.) Ayarlar'dan ya da `/pf chat` ile kapanır. Sohbeti
   kendi pencerelerinde gösteren Chattynator açıkken Portal penceresi açılmaz: bu satırlar Chattynator
@@ -115,9 +115,10 @@ sohbet satırı ──> algılama ──> sıra ──> davet + fısıltı ─�
 
 ### 1. Sohbette bir istek görünür
 
-Addon Trade, General, hizmet kanalları, Say / Yell, fısıltı ve parti / raid sohbetini okur. Her kaynağı Ayarlar
-sekmesinden kapatabilirsiniz. Varsayılan olarak genel kanallar sadece ana şehirdeyken okunur; fısıltılar her yerde
-okunur.
+Addon Trade, General, hizmet kanalları, Say / Yell, fısıltı ve parti / raid sohbetini okur. **Kanallar...**
+(Ayarlar ya da Reklam sekmesi) Say, Yell ve girdiğiniz her kanalı **Dinle** ve **Reklam** kutularıyla listeler; neyin
+okunacağını ve reklamın nereye gideceğini oradan seçersiniz. Fısıltının kutusu Ayarlar sekmesindedir. Varsayılan
+olarak genel kanallar sadece ana şehirdeyken okunur; fısıltılar her yerde okunur.
 
 **AFK** iken (oyunun işareti: `/afk` ya da beş dakika hiçbir şeye dokunmamak) servis duraklar: yeni istek alınmaz,
 kimse davet edilmez; böylece kimse grubunuzda gelmeyecek bir portalı beklemez. AFK başlayınca sohbette yazar,
@@ -335,7 +336,8 @@ Aynı çubuk **WoW Classic Era**'da, level 1 bir mage'de: henüz portal ya da su
 - **Çubuğun altındaki butonlar:** her portal için bir buton, sonra su, yemek ve boru.
   - Bulunduğunuz şehrin portalı gridir.
   - Köşelerdeki sayılar rune, su ve yemek sayınızdır.
-  - Boru: sol tık reklamı Ayarlar'daki kanala gönderir, sağ tık bağırır (yell). Shift basılıyken aynı şekilde mahsur
+  - Boru: sol tık reklamı **Kanallar...**'da Reklam işaretli kanalların sıradakine gönderir (her tıklamada
+    bir sonraki), sağ tık bağırır (yell). Shift basılıyken aynı şekilde mahsur
     oyuncu reklamını gönderir. Reklam zamanı gelince çerçevesi kırmızı olur.
 - Çubuğu sürükleyerek taşıyın. Sağ tıklayınca ana pencere açılır.
 - Çok mu büyük ya da yolunuza mı çıkıyor? Ana pencerenin **Çubuk** sekmesi **boyutunu** (küçük, orta ya da büyük)
@@ -515,7 +517,7 @@ Bunlar addonun değil, oyunun kurallarıdır:
 | Müşteriye yazarken yazı kutusu Portal penceresinin değil General'in altında açılıyor | Oyunun Seçenekler > Sosyal > Sohbet Stili ayarını "IM Style" yapın: yazı kutusu en son tıkladığınız pencerenin altında açılır. |
 | Logo yerine yeşil kare | Oyunu yeniden başlatın (yeni dosya). |
 | Bir istek yakalanmadı | `/pf test <mesaj>` ile deneyin. Ana şehirde misiniz? O kanal Ayarlar'da açık mı? |
-| Reklamda "Kanal bulunamadı" | Reklam sekmesinden kanalı seçin; Trade sadece şehirlerde çalışır. |
+| Reklamda "Kanal bulunamadı" | **Kanallar...** penceresinde başka bir kanala Reklam işareti koyun; Trade sadece şehirlerde çalışır. |
 | Trade butonu çıkmıyor | Oyuncu grupta ve yanınızda olmalı. Su, yemek ya da kutu isteyende stok yetmeli, yoksa çubukta önce "Su yap" çıkar. Portal müşterisine tip için trade bir kez önerilir (portaldan sonra, önce tip açıksa portaldan önce); sonrası için satırındaki Trade butonunu kullanın. |
 | Harfler yerine kutucuk | `/pf harf` yazıp `/reload` yapın. |
 | Başımda işaret yok | Servis açık ve grupta olmalısınız; işaret tek tuşa bir sonraki basışınızla konur. Raidde işareti sadece lider ya da yardımcı koyabilir. |

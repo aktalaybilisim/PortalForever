@@ -16,7 +16,7 @@ trade or use a scroll.
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
 | **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>-retail.zip`, see [Retail](#retail-midnight) |
 
-Version 0.5.9. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.10. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -74,7 +74,7 @@ Version 0.5.9. Everything runs inside the game. There is no desktop program and 
 - **Portal chat window**: your customers' whispers (theirs and yours), group chat and the addon's own lines go to a
   "Portal" window of the addon's own, so General stays clean. Other whispers stay where they were. It opens right
   above the chat when the service goes on and closes when it goes off: drag it to move, size it by its corner,
-  scroll with the wheel, click a name to whisper, **A-** / **A+** for the text size. (Version 0.5.8 could also put it in the game's chat as a tab;
+  scroll with the wheel, click a name to whisper, **A-** / **A+** for the text size, **Copy** to copy the chat as plain text (Ctrl+C); right-click it for **Clear the chat**. The chat bubble on the bar switches the Portal chat on and off (grey: off, whispers stay in the game's chat). (Version 0.5.8 could also put it in the game's chat as a tab;
   that tab kept the game's "new whisper tab" from opening, so it is gone and the window is used.) Off in Settings or with `/pf chat`. With Chattynator, which shows
   the chat in windows of its own, the Portal window is not opened: these lines stay in Chattynator's windows.
 - **Housekeeping**: served players are removed from the group with your next key press after 45 seconds, and quiet whisper tabs are closed.
@@ -114,9 +114,10 @@ chat line ──> detection ──> queue ──> invite + whisper ──> playe
 
 ### 1. A request appears in chat
 
-The addon reads Trade, General, the service channels, Say / Yell, whispers and party / raid chat. You can turn each
-source off on the Settings tab. By default public channels are read only while you are in a capital; whispers are
-read everywhere.
+The addon reads Trade, General, the service channels, Say / Yell, whispers and party / raid chat. **Channels...**
+(Settings or Advert tab) lists Say, Yell and every channel you are in, each with a **Listen** and an **Advert** box,
+so you pick what is read and where the advert goes; whispers have their own box on the Settings tab. By default
+public channels are read only while you are in a capital; whispers are read everywhere.
 
 While you are **AFK** (the game's flag: `/afk`, or five minutes without touching anything) the service pauses: new
 requests are not taken and nobody is invited, so no one waits in your group for a portal that will not come. Chat
@@ -342,7 +343,8 @@ The same bar on **WoW Classic Era**, on a level 1 mage: no portal or conjure spe
 - **Buttons under the bar**: one per portal, then water, food and the horn.
   - The portal to your current city is greyed out.
   - The numbers in the corners are your runes, water and food.
-  - The horn: left click sends the advert to the channel set in Settings, right click yells it. With Shift held,
+  - The horn: left click sends the advert to the next chat ticked for adverts in **Channels...** (they take turns,
+    one per click), right click yells it. With Shift held,
     it sends the stuck-player advert the same way. Its frame turns red when an advert is due.
 - Drag the bar to move it. Right-click it to open the main window.
 - Too big, or in the way? The **Bar** tab of the main window sets its **size** (small, medium or large), **locks** its
@@ -520,7 +522,7 @@ These are rules of the game, not of the addon:
 | Typing to a customer opens the input box under General, not under the Portal window | Set the game's Options > Social > Chat Style to "IM Style": the input box then opens under the window you clicked last. |
 | A green square instead of the logo | Restart the game (new file). |
 | A request was not spotted | Try it with `/pf test <message>`. Are you in a capital? Is that channel on in Settings? |
-| "Channel not found" for the advert | Choose the channel on the Advert tab; Trade works only in cities. |
+| "Channel not found" for the advert | Tick another chat for adverts in **Channels...**; Trade works only in cities. |
 | The trade button does not show | The player must be in the group and close to you. Water, food or lockbox customers need enough stock, or the bar shows "Conjure water" first. A portal customer is offered the trade for the tip once (after the portal, or before it with tip-first); after that use the Trade button on their row. |
 | Boxes instead of letters | Type `/pf harf` and `/reload`. |
 | No mark over my head | The service must be on and you must be in a group; the mark goes on with your next press of the one-key button. In a raid only the leader or an assistant can set icons. |
