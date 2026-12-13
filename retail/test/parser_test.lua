@@ -28,6 +28,12 @@ local cases = {
 	{ "LF mage table", false, "Mana Bun" },
 	{ "WTB 2 stacks of water and food", false, "Mana Bun x2" },
 	{ "LF mage food and water pls", false, "Mana Bun" },
+	{ "water?", false, "Mana Bun" },                     -- a short line of water words asks without "wtb"
+	{ "water 55", false, "Mana Bun" },
+	{ "water and food", false, "Mana Bun" },
+	{ "can i get water", false, "Mana Bun" },
+	{ "i hate water", false, nil },
+	{ "food and water for sale", false, nil },
 	{ "LF mage port to Org", false, nil },                 -- Horde city, Alliance mage
 	{ "LF port to dazar'alor", false, nil },               -- Horde city
 	{ "WTS portals to SW IF Darn, whisper me", false, nil }, -- an advert

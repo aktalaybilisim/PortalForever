@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.11
+
+- **More water and food requests heard:** in Trade or General, "water?", "water 55", "water and food" and "can i get
+  water" were not taken as requests, as they say no "wtb" or "mage", so the player was not invited and had no row
+  to invite from. A short line made only of water or food words (with a level, an amount, "and" or "pls") now asks,
+  and so does "can" or "could"; longer lines and adverts still do not (both builds).
+
 ## 0.5.10
 
 - **A tip paid first counts:** a player who tipped in a trade before they were in the queue (they paid, then joined,
