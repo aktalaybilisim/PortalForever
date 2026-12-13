@@ -133,8 +133,9 @@ ns.DEFAULTS = {
 	lockboxSkill = 125,     -- the highest lockbox level we can open, shown in the advert
 	closeWhispers = true,   -- while the service is on, close whisper tabs that stayed quiet this long
 	closeWhisperDelay = 45, -- seconds
-	chatTab = true,         -- customers' whispers, group chat and our own lines go to a "Portal" chat tab of their own
+	chatTab = true,         -- customers' whispers, group chat and our own lines go to a "Portal" window of their own (service on)
 	chatKeep = false,       -- ... and stay in the other chat windows too
+	chatDock = false,       -- where that Portal chat is: false a window of the addon's own, true a tab in the game's chat
 	tipFirst = false,       -- arm the portal only after the player traded a tip
 	autoTrade = true,       -- unused since 0.3.1: the client allows a trade only from a click, the one-key button offers it
 	tipTrade = true,        -- the button offers portal customers a trade for the tip (before the portal with tipFirst, after it otherwise)
@@ -191,6 +192,10 @@ ns.DEFAULTS = {
 		priceAnswer = "Hi {name}! {price}. Portals to {dests}{conj}. /w me 'inv' :)",
 		-- to a blacklisted player who whispers a request; empty: no answer
 		blacklisted = "Sorry {name}, you left without a tip last time, so no service. A tip in a trade clears it.",
+		-- to a customer who took the portal (or water, or food) and left the group without a tip; empty: not sent
+		noTip = "Hi {name}! I got no tip for {service} this time. A small tip next time would mean a lot, it keeps the portals coming. Safe travels :)",
+		-- to a player whose invite failed because they are in a group already; empty: not sent
+		inGroup = "Hi {name}! I can't invite you: you are already in a group. Leave it and whisper me 'inv' again, or invite me :)",
 		-- {dests} in the advert: "[Portal: Orgrimmar] [Portal: Undercity]" as links, or "portals to Org / UC" as text
 		-- {lockbox}: " + lockbox opening (up to 125)" while lockboxes are on sale, nothing otherwise
 		ad = "WTS {dests}{conj}{lockbox}! {price}. /w me 'inv' :)",
@@ -214,6 +219,8 @@ ns.DEFAULTS = {
 -- Earlier default texts: a saved text still equal to one of them is replaced by the current default at login
 -- (a text the player wrote is kept).
 ns.OLD_DEFAULTS = {
+	-- the first wording, in test builds only: it said "you left" to a customer we removed ourselves
+	noTip = { "Hi {name}! You left without a tip for {service}. A small tip next time would mean a lot, it keeps the portals coming. Safe travels :)" },
 	invite = { "Hi {name}! Inviting you for {service}. Tips are welcome :)" },
 	whereTo = { "Hi {name}! Inviting you. Where do you want to go? ({dests})" },
 	portalAd = { "Portal to {dest} is open for {secs} more sec! Want in? /w me 'inv {dest}' :)" },

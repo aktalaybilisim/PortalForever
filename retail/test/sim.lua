@@ -98,6 +98,9 @@ assert(loadfile(dir .. "/UI.lua"))("PortalForever", ns)
 local Core = ns.Core
 handlers.frame._OnEvent(nil, "PLAYER_LOGIN")
 local db = Core.db()
+-- the Portal chat window has scenarios of its own; everywhere else our lines go to the main chat
+db.chatTab = false
+Core.openChatTab()
 db.enabled = true
 
 local function show(label)
@@ -280,6 +283,16 @@ if Core.isBlacklisted("ali") or #popups ~= 1 then error("blacklist: expected a q
 StaticPopupDialogs[popups[1].which].OnAccept(nil, popups[1].data) -- "Kara listeye al"
 print("  after Blacklist: " .. tostring(Core.isBlacklisted("ali")))
 if not Core.isBlacklisted("ali") then error("blacklist: the popup's yes should blacklist") end
+-- they were not seen going through the portal (they left the group standing next to us): no whisper to them
+for _, f in ipairs(timers) do pcall(f) end
+do
+	local told = 0
+	for _, line in ipairs(sent) do
+		if line:find("^WHISPER Ali") and line:find("no tip for", 1, true) then told = told + 1 end
+	end
+	print("  no-tip whisper to who was not seen going through: " .. told)
+	if told ~= 0 then error("no tip: only who was seen going through the portal is told") end
+end
 local before2 = #sent
 handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "inv pls sw", "Ali")
 handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "inv", "Ali")
@@ -330,6 +343,10 @@ UnitExists = unitExists
 UnitName = unitName
 GetTradePlayerItemLink, TradeFrame = nil, nil
 print("  left: popups " .. #popups .. (popups[1] and (" (" .. tostring(popups[1].name) .. ")") or ""))
+for _, f in ipairs(timers) do pcall(f) end
+for _, line in ipairs(sent) do
+	if line:find("^WHISPER Demon") and line:find("no tip for", 1, true) then error("no tip: a member who asked for nothing is not whispered") end
+end
 if #popups ~= 1 then error("blacklist: an unlisted member who took Mana Buns without a tip should be asked about") end
 -- the blacklist in the window: the Sales tab's bottom block, newest first; Remove takes one off
 db.blacklist = {}
@@ -538,43 +555,38 @@ do
 	Core.clear()
 end
 
--- the Portal chat tab: made once, customers' whispers and group chat go there, other whispers stay in General
+-- the Portal chat window: a window of the addon's own, open while the service is on. Customers' whispers and group
+-- chat are written into it and hidden in the game's chat windows; other whispers stay in General
 do
 	clock = clock + 60
 	Core.clear()
-	db.enabled, db.chatTab, db.chatKeep = true, true, false
+	-- a "Portal" tab made by a version before 0.5.8 is still among the game's chat windows: closed, once
+	chatWindows[3] = "Portal"
+	ChatFrame3 = {}
 	GetChatWindowInfo = function(i) local n = chatWindows[i]; if n then return n, 14, 1, 1, 1, 1, true, false, true end end
-	FCF_OpenNewWindow = function(name)
-		local i = #chatWindows + 1
-		chatWindows[i] = name
-		local f = { _groups = {}, _lines = {}, isDocked = true }
-		f.GetID = function() return i end
-		f.ClearAllPoints, f.SetPoint, f.SetSize = function() end, function() end, function() end
-		f.AddMessageGroup = function(self, g) self._groups[g] = true end
-		f.RemoveAllMessageGroups = function(self) self._groups = {} end
-		f.RemoveAllChannels = function() end
-		f.AddMessage = function(self, m) self._lines[#self._lines + 1] = m end
-		_G["ChatFrame" .. i] = f
-		return f
-	end
-	FCF_UnDockFrame = function(f) f.isDocked = nil end
-	Core.openChatTab()
-	local tab = ChatFrame3
-	if tab and tab.isDocked then error("chat tab: the new tab should be a window of its own") end
-	if not tab or chatWindows[3] ~= "Portal" then error("chat tab: the Portal tab should be made") end
-	if not tab._groups.PARTY or tab._groups.WHISPER then error("chat tab: the tab should get group chat (whispers are written in by the addon)") end
-	if #tab._lines < 1 then error("chat tab: the 'now in the Portal tab' line should go to the tab") end
-	Core.openChatTab() -- a second login: found, not made again
-	if chatWindows[4] then error("chat tab: the tab should be made once") end
+	db.enabled, db.chatTab, db.chatKeep, db.chatMoved = true, true, false, nil
+	Core.openChatTab(true)
+	if chatWindows[3] then error("chat window: the old Portal tab should be closed") end
+	local win, lines = _G.PortalForeverChat, ns.chatFrame
+	if not (win and lines and win._shown) then error("chat window: it should be open while the service is on") end
+	local got = {}
+	lines.AddMessage = function(_, m) got[#got + 1] = m end
+	chatWindows[3] = "Portal" -- a tab by that name later on is the player's own: left alone
+	Core.openChatTab(true)
+	if not chatWindows[3] then error("chat window: the old tab is closed only once") end
+	chatWindows[3], ChatFrame3 = nil, nil
 
 	local general = DEFAULT_CHAT_FRAME
 	local line = 500
+	-- where a line shows: in the game's chat (the filter lets it through) and/or in the Portal window (written in)
 	local function route(event, msg, author)
 		line = line + 1
-		local f = chatFilters[event]
-		local a = f(general, event, msg, author, nil, nil, nil, nil, nil, nil, nil, nil, line)
-		local b = f(tab, event, msg, author, nil, nil, nil, nil, nil, nil, nil, nil, line)
-		return (a and "" or "general") .. (b and "" or "portal")
+		local before = #got
+		local hidden = chatFilters[event](general, event, msg, author, nil, nil, nil, nil, nil, nil, nil, nil, line)
+		handlers.frame._OnEvent(nil, event, msg, author, "", "", "", "", 0, 0, "", 0, line)
+		local written = false
+		for i = before + 1, #got do if got[i]:find(msg, 1, true) then written = true end end
+		return (hidden and "" or "general") .. (written and "portal" or "")
 	end
 	Core.handleRequest("Ali", P.parse("wtb water", true, Core.knownDests()), "Whisper", true)
 	local r = {
@@ -582,71 +594,133 @@ do
 		answer = route("CHAT_MSG_WHISPER_INFORM", "Got it", "Ali"),
 		stranger = route("CHAT_MSG_WHISPER", "hey whats up", "Veli"),
 		asking = route("CHAT_MSG_WHISPER", "wtb water", "Can"),
-		party = route("CHAT_MSG_PARTY", "ty", "Ali"),
+		party = route("CHAT_MSG_PARTY", "ty all", "Ali"),
 	}
+	local partyLine = got[#got] or ""
 	db.chatKeep = true
 	r.keep = route("CHAT_MSG_WHISPER", "thx", "Ali")
 	db.chatKeep = false
 	Core.clear()
 	r.after = route("CHAT_MSG_WHISPER", "thanks again", "Ali") -- served a moment ago
-	db.enabled = false
-	r.partyOff = route("CHAT_MSG_PARTY", "hi", "Ali")
-	db.enabled = true
 	local before = issecretvalue
 	issecretvalue = function(v) return v == "SECRET" end
 	r.secret = route("CHAT_MSG_WHISPER", "SECRET", "Ali")
 	issecretvalue = before
-	local printed = #tab._lines
+	local printed = #got
 	ns.Print("test")
 	local want = { customer = "portal", answer = "portal", stranger = "general", asking = "portal", party = "portal",
-		keep = "generalportal", after = "portal", partyOff = "general", secret = "general" }
+		keep = "generalportal", after = "portal", secret = "general" }
 	local out = {}
 	for k, v in pairs(want) do
 		out[#out + 1] = k .. "=" .. r[k]
-		if r[k] ~= v then error("chat tab: " .. k .. " should show in " .. v .. ", shows in " .. r[k]) end
+		if r[k] ~= v then error("chat window: " .. k .. " should show in " .. v .. ", shows in " .. r[k]) end
 	end
 	table.sort(out)
-	print("  chat tab: " .. table.concat(out, " "))
-	if #tab._lines ~= printed + 1 then error("chat tab: our lines should go to the tab") end
-
-	-- whispers are written into the tab: a customer's yes, a stranger's no
-	Core.handleRequest("Ali", P.parse("wtb water", true, Core.knownDests()), "Whisper", true)
-	local n = #tab._lines
-	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "thx a lot", "Ali", "", "", "", "", 0, 0, "", 0, 901)
-	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "hello friend", "Veli", "", "", "", "", 0, 0, "", 0, 902)
-	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER_INFORM", "you're welcome", "Ali", "", "", "", "", 0, 0, "", 0, 903)
-	local got = table.concat(tab._lines, " | ", n + 1)
-	print("  chat tab whispers: " .. got)
-	if not got:find("thx a lot", 1, true) or not got:find("you're welcome", 1, true) then error("chat tab: a customer's whispers should be written into the tab") end
-	if got:find("hello friend", 1, true) then error("chat tab: a stranger's whisper should not be in the tab") end
+	print("  chat window: " .. table.concat(out, " "))
+	print("  chat window, a group line: " .. partyLine)
+	if #got ~= printed + 1 then error("chat window: our lines should go to the window") end
+	if not (partyLine:find("Party", 1, true) and partyLine:find("|Hplayer:Ali", 1, true)) then error("chat window: a group line should read as the game writes it") end
 	-- a whisper tab the game opens for a customer (New whispers: new tab) is closed on the next frame
+	Core.handleRequest("Ali", P.parse("wtb water", true, Core.knownDests()), "Whisper", true)
 	local temp = { isTemporary = true, chatTarget = "Ali" }
 	local closed
 	local fcfClose = FCF_Close
 	FCF_Close = function(f) if f == temp then closed = true end return fcfClose(f) end
 	if chatFilters.CHAT_MSG_WHISPER(temp, "CHAT_MSG_WHISPER", "one more", "Ali", nil, nil, nil, nil, nil, nil, nil, nil, 904) ~= true then
-		error("chat tab: a customer's whisper should be hidden in their whisper tab")
+		error("chat window: a customer's whisper should be hidden in their whisper tab")
 	end
 	for _ = 1, 2 do local tm = timers; timers = {}; for _, fn in ipairs(tm) do pcall(fn) end end
 	FCF_Close = fcfClose
-	if not closed then error("chat tab: the customer's whisper tab should be closed") end
+	if not closed then error("chat window: the customer's whisper tab should be closed") end
+
+	-- the service goes off: the window closes with it and nothing is hidden or moved; back on, it opens again
+	Core.setEnabled(false)
+	local offShown, offFrame = win._shown, ns.chatFrame
+	local offRoute = route("CHAT_MSG_WHISPER", "still there?", "Ali")
+	Core.setEnabled(true)
+	print("  chat window, service off: shown=" .. tostring(offShown) .. " line=" .. offRoute .. " | on again: shown=" .. tostring(win._shown))
+	if offShown or offFrame then error("chat window: it should close when the service goes off") end
+	if offRoute ~= "general" then error("chat window: while it is closed the game's chat keeps every line") end
+	if not (win._shown and ns.chatFrame == lines) then error("chat window: it should open again with the service") end
+	-- the setting off: closed, and nothing is hidden
+	Core.setChatTab(false)
+	if win._shown or ns.chatFrame then error("chat window: switched off, it should be closed") end
+	if route("CHAT_MSG_WHISPER", "thx", "Ali") ~= "general" then error("chat window: switched off, the filter should hide nothing") end
+	GetChatWindowInfo = nil
 	Core.clear()
+end
 
-	-- /resetchat closes every window: the tab comes back and the setting stays on
-	FCF_ResetChatWindows()
-	for _ = 1, 3 do local tm = timers; timers = {}; for _, fn in ipairs(tm) do pcall(fn) end end
-	print("  chat tab after /resetchat: on=" .. tostring(db.chatTab) .. " tab=" .. tostring(ns.chatFrame ~= nil))
-	if not db.chatTab or not ns.chatFrame then error("chat tab: after /resetchat the tab should come back") end
-	tab = ns.chatFrame
-	if not tab._groups.PARTY then error("chat tab: after /resetchat the tab should get group chat again") end
-
-	-- the player closes the tab: the setting goes off, lines go back to the main window
-	FCF_Close(tab)
+-- the Portal chat as a tab in the game's chat (Settings > As a chat tab): a game chat window named "Portal", made
+-- once (a reload is offered), with nothing of the game's own in it: our lines are written in. It stays while the
+-- service is off; switching back to the window, or closing the tab, puts the Portal chat in the window again
+do
+	clock = clock + 60
+	Core.clear()
+	local opened, cleared, reloads = 0, 0, 0
+	local frames = {}
+	local function chatFrame(i)
+		local got = {}
+		local f = { got = got, messageTypeList = { "SAY", "WHISPER" }, AddMessage = function(_, m) got[#got + 1] = m end }
+		f.RemoveAllMessageGroups = function(self) cleared = cleared + 1; self.messageTypeList = {} end
+		f.RemoveAllChannels = function() end
+		frames[i] = f
+		return f
+	end
+	GetChatWindowInfo = function(i) local n = chatWindows[i]; if n then return n, 14, 1, 1, 1, 1, true, false, true end end
+	FCF_OpenNewWindow = function(name)
+		opened = opened + 1
+		chatWindows[3] = name
+		ChatFrame3 = chatFrame(3)
+		return ChatFrame3
+	end
+	local askReload = ns.UI.askChatReload
+	ns.UI.askChatReload = function() reloads = reloads + 1 end
+	db.enabled, db.chatTab, db.chatKeep, db.chatDock = true, true, false, false
+	Core.openChatTab(true)
+	local win, lines = _G.PortalForeverChat, ns.chatFrame
+	if not (win and win._shown and lines) then error("chat tab: the window should be open first") end
+	Core.setChatDock(true)
+	local tab = ChatFrame3
+	print("  chat tab: made=" .. opened .. " reload asked=" .. reloads .. " window shown=" .. tostring(win._shown)
+		.. " lines go to the tab=" .. tostring(ns.chatFrame == tab) .. " game groups left=" .. #(tab and tab.messageTypeList or { 1 }))
+	if opened ~= 1 or reloads ~= 1 then error("chat tab: one tab should be made and one reload offered") end
+	if win._shown then error("chat tab: the window of our own should be closed") end
+	if ns.chatFrame ~= tab or #tab.messageTypeList ~= 0 then error("chat tab: our lines go to the tab, and nothing of the game's own") end
+	-- a customer's whisper: hidden in General by the filter, written into the tab
+	Core.handleRequest("Ali", P.parse("wtb water", true, Core.knownDests()), "Whisper", true)
+	local before = #tab.got
+	local hidden = chatFilters.CHAT_MSG_WHISPER(DEFAULT_CHAT_FRAME, "CHAT_MSG_WHISPER", "thx a lot", "Ali", nil, nil, nil, nil, nil, nil, nil, nil, 1201)
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "thx a lot", "Ali", "", "", "", "", 0, 0, "", 0, 1201)
+	local written = false
+	for i = before + 1, #tab.got do if tab.got[i]:find("thx a lot", 1, true) then written = true end end
+	if not (hidden and written) then error("chat tab: a customer's whisper should be in the tab and not in General") end
+	-- the service goes off: the tab stays (making it again would want another reload), nothing is hidden
+	Core.setEnabled(false)
+	local offHidden = chatFilters.CHAT_MSG_WHISPER(DEFAULT_CHAT_FRAME, "CHAT_MSG_WHISPER", "u there?", "Ali", nil, nil, nil, nil, nil, nil, nil, nil, 1202)
+	print("  chat tab, service off: tab kept=" .. tostring(chatWindows[3] == "Portal") .. " hidden in General=" .. tostring(offHidden) .. " made=" .. opened)
+	if chatWindows[3] ~= "Portal" or offHidden or ns.chatFrame then error("chat tab: with the service off the tab stays and nothing is moved") end
+	Core.setEnabled(true)
+	if opened ~= 1 or ns.chatFrame ~= tab then error("chat tab: the service back on uses the same tab") end
+	-- back to the window: the tab is closed, the window opens
+	Core.setChatDock(false)
+	print("  chat tab, back to the window: tab closed=" .. tostring(chatWindows[3] == nil) .. " window shown=" .. tostring(win._shown))
+	if chatWindows[3] or not win._shown or ns.chatFrame ~= lines then error("chat tab: back to the window of our own") end
+	-- the player closes the tab by hand: the Portal chat goes back to the window
+	Core.setChatDock(true)
+	if opened ~= 2 or win._shown then error("chat tab: switched on again, a tab is made") end
+	FCF_Close(ChatFrame3)
 	for _ = 1, 2 do local tm = timers; timers = {}; for _, fn in ipairs(tm) do pcall(fn) end end
-	if db.chatTab ~= false or ns.chatFrame then error("chat tab: closing the tab should switch it off") end
-	if route("CHAT_MSG_WHISPER", "thx", "Ali") ~= "generalportal" then error("chat tab: switched off, the filter should hide nothing") end
-	db.chatTab = true
-	GetChatWindowInfo, FCF_OpenNewWindow = nil, nil
+	print("  chat tab, closed by hand: docked=" .. tostring(db.chatDock) .. " window shown=" .. tostring(win._shown))
+	if db.chatDock or not win._shown or ns.chatFrame ~= lines then error("chat tab: closed by hand, the window comes back") end
+	-- every chat window in use: no tab can be made, the window stays
+	for i = 3, 10 do chatWindows[i] = "Mine" .. i end
+	Core.setChatDock(true)
+	if db.chatDock or opened ~= 2 or not win._shown then error("chat tab: with no free chat window the window of our own stays") end
+	for i = 3, 10 do chatWindows[i] = nil end
+	ns.UI.askChatReload = askReload
+	GetChatWindowInfo, FCF_OpenNewWindow, ChatFrame3 = nil, nil, nil
+	Core.setChatTab(false)
+	Core.clear()
 end
 
 -- "You are already trading" with no trade window: the hung trade is cancelled and the log says so
@@ -762,6 +836,142 @@ do
 	Core.clear()
 end
 
+-- "inv" alone is what the advert asks for: such a customer named no city, and still takes the portal we open. They
+-- get the trade for the tip, and leaving without one is reported; the no-tip whisper goes only once the game showed
+-- them on another map. A player already in a group hears why no invite came, and a customer who comes close is said
+-- on screen (the game opens a trade only from a key press).
+do
+	clock = clock + 300
+	Core.clear()
+	for _, f in ipairs(timers) do pcall(f) end
+	local names, exists, dist, maps, seen = UnitName, UnitExists, CheckInteractDistance, C_Map.GetBestMapForUnit, UnitIsVisible
+	local tipFirst, markBefore, kick, ask, notice, frame = db.tipFirst, mark, db.autoKick, db.blacklistAsk, RaidNotice_AddMessage, RaidWarningFrame
+	db.enabled, db.tipFirst, mark, db.autoKick, db.blacklistAsk, db.screenAlert = true, false, 1, false, true, true
+	db.blacklist = {}
+	local alerts = {}
+	RaidWarningFrame = {}
+	RaidNotice_AddMessage = function(_, msg) alerts[#alerts + 1] = msg end
+	local popups = 0
+	local popup = StaticPopup_Show
+	StaticPopup_Show = function() popups = popups + 1 end
+	local HERE, THERE = 1458, 1454
+	local party = { party1 = "Sessiz", party2 = "Giden" }
+	local map = { party1 = HERE, party2 = HERE }
+	UnitName = function(u) if u == "player" then return "Mage" end return party[u] end
+	UnitExists = function(u) return party[u] ~= nil end
+	C_Map.GetBestMapForUnit = function(u) if u == "player" then return HERE end return map[u] end
+	CheckInteractDistance = function(u) return map[u] == HERE end
+	UnitIsVisible = function(u) return map[u] == HERE end
+	local function whispers(name, part)
+		for _, f in ipairs(timers) do pcall(f) end
+		local n = 0
+		for _, line in ipairs(sent) do
+			if line:find("^WHISPER " .. name) and line:find(part, 1, true) then n = n + 1 end
+		end
+		return n
+	end
+	for _, name in ipairs({ "Sessiz", "Giden" }) do
+		handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "inv", name)
+	end
+	Core.onRoster()
+	local a, b = Core.findByName("Sessiz"), Core.findByName("Giden")
+	if not (a and b and a.state == "grouped" and not a.dest and not a.portal) then error("inv: both should be in the group with no city") end
+	handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417) -- Portal: Orgrimmar
+	handlers.tick()
+	local step = Core.nextAction()
+	print("  inv only, portal cast: ported=" .. tostring(a.ported) .. " dest=" .. tostring(a.dest) .. " assumed=" .. tostring(a.assumed)
+		.. " | key: " .. tostring(step.kind) .. " " .. tostring(step.text) .. " | alert: " .. tostring(alerts[#alerts]))
+	if not (a.ported and a.dest == "OG" and a.assumed and b.ported) then error("inv: who named no city takes the portal we open") end
+	if step.kind ~= "trade" then error("inv: the key should offer the trade for the tip") end
+	if not (alerts[#alerts] or ""):find("press the key to trade", 1, true) then error("near: a customer in reach should be said on screen") end
+	local alertsNow = #alerts
+	Core.nextAction()
+	if #alerts ~= alertsNow then error("near: said once per customer") end
+	map.party2 = THERE -- Giden went through the portal
+	handlers.tick()
+	local logFrom = #db.log
+	party.party1, party.party2 = nil, nil -- both left the group without a tip
+	Core.onRoster()
+	local quiet, told = whispers("Sessiz", "no tip for"), whispers("Giden", "no tip for a portal to Orgrimmar this time")
+	local noted = false
+	for i = logFrom + 1, #db.log do if db.log[i]:find("Sessiz", 1, true) and db.log[i]:find("no whisper", 1, true) then noted = true end end
+	print("  left without a tip: popups=" .. popups .. " whisper to the one seen through=" .. told .. " to the other=" .. quiet .. " logged=" .. tostring(noted))
+	if popups ~= 2 then error("inv: both leavers should be reported to us") end
+	if told ~= 1 then error("no tip: the customer seen going through gets the whisper") end
+	if quiet ~= 0 or not noted then error("no tip: who was not seen going through gets no whisper") end
+	-- "inv" from another capital (Trade chat is shared): in the group, but not here for the portal we open
+	party.party1, map.party1 = "Uzak", THERE
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "inv", "Uzak")
+	Core.onRoster()
+	local far = Core.findByName("Uzak")
+	clock = clock + 120 -- the first portal is closed
+	handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417)
+	handlers.tick()
+	print("  inv from another city, portal cast here: ported=" .. tostring(far and far.ported) .. " gone=" .. tostring(far and far.gone))
+	if not far or far.ported or far.gone then error("inv: who is in another city does not take the portal we open here") end
+	party.party1 = nil
+	Core.onRoster()
+	if whispers("Uzak", "no tip for") ~= 0 then error("no tip: who never came is not told") end
+	clock = clock + 120
+	-- water given in a trade, no tip, then they leave: told what they got
+	party.party1, map.party1 = "Susuz", HERE
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "wtb water", "Susuz")
+	Core.onRoster()
+	local w = Core.findByName("Susuz")
+	if not (w and w.state == "grouped") then error("water: the customer should be in the group") end
+	w.water, w.served, w.gotWater = false, true, true -- as a finished trade leaves the row
+	handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417)
+	print("  served water, then a portal is cast for others: ported=" .. tostring(w.ported))
+	if w.ported then error("water: a served customer is not taken for a portal customer") end
+	party.party1 = nil
+	Core.onRoster()
+	local waterTold = whispers("Susuz", "no tip for water this time")
+	print("  served water, left without a tip: whisper=" .. waterTold)
+	if waterTold ~= 1 then error("no tip: who took water is told so, by what they got") end
+	-- naming the city of the portal that stands keeps them ported (no second portal is offered)
+	party.party1, map.party1 = "Soran", HERE
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "inv", "Soran")
+	Core.onRoster()
+	local c = Core.findByName("Soran")
+	local joined = c and c.ported and c.assumed
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "org", "Soran")
+	print("  inv while the portal stands: ported=" .. tostring(joined) .. ", then names it: ported=" .. tostring(c and c.ported) .. " assumed=" .. tostring(c and c.assumed))
+	if not joined then error("inv: who joins with no city while our portal stands takes it") end
+	if not (c.ported and not c.assumed and c.dest == "OG") then error("inv: naming the open portal's city keeps them ported") end
+	if db.autoKick and not c.kickAt then error("inv: naming the open portal's city keeps the removal scheduled") end
+	party.party1 = nil
+	Core.clear()
+	-- already in a group: one whisper says why no invite came
+	Core.handleRequest("Dolu", P.parse("wtb port to og", false, Core.knownDests(), Core.currentCity()), "Trade", false)
+	handlers.frame._OnEvent(nil, "CHAT_MSG_SYSTEM", ERR_ALREADY_IN_GROUP_S:format("Dolu"))
+	handlers.frame._OnEvent(nil, "CHAT_MSG_SYSTEM", ERR_ALREADY_IN_GROUP_S:format("Dolu"))
+	local grouped = whispers("Dolu", "already in a group")
+	print("  already in a group: whispers=" .. grouped)
+	if grouped ~= 1 then error("in a group: they should hear it once") end
+	Core.clear()
+	-- lines that are no request go to the log, so a missed one can be found
+	logFrom = #db.log
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "selam nasilsin", "Yabanci") -- a private whisper: not written down
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "can u do a tele for me", "Isteyen") -- speaks of our service
+	handlers.frame._OnEvent(nil, "CHAT_MSG_SAY", "any mage awake here", "Soranbiri")
+	handlers.frame._OnEvent(nil, "CHAT_MSG_SAY", "any mage awake here", "Soranbiri")
+	handlers.frame._OnEvent(nil, "CHAT_MSG_SAY", "WTS portals /w me", "Satici")
+	local missed = 0
+	for i = logFrom + 1, #db.log do
+		if db.log[i]:find("not taken as a request", 1, true) or db.log[i]:find("istek sayılmadı", 1, true) then missed = missed + 1 end
+	end
+	print("  lines not understood, logged: " .. missed)
+	if missed ~= 2 then error("missed: one whisper and one public line should be in the log") end
+	for i = logFrom + 1, #db.log do
+		if db.log[i]:find("selam", 1, true) then error("missed: a whisper that is not about our service stays out of the log") end
+	end
+	UnitName, UnitExists, CheckInteractDistance, C_Map.GetBestMapForUnit, UnitIsVisible = names, exists, dist, maps, seen
+	db.tipFirst, mark, db.autoKick, db.blacklistAsk, RaidNotice_AddMessage, RaidWarningFrame = tipFirst, markBefore, kick, ask, notice, frame
+	StaticPopup_Show = popup
+	db.blacklist = {}
+	Core.clear()
+end
+
 -- The portal buttons count the customers in the group who wait for each city: up as they join, down as they go
 -- through the portal (the game shows them on another map once it is open) or leave the group.
 do
@@ -817,20 +1027,14 @@ do
 	Core.clear()
 end
 
--- Chattynator shows the chat in windows of its own and hides the game's (and runs the game's message filters with
--- its own frame): no Portal tab is made or used, the filter hides nothing, and our lines go to the main chat
+-- Chattynator shows the chat in windows of its own and runs the game's message filters with its own frame: while
+-- it is loaded the Portal window is not opened, the filter hides nothing, and our lines go to the main chat
 do
-	local addons, info, open = C_AddOns, GetChatWindowInfo, FCF_OpenNewWindow
-	local window3, frame3 = chatWindows[3], ChatFrame3
+	local addons = C_AddOns
 	db.enabled, db.chatTab, db.chatKeep = true, true, false
-	-- a Portal window made before Chattynator was installed is still in the chat settings
-	chatWindows[3] = "Portal"
-	ChatFrame3 = { _lines = {}, AddMessage = function(self, m) self._lines[#self._lines + 1] = m end }
-	GetChatWindowInfo = function(i) local n = chatWindows[i]; if n then return n, 14, 1, 1, 1, 1, true, false, true end end
-	local made = 0
-	FCF_OpenNewWindow = function() made = made + 1 end
 	C_AddOns = { IsAddOnLoaded = function(name) return name == "Chattynator" end }
 	Core.openChatTab()
+	local win = _G.PortalForeverChat
 	local main, said = DEFAULT_CHAT_FRAME.AddMessage, 0
 	DEFAULT_CHAT_FRAME.AddMessage = function(self, m) said = said + 1 return main(self, m) end
 	ns.Print("with Chattynator")
@@ -839,22 +1043,19 @@ do
 	local hidden = chatFilters.CHAT_MSG_WHISPER(theirs, "CHAT_MSG_WHISPER", "port to og pls", "Ali", nil, nil, nil, nil, nil, nil, nil, nil, 990)
 	local group = chatFilters.CHAT_MSG_PARTY(theirs, "CHAT_MSG_PARTY", "ty", "Ali", nil, nil, nil, nil, nil, nil, nil, nil, 991)
 	local note = Core.chatTabNote()
-	print("  chattynator: tab=" .. tostring(ns.chatFrame ~= nil) .. " made=" .. made .. " printed in main=" .. said
+	print("  chattynator: window=" .. tostring(ns.chatFrame ~= nil) .. " shown=" .. tostring(win and win._shown) .. " printed in main=" .. said
 		.. " whisper hidden=" .. tostring(hidden) .. " group hidden=" .. tostring(group) .. " setting=" .. tostring(db.chatTab))
-	if ns.chatFrame or made ~= 0 then error("chattynator: no Portal tab should be found or made") end
-	if said ~= 1 or #ChatFrame3._lines ~= 0 then error("chattynator: our lines should go to the main chat") end
+	if ns.chatFrame or (win and win._shown) then error("chattynator: the Portal window should not be open") end
+	if said ~= 1 then error("chattynator: our lines should go to the main chat") end
 	if hidden or group then error("chattynator: the filter should hide nothing") end
 	if not db.chatTab then error("chattynator: the setting should be kept") end
-	if not (note and note:find("Chattynator", 1, true)) then error("chattynator: switching the tab on should say why there is none") end
-	-- Chattynator off again: the tab is found
+	if not (note and note:find("Chattynator", 1, true)) then error("chattynator: switching the window on should say why there is none") end
+	-- Chattynator off again: the window opens
 	C_AddOns = addons
 	Core.openChatTab()
-	if ns.chatFrame ~= ChatFrame3 then error("chattynator: without it the Portal tab should be used again") end
+	if not (ns.chatFrame and win and win._shown) then error("chattynator: without it the Portal window should open") end
 	if Core.chatTabNote() then error("chattynator: no note without it") end
 	Core.setChatTab(false)
-	db.chatTab = true
-	chatWindows[3], ChatFrame3 = window3, frame3
-	GetChatWindowInfo, FCF_OpenNewWindow = info, open
 end
 
 -- we stand in Undercity: "port to uc" comes from someone in another capital (Trade chat is shared), so it is not

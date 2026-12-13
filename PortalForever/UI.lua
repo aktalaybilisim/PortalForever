@@ -1468,7 +1468,8 @@ local function buildRow(page, i, top)
 	row.del:SetScript("OnLeave", hideTip)
 	row:SetScript("OnClick", function(self) -- right click: whisper the player
 		local e = self.entry
-		if e and ChatFrame_SendTell then pcall(ChatFrame_SendTell, e.name) end
+		local tell = (ChatFrameUtil and ChatFrameUtil.SendTell) or ChatFrame_SendTell
+		if e and tell then pcall(tell, e.name) end
 	end)
 	row:SetScript("OnEnter", function(self)
 		local e = self.entry
@@ -1910,8 +1911,6 @@ function UI.askReload(lang)
 	StaticPopup_Show("PORTALFOREVER_RELOAD")
 end
 
--- The Portal chat tab was just made: a chat window made by an addon leaves the chat box marked as touched by an addon,
--- which can stop your own typed lines until the next reload. A popup offers the reload (its Yes is the player's click).
 -- After our portal is cast: how long it stays open, counting down on screen right above the bar (at the top of the
 -- screen when the bar is hidden): "Portal to Undercity: 45 s", yellow from 20 s, red from 10 s. A plain frame, so
 -- it shows and hides in combat too; the next portal starts it again.
@@ -1983,6 +1982,213 @@ function UI.showPortalTimer(code, seconds)
 	updatePortalTimer(f)
 end
 
+-- The Portal chat window: customers' whispers, group chat and our own lines in a window of the addon's own. It is not
+-- one of the game's chat windows, so it never lands in the chat dock and making it needs no /reload. Dragged from
+-- anywhere on it, sized by its corner, scrolled with the wheel (Shift: to the end); a click on a name whispers them.
+-- Core shows it while the service is on (Core.openChatTab).
+local chatWin
+local CHAT_FONT_MIN, CHAT_FONT_MAX, CHAT_FONT_DEFAULT = 9, 26, 14
+function UI.chatWindow()
+	if chatWin then return chatWin.lines end
+	if not db then return nil end
+	local f = CreateFrame("Frame", "PortalForeverChat", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	f:SetFrameStrata("LOW")
+	f:SetClampedToScreen(true)
+	f:SetMovable(true)
+	f:SetResizable(true)
+	f:EnableMouse(true)
+	local size = type(db.ui.chatSize) == "table" and db.ui.chatSize or {}
+	f:SetSize(tonumber(size.w) or 430, tonumber(size.h) or 150)
+	if f.SetResizeBounds then f:SetResizeBounds(240, 80, 1000, 700) elseif f.SetMinResize then f:SetMinResize(240, 80) end
+	-- above the main chat window until it is moved
+	local chat = DEFAULT_CHAT_FRAME or ChatFrame1
+	restorePosition(f, "chat", (chat and chat.GetWidth) and { "BOTTOMLEFT", chat, "TOPLEFT", 0, 44 }
+		or { "BOTTOMLEFT", UIParent, "BOTTOMLEFT", 40, 320 })
+	if f.SetBackdrop then
+		f:SetBackdrop(BACKDROP_THIN)
+		f:SetBackdropColor(0, 0, 0, 0.6)
+		f:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.8)
+	end
+	local title = text(f, F_GOLD, "LEFT")
+	title:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -6)
+	title:SetText("Portal")
+	-- the tool line: the text size, smaller and bigger
+	local applySize
+	local baseSize = CHAT_FONT_DEFAULT -- the game's chat font size, read below
+	local function sizeButton(label, step, x, tip)
+		local b = button(f, label, 24, 16, function()
+			db.ui.chatFont = math.max(CHAT_FONT_MIN, math.min(CHAT_FONT_MAX, (tonumber(db.ui.chatFont) or baseSize) + step))
+			applySize()
+		end)
+		b:SetPoint("TOPRIGHT", f, "TOPRIGHT", x, -3)
+		b:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			tipLine(tip .. " (" .. tostring(tonumber(db.ui.chatFont) or baseSize) .. ")")
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", hideTip)
+		return b
+	end
+	sizeButton("A+", 1, -6, L("Yazıyı büyüt", "Bigger text"))
+	sizeButton("A-", -1, -32, L("Yazıyı küçült", "Smaller text"))
+	-- into the game's chat as a tab (the same as Settings > As a chat tab)
+	local function toChat()
+		Core.setChatDock(true)
+		local note = Core.chatTabNote()
+		if note then ns.Print(note) end
+		Core.changed()
+	end
+	local dockTip = L("Portal sohbetini oyunun sohbetine, General'in yanına sekme olarak taşır (bir kez /reload ister). Geri almak için sekmeye sağ tıklayıp pencereyi kapat ya da /pf chat window yaz.",
+		"Moves the Portal chat into the game's chat as a tab next to General (asks for one /reload). To bring the window back, right-click the tab and close it, or type /pf chat window.")
+	local dockButton = button(f, L("Sohbete tak", "Into chat"), 78, 16, toChat)
+	dockButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -60, -3)
+	dockButton:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:AddLine(T(dockTip), 1, 1, 1, true) -- wrapped
+		GameTooltip:Show()
+	end)
+	dockButton:SetScript("OnLeave", hideTip)
+	-- a right click on the title line: the same choices as a small menu of our own (the game's drop-down menu is
+	-- left alone: an addon using it can mark the game's own menus)
+	local menu, catcher
+	local function closeMenu()
+		if menu then menu:Hide() end
+		if catcher then catcher:Hide() end
+	end
+	local function openMenu()
+		if not menu then
+			catcher = CreateFrame("Button", nil, UIParent) -- a click anywhere else closes the menu
+			catcher:SetAllPoints(UIParent)
+			catcher:SetFrameStrata("DIALOG")
+			catcher:RegisterForClicks("AnyUp")
+			catcher:SetScript("OnClick", closeMenu)
+			menu = CreateFrame("Frame", nil, catcher, BackdropTemplateMixin and "BackdropTemplate" or nil)
+			menu:SetFrameStrata("DIALOG")
+			menu:EnableMouse(true)
+			if menu.SetBackdrop then
+				menu:SetBackdrop(BACKDROP_THIN)
+				menu:SetBackdropColor(0, 0, 0, 0.92)
+				menu:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.9)
+			end
+			local items = {
+				{ L("Sohbete sekme olarak tak", "Move into the chat as a tab"), toChat },
+				{ L("Yazıyı büyüt", "Bigger text"), function() db.ui.chatFont = math.min(CHAT_FONT_MAX, (tonumber(db.ui.chatFont) or baseSize) + 1); applySize() end, true },
+				{ L("Yazıyı küçült", "Smaller text"), function() db.ui.chatFont = math.max(CHAT_FONT_MIN, (tonumber(db.ui.chatFont) or baseSize) - 1); applySize() end, true },
+				{ L("Portal sohbetini kapat", "Switch the Portal chat off"), function()
+					Core.setChatTab(false)
+					ns.Print(L("Portal sohbeti KAPALI: sohbetler yine genel pencerede. Geri açmak için /pf chat ya da Ayarlar > Portal sohbeti.",
+						"Portal chat OFF: the chat is back in the main window. /pf chat or Settings > Portal chat brings it back."))
+					Core.changed()
+				end },
+			}
+			for i, item in ipairs(items) do
+				local b = button(menu, item[1], 200, 20, function()
+					if not item[3] then closeMenu() end -- the text size stays open for more clicks
+					item[2]()
+				end)
+				b:SetPoint("TOPLEFT", menu, "TOPLEFT", 6, -6 - (i - 1) * 22)
+			end
+			menu:SetSize(212, 12 + #items * 22 - 2)
+		end
+		local scale = UIParent:GetEffectiveScale() or 1
+		local cx, cy = GetCursorPosition()
+		menu:ClearAllPoints()
+		menu:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", (tonumber(cx) or 0) / scale, (tonumber(cy) or 0) / scale)
+		catcher:Show()
+		menu:Show()
+	end
+	f:SetScript("OnMouseUp", function(_, mouse)
+		if mouse == "RightButton" then openMenu() end
+	end)
+	f:SetScript("OnHide", closeMenu)
+
+	local lines = CreateFrame("ScrollingMessageFrame", nil, f)
+	lines:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -22)
+	lines:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 8)
+	lines:SetFontObject(ChatFontNormal or F_WHITE)
+	-- the chat font at the size picked with the A- / A+ buttons (the game's chat font until one is picked)
+	local fontFile, fontSize, fontFlags = lines:GetFont()
+	if tonumber(fontSize) then baseSize = math.floor(fontSize + 0.5) end
+	applySize = function()
+		local size = tonumber(db.ui.chatFont)
+		if size and fontFile then lines:SetFont(fontFile, size, fontFlags) end
+	end
+	applySize()
+	lines:SetJustifyH("LEFT")
+	lines:SetFading(false)
+	lines:SetMaxLines(500)
+	lines:SetHyperlinksEnabled(true)
+	lines:EnableMouse(true)
+	lines:EnableMouseWheel(true)
+	lines:SetScript("OnMouseWheel", function(self, delta)
+		local all = IsShiftKeyDown and IsShiftKeyDown()
+		if delta > 0 then
+			if all then self:ScrollToTop() else self:ScrollUp() end
+		elseif all then
+			self:ScrollToBottom()
+		else
+			self:ScrollDown()
+		end
+	end)
+	-- a name: left click whispers them, right click opens the game's menu, as in the chat
+	lines:SetScript("OnHyperlinkClick", function(_, link, linkText, mouse)
+		if SetItemRef then pcall(SetItemRef, link, linkText, mouse, DEFAULT_CHAT_FRAME or ChatFrame1) end
+	end)
+
+	local function drop()
+		f:StopMovingOrSizing()
+		savePosition(f, "chat")
+		local w, h = f:GetWidth(), f:GetHeight()
+		if tonumber(w) and tonumber(h) then db.ui.chatSize = { w = math.floor(w + 0.5), h = math.floor(h + 0.5) } end
+	end
+	for _, part in ipairs({ f, lines }) do
+		part:RegisterForDrag("LeftButton")
+		part:SetScript("OnDragStart", function() f:StartMoving() end)
+		part:SetScript("OnDragStop", drop)
+	end
+	local grip = CreateFrame("Button", nil, f)
+	grip:SetSize(16, 16)
+	grip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+	grip:SetFrameLevel((lines:GetFrameLevel() or 1) + 2)
+	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+	-- Sized by hand: while the button is held on the corner, the corner follows the mouse and the top left stays
+	-- where it is. (The game's own StartSizing made the window grow by itself on a click here.)
+	local sizing
+	local function stopSizing()
+		if not sizing then return end
+		sizing = nil
+		grip:SetScript("OnUpdate", nil)
+		drop()
+	end
+	grip:SetScript("OnMouseDown", function(_, mouse)
+		if mouse and mouse ~= "LeftButton" then return end
+		local scale = f:GetEffectiveScale()
+		local cx, cy = GetCursorPosition()
+		local left, top = f:GetLeft(), f:GetTop()
+		if not (tonumber(scale) and scale > 0 and tonumber(cx) and tonumber(cy) and tonumber(left) and tonumber(top)) then return end
+		f:ClearAllPoints()
+		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+		sizing = { x = cx / scale, y = cy / scale, w = f:GetWidth(), h = f:GetHeight() }
+		grip:SetScript("OnUpdate", function()
+			if not sizing then return end
+			if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then return stopSizing() end -- let go outside the game window
+			local x, y = GetCursorPosition()
+			if not (tonumber(x) and tonumber(y)) then return end
+			local w = sizing.w + (x / scale - sizing.x)
+			local h = sizing.h - (y / scale - sizing.y)
+			f:SetSize(math.max(240, math.min(1000, w)), math.max(80, math.min(700, h)))
+		end)
+	end)
+	grip:SetScript("OnMouseUp", stopSizing)
+
+	f:Hide()
+	chatWin = { frame = f, lines = lines }
+	return lines
+end
+
+-- A chat tab made by an addon leaves the chat box marked as touched by an addon until the next reload.
 function UI.askChatReload()
 	if not (StaticPopupDialogs and StaticPopup_Show and ReloadUI) then
 		ns.Print(L("Portal sekmesi hazır. Sohbet kutusu sorunsuz çalışsın diye bir kez /reload yaz.",
@@ -1998,6 +2204,13 @@ function UI.askChatReload()
 		timeout = 0, whileDead = true, hideOnEscape = true,
 	}
 	StaticPopup_Show("PORTALFOREVER_CHATRELOAD")
+end
+
+-- The message frame of the Portal window, if it was made.
+function UI.chatLines() return chatWin and chatWin.lines or nil end
+
+function UI.showChatWindow(on)
+	if chatWin then chatWin.frame:SetShown(on and true or false) end
 end
 
 -- A customer left without a tip: a popup asks whether to blacklist them. More of them wait their turn, one popup
@@ -2098,21 +2311,24 @@ local function buildSettingsPage(p)
 		{ "listenSay", "Say / Yell" },
 		{ "listenWhisper", L("Fısıltı (her yerde)", "Whisper (anywhere)") },
 	}
-	for i, item in ipairs(channels) do check(p, item[2], x, -22 - (i - 1) * 26, item[1]) end
+	-- two to a row (the right column is 316 wide), so the Chat block below has room for its rows
+	for i, item in ipairs(channels) do
+		check(p, item[2], x + ((i - 1) % 2) * 190, -22 - math.floor((i - 1) / 2) * 24, item[1])
+	end
 
-	label(p, L("Yok sayılanlar ve kara liste", "Ignored and blacklist"), x, -158, F_HEAD)
-	check(p, L("Tip vermeden gideni sor: kara listeye alayım mı?", "Ask about who leaves without a tip"), x, -174, "blacklistAsk")
-	main.ignored = at(text(p, F_SMALL), p, x, -201)
+	label(p, L("Yok sayılanlar ve kara liste", "Ignored and blacklist"), x, -104, F_HEAD)
+	check(p, L("Tip vermeden gideni sor: kara listeye alayım mı?", "Ask about who leaves without a tip"), x, -120, "blacklistAsk")
+	main.ignored = at(text(p, F_SMALL), p, x, -147)
 	main.ignored:SetWidth(PAGE_W - x)
 	main.ignored:SetJustifyV("TOP")
 	if main.ignored.SetMaxLines then main.ignored:SetMaxLines(2) end
-	label(p, L("/pf ignore, unignore, black, unblack <isim>", "/pf ignore, unignore, black, unblack <name>"), x, -229, F_SMALL)
+	label(p, L("/pf ignore, unignore, black, unblack <isim>", "/pf ignore, unignore, black, unblack <name>"), x, -175, F_SMALL)
 
-	check(p, L("Yeni istek ve şehir ekranın ortasında yazsın", "Show new requests and cities mid-screen"), x, -316, "screenAlert")
+	check(p, L("Yeni istek ve şehir ekranın ortasında yazsın", "Show new requests and cities mid-screen"), x, -296, "screenAlert")
 
-	label(p, L("Sohbet", "Chat"), x, -250, F_HEAD)
-	-- the Portal tab: customers' whispers, group chat and our lines in a chat tab of their own
-	local tab = check(p, L("Portal sekmesi", "Portal tab"), x, -268, nil, function() return db.chatTab end,
+	label(p, L("Sohbet", "Chat"), x, -200, F_HEAD)
+	-- the Portal window: customers' whispers, group chat and our lines in a window of their own
+	local tab = check(p, L("Portal sohbeti", "Portal chat"), x, -218, nil, function() return db.chatTab end,
 		function(v)
 			Core.setChatTab(v)
 			local note = Core.chatTabNote()
@@ -2120,22 +2336,41 @@ local function buildSettingsPage(p)
 		end)
 	tab:HookScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		tipLine(L("Müşteri fısıltıları, grup sohbeti ve Portal Forever satırları ayrı bir \"Portal\" sohbet sekmesinde.",
-			"Customers' whispers, group chat and Portal Forever's lines in a \"Portal\" chat tab of their own."), 1, 1, 1)
+		tipLine(L("Müşteri fısıltıları, grup sohbeti ve Portal Forever satırları General'den ayrı, \"Portal\" sohbetinde.",
+			"Customers' whispers, group chat and Portal Forever's lines out of General, in the \"Portal\" chat."), 1, 1, 1)
+		tipLine(L("Ayrı pencere: servis açıkken görünür, servis kapanınca kapanır. Sürükleyerek taşı, köşesinden boyutla, tekerlekle kaydır.",
+			"A window of its own: shown while the service is on, closed with it. Drag it to move, size it by its corner, scroll with the wheel."), 0.8, 0.8, 0.8)
 		local note = Core.chatTabNote()
 		if note then tipLine(note, 1, 0.5, 0.25) end
 		GameTooltip:Show()
 	end)
 	tab:HookScript("OnLeave", hideTip)
-	check(p, L("General'de de kalsın", "Also keep in General"), x + 150, -268, "chatKeep")
-	check(p, L("Sessiz fısıltı sekmesini kapat, sn:", "Close quiet whisper tabs after s:"), x, -292, "closeWhispers")
-	edit(p, 40, x + 250, -292, function() return db.closeWhisperDelay end, function(v)
+	check(p, L("General'de de kalsın", "Also keep in General"), x + 150, -218, "chatKeep")
+	-- where it is: a tab in the game's chat (dragged out by its tab like any chat tab) or the window of our own
+	local dock = check(p, L("Sohbet sekmesi olarak (General'in yanında)", "As a chat tab (next to General)"), x, -244, nil, function() return db.chatDock end,
+		function(v)
+			Core.setChatDock(v)
+			local note = Core.chatTabNote()
+			if note then ns.Print(note) end
+		end)
+	dock:HookScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		tipLine(L("İşaretli: Portal sohbeti oyunun sohbetinde, General'in yanında bir sekme. Sekmesinden sürükleyip dışarı alabilirsin.",
+			"Ticked: the Portal chat is a tab in the game's chat, next to General. Drag it out by its tab if you like."), 1, 1, 1)
+		tipLine(L("İşaretsiz: ayrı pencere, servis kapanınca kapanır.", "Not ticked: a window of its own, closed with the service."), 1, 1, 1)
+		tipLine(L("Sekme ilk açıldığında bir kez /reload istenir; sekme servis kapalıyken de yerinde kalır.",
+			"A new tab asks for one /reload; the tab stays where it is while the service is off."), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	dock:HookScript("OnLeave", hideTip)
+	check(p, L("Sessiz fısıltı sekmesini kapat, sn:", "Close quiet whisper tabs after s:"), x, -270, "closeWhispers")
+	edit(p, 40, x + 250, -270, function() return db.closeWhisperDelay end, function(v)
 		local n = tonumber(v)
 		if n then db.closeWhisperDelay = math.max(10, math.min(600, math.floor(n))) end
 	end, true)
 
 	-- the mark over our head: [x] Kendimi işaretle  [star][circle]...[skull]  (the right column is 316 wide)
-	check(p, L("Kendimi işaretle", "Mark myself"), x, -340, "selfMark", nil, function(v)
+	check(p, L("Kendimi işaretle", "Mark myself"), x, -322, "selfMark", nil, function(v)
 		db.selfMark = v
 		Core.changed()
 	end)
@@ -2143,7 +2378,7 @@ local function buildSettingsPage(p)
 	for i = 1, 8 do
 		local b = CreateFrame("Button", nil, p)
 		b:SetSize(18, 18)
-		at(b, p, x + 140 + (i - 1) * 21, -343)
+		at(b, p, x + 140 + (i - 1) * 21, -325)
 		local glow = b:CreateTexture(nil, "BACKGROUND")
 		glow:SetTexture(WHITE8)
 		glow:SetPoint("TOPLEFT", -2, 2)
@@ -2260,6 +2495,9 @@ local function messageList()
 		{ "tipFirst", L("Önce tip", "Tip first"), L("Portallar sekmesinde açıksa, portaldan önce.", "When on in the Portals tab, before the portal.") },
 		{ "priceAnswer", L("Fiyat sorana", "Price question"), L("\"50s?\", \"how much?\" gibi fısıltılara. Boş = cevap yok.", "To whispers like \"50s?\" or \"how much?\". Empty = no answer.") },
 		{ "blacklisted", L("Kara listedeki", "Blacklisted player"), L("Kara listedeki oyuncu fısıldayınca. Boş = cevap yok.", "When a blacklisted player whispers. Empty = no answer.") },
+		{ "noTip", L("Tipsiz gidene", "Left without a tip"), L("Portaldan geçip (ya da su, yemek alıp) tip vermeden gruptan çıkana, bir kez. Şehir söylemeyen oyuncuya ancak başka haritada görüldüyse gider. Boş = gönderme.",
+			"Once, to who took the portal (or water, food) and left the group without a tip. A player who named no city gets it only when seen on another map. Empty = don't send.") },
+		{ "inGroup", L("Başka grupta olana", "Already in a group"), L("Davet \"zaten grupta\" diye gitmeyince, bir kez. Boş = gönderme.", "Once, when the invite fails because they are in a group already. Empty = don't send.") },
 		{ "trade", L("Trade açılırken", "Opening the trade") },
 		{ "thanks", L("Tip teşekkürü", "Thanks for the tip") },
 		{ "remoteInvite", L("Mahsur oyuncuya", "To a stuck player"), L("Hearthstone'u olmayan oyuncuya davet. {dests} = bütün portalların.", "Invite to a player without a hearthstone. {dests} = all your portals.") },
@@ -2277,11 +2515,11 @@ local function buildMessagesPage(p)
 	local MESSAGES = messageList()
 	label(p, L("Fısıltılar (portal ve reklam kendi sekmesinde). Açıklama: kutunun üzerine gelin.",
 		"Whispers (portal and advert messages: their own tabs). Hover a box for details."), 0, -2, F_SMALL)
-	-- one row per message: the short label on the left, the box on its right (fourteen rows of 25 px in the 380 px page)
+	-- one row per message: the short label on the left, the box on its right (sixteen rows of 22 px in the 380 px page)
 	local LABEL_W = 150
 	for i, item in ipairs(MESSAGES) do
 		local key, name, hint = item[1], item[2], item[3]
-		local y = -26 - (i - 1) * 25
+		local y = -26 - (i - 1) * 22
 		local l = label(p, name, 0, y - 3, F_GOLD)
 		l:SetWidth(LABEL_W)
 		l:SetJustifyH("LEFT")
@@ -2294,7 +2532,7 @@ local function buildMessagesPage(p)
 		end)
 		e:SetScript("OnLeave", hideTip)
 	end
-	-- the header line: the {tokens} list as a tooltip, and the reset (fourteen messages leave no room below)
+	-- the header line: the {tokens} list as a tooltip, and the reset (sixteen messages leave no room below)
 	local tokens = button(p, "{ }", 44, 20, function() end)
 	at(tokens, p, PAGE_W - 176, 1)
 	tokens:SetScript("OnEnter", function(self)

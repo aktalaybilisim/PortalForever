@@ -71,11 +71,14 @@ Version 0.5.7. Everything runs inside the game. There is no desktop program and 
   "Portal to Undercity is open for 42 more sec! Want in?" (left click: the advert channel, right click: yell). Who
   comes joins the open portal, no second one is cast.
 - **On-screen alert** in big letters for every new request, and when a player names their city later.
-- **Portal chat tab**: your customers' whispers (theirs and yours), group chat while the service is on and the
-  addon's own lines go to a "Portal" chat tab next to General, so General stays clean. Other whispers stay where
-  they were. It opens as a window of its own right above the chat window: move it by its tab, size it by its
-  corner. Off in Settings or with `/pf chat`. With Chattynator, which shows the chat in windows of its own, no
-  Portal tab is made: these lines stay in Chattynator's windows.
+- **Portal chat window**: your customers' whispers (theirs and yours), group chat and the addon's own lines go to a
+  "Portal" window of the addon's own, so General stays clean. Other whispers stay where they were. It opens right
+  above the chat when the service goes on and closes when it goes off: drag it to move, size it by its corner,
+  scroll with the wheel, click a name to whisper, **A-** / **A+** for the text size. Or press **Into chat** on the window
+  (also a right click on its title, Settings > **As a chat tab**, or `/pf chat tab`; back with `/pf chat window`
+  or by closing the tab) and it is a tab in the game's chat next to General, which
+  you can drag out by its tab; a new tab asks for one /reload and stays while the service is off. Off in Settings or with `/pf chat`. With Chattynator, which shows
+  the chat in windows of its own, the Portal window is not opened: these lines stay in Chattynator's windows.
 - **Housekeeping**: served players are removed from the group with your next key press after 45 seconds, and quiet whisper tabs are closed.
 - **English and Turkish interface**: a new install is in English. Switch on the Settings tab or with `/pf lang tr`;
   a popup offers to reload the interface. In Turkish, the letters the game fonts lack (ş ğ ı) are written as s g i; `/pf harf` switches them
@@ -227,7 +230,10 @@ there is nothing else to press. A press that opens a trade with that same player
 leave by themselves before that. The row leaves the queue when they leave the group.
 
 **Blacklist.** When a player who got a portal, water, food or a lockbox opened leaves the group without a tip, chat
-says "Ali left without a tip" and a popup asks **Blacklist** or **No**. Nobody is blacklisted without your yes. A
+says "Ali left without a tip" and a popup asks **Blacklist** or **No**. Nobody is blacklisted without your yes. They
+also get the **Left without a tip** whisper once, a polite line that a small tip next time would be kind. It goes
+only to who got something for certain: water, food or a box in a trade, or a portal they were seen going through
+(empty the text to switch it off). A
 blacklisted player's requests in public chat are passed over.
 When they whisper a request or ask the price, they get the **To a blacklisted player who whispers** message once
 every 10 minutes: "Sorry Ali, you left without a tip last time, so no service. A tip in a trade clears it." A tip
@@ -386,7 +392,7 @@ The pictures show the English interface (the Turkish one has the same layout); p
 | **Portals** | Portal buttons with labels, runes, water, food and scroll counts, the portal options, water and food amounts, stock to keep, and the big-tip gift. |
 | **Advert** | Advert text with a live preview and character count, price, channel, reminder minutes, the send button, and the stuck-player advert with its price and options. |
 | **History** | The last 14 days (customers, portals, water, food, earnings), the last 18 tips and a reset button. |
-| **Settings** | Automatic actions, removal delay, what you sell, lockbox level, look, channels to listen to, the ignore list and the blacklist, on-screen alerts, the Portal chat tab and whisper tabs, and the mark over your head with its eight icons to pick from. |
+| **Settings** | Automatic actions, removal delay, what you sell, lockbox level, look, channels to listen to, the ignore list and the blacklist, on-screen alerts, the Portal chat window and whisper tabs, and the mark over your head with its eight icons to pick from. |
 | **Messages** | Every whisper template, with the list of `{tokens}`. |
 | **Bar** | The bar's size, position lock, move to center, the alignment of the buttons under the panel (left, center, right), buttons in a row, and the small (icon only) bar. |
 
@@ -425,7 +431,8 @@ There are two adverts:
 | `/pf ad` | Send the advert |
 | `/pf ad2` | Send the stuck-player advert |
 | `/pf bar` | Hide or show the bar |
-| `/pf chat` | Switch the Portal chat tab on or off |
+| `/pf chat` | Switch the Portal chat on or off |
+| `/pf chat tab` / `/pf chat window` | The Portal chat as a tab in the game's chat, or as a window of its own |
 | `/pf confirm` | Switch the second-click check on your own portal on or off |
 | `/pf bar lock` / `small` / `medium` / `large` / `left` / `center` / `right` / `reset` | Lock or unlock the bar, size it, line up its buttons, move it back to the screen center |
 | `/pf minimap` | Hide or show the minimap icon (Ctrl + left click on the icon hides it too) |
@@ -467,7 +474,8 @@ All settings are saved per account in `PortalForeverDB`. The main defaults:
 | On-screen alerts | on | Settings |
 | Hide the bar and window in combat (your key still works) | on | Settings |
 | Mark myself (in a group, while the service is on) | on, star | Settings |
-| Portal chat tab (customer chat out of General) | on | Settings |
+| Portal chat (customer chat out of General, while the service is on) | on | Settings |
+| Portal chat as a tab in the game's chat instead of a window of its own | off | Settings |
 | Also keep customer chat in General | off | Settings |
 | Close quiet whisper tabs after | 45 s, while the service is on | Settings |
 | Price `{price}` | "Free, tips welcome" | Advert |
@@ -491,7 +499,7 @@ Every whisper can be changed on the Messages tab, and **Back to default** restor
 | `{pin}` | a map pin link to where you stand |
 | `{mark}` | " - look for the star over my head!" while **Mark myself** is on, nothing otherwise |
 
-Templates: `invite`, `whereTo`, `full`, `tipFirst`, `priceAnswer`, `blacklisted`, `trade`, `thanks`, `portalUp`, `remoteInvite`, `remoteHere`,
+Templates: `invite`, `whereTo`, `full`, `tipFirst`, `priceAnswer`, `blacklisted`, `noTip`, `inGroup`, `trade`, `thanks`, `portalUp`, `remoteInvite`, `remoteHere`,
 `lockbox`, `mapPin`, `ad`, `remoteAd`. An empty template is not sent: clear `mapPin` to stop the map pin whisper.
 
 ## What the game does not allow
