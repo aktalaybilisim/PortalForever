@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.8
 
 - **Who whispers only "inv" is a portal customer now:** the advert asks for "/w me 'inv'", and a player who did just
   that and never named a city was not counted for the portal you opened. No trade for the tip was offered for them
