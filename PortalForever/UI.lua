@@ -563,7 +563,7 @@ end
 local function adTooltip(self)
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
 	tipLine(L("Reklam yap", "Advertise"))
-	tipLine(L("Kanal: ", "Channel: ") .. tostring(db.adChannel or "trade"), 1, 1, 1)
+	tipLine(L("Sıradaki kanal: ", "Next channel: ") .. tostring(Core.adTargetLabel() or L("yok", "none")), 1, 1, 1)
 	tipLine(L("Sol tık: reklamı kanala gönder   Sağ tık: bağır (yell)", "Left click: send the advert to the channel   Right click: yell it"), 1, 1, 1)
 	tipLine(L("Shift ile: mahsur oyuncu reklamı (sol kanal, sağ bağır)", "With Shift: the stuck player advert (left channel, right yell)"), 0.8, 0.8, 0.8)
 	local ago = Core.lastAdAgo()
@@ -600,6 +600,48 @@ local function buildAdButton(parent, x, y, size)
 	b:SetScript("OnEnter", adTooltip)
 	b:SetScript("OnLeave", hideTip)
 	adButtons[#adButtons + 1] = b
+	return b
+end
+
+-- The Portal chat on the bar: a chat bubble that switches the Portal window on and off. Lit while it is on, grey
+-- while it is off (whispers and group chat are then in the game's chat as usual).
+local CHAT_ICON = "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up"
+local chatButtons = {}
+
+local function chatTooltip(self)
+	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	tipLine(L("Portal sohbeti", "Portal chat"))
+	tipLine(db.chatTab and L("Açık: müşteri fısıltıları ve grup sohbeti Portal penceresinde.",
+		"On: customers' whispers and group chat in the Portal window.")
+		or L("Kapalı: fısıltılar ve grup sohbeti oyunun sohbetinde.", "Off: whispers and group chat in the game's chat."), 1, 1, 1)
+	tipLine(L("Tıkla: aç / kapat", "Click: on / off"), 0.8, 0.8, 0.8)
+	GameTooltip:Show()
+end
+
+local function refreshChatButtons()
+	for _, b in ipairs(chatButtons) do
+		local on = db.chatTab and true or false
+		b.icon:SetDesaturated(not on)
+		b.icon:SetAlpha(on and 1 or 0.45)
+	end
+end
+
+local function buildChatButton(parent, x, y, size)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(size, size)
+	at(b, parent, x, y)
+	iconFrame(b)
+	b.icon:SetTexture(CHAT_ICON)
+	b.icon:SetTexCoord(0, 1, 0, 1)
+	b:SetScript("OnClick", function(self)
+		Core.setChatTab(not db.chatTab)
+		refreshChatButtons()
+		Core.changed()
+		chatTooltip(self)
+	end)
+	b:SetScript("OnEnter", chatTooltip)
+	b:SetScript("OnLeave", hideTip)
+	chatButtons[#chatButtons + 1] = b
 	return b
 end
 
@@ -839,8 +881,9 @@ end
 -- aligned within the bar's width, then sizes the bar. Moves secure buttons: out of combat only.
 local function placeBarButtons(buttons)
 	bar.rowButtons = buttons
-	local list = {}
-	for i, b in ipairs(buttons) do list[i] = b end
+	-- the Portal chat button first, then the spells, the horn last
+	local list = { bar.chatBtn }
+	for _, b in ipairs(buttons) do list[#list + 1] = b end
 	list[#list + 1] = bar.adBtn
 	local per, step, total = barPerRow(), barBtn() + barGap(), #list
 	local lines = math.ceil(total / per)
@@ -1086,6 +1129,7 @@ local function buildBar()
 
 	-- portal / water / food buttons, then the advert button, in rows under the panel (placeBarButtons)
 	bar.adBtn = buildAdButton(full, 0, 0, barBtn())
+	bar.chatBtn = buildChatButton(full, 0, 0, barBtn())
 	buildSpellRow(full, 0, 0, barBtn(), barGap(), false, placeBarButtons)
 
 	-- the small bar: the action icon alone, where the big icon is. While the service is on, a click opens the bar
@@ -1271,6 +1315,7 @@ function UI.applyAction()
 	end
 	refreshSpells()
 	refreshAdButtons()
+	refreshChatButtons()
 	if InCombatLockdown() then return end
 	-- a spell (portal, conjure) or an item on a group member (the scroll to a stuck customer)
 	-- or our own mark, through the secure /tm command (the client blocks a mark set by addon code)
@@ -1730,6 +1775,81 @@ local function refreshPortals()
 end
 
 -- ---------------------------------------------------------------------------------------------
+-- Channels panel: one row per chat (say, yell and every channel we are in) with a Listen and an Advert box. The
+-- advert goes to the ticked chats in turn, one per click.
+
+local channelPanel
+
+local function channelBox(f, x, y)
+	local c = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+	c:SetSize(24, 24)
+	at(c, f, x, y)
+	if c.text then c.text:SetText("") end
+	if c.Text then c.Text:SetText("") end
+	return c
+end
+
+local function fillChannels()
+	local f = channelPanel
+	local rows = Core.channelRows()
+	for i, r in ipairs(rows) do
+		local row = f.rows[i]
+		if not row then
+			local y = -30 - (i - 1) * 22
+			row = { name = at(text(f, F_WHITE), f, 12, y - 5), listen = channelBox(f, 196, y), ad = channelBox(f, 252, y) }
+			row.name:SetWidth(178)
+			row.name:SetWordWrap(false)
+			f.rows[i] = row
+		end
+		row.name:SetText(r.label)
+		row.listen:SetChecked(Core.listens(r.key))
+		row.listen:SetScript("OnClick", function(self) Core.setListen(r.key, self:GetChecked()); Core.changed() end)
+		row.ad:SetChecked(Core.advertises(r.key))
+		row.ad:SetScript("OnClick", function(self)
+			Core.setAdvertise(r.key, self:GetChecked())
+			Core.changed()
+			if UI.refreshAdvert then UI.refreshAdvert() end
+		end)
+		row.name:Show(); row.listen:Show(); row.ad:Show()
+	end
+	for i = #rows + 1, #f.rows do
+		local row = f.rows[i]
+		row.name:Hide(); row.listen:Hide(); row.ad:Hide()
+	end
+	f.note:ClearAllPoints()
+	at(f.note, f, 12, -34 - #rows * 22)
+	f:SetSize(320, 64 + #rows * 22)
+end
+
+function UI.toggleChannels(anchor)
+	if channelPanel and channelPanel:IsShown() then channelPanel:Hide() return end
+	if not channelPanel then
+		local f = CreateFrame("Frame", "PortalForeverChannels", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+		f:SetFrameStrata("DIALOG")
+		if f.SetBackdrop then f:SetBackdrop(BACKDROP_THIN); f:SetBackdropColor(0, 0, 0, 0.95) end
+		f:EnableMouse(true)
+		f:SetClampedToScreen(true)
+		f.rows = {}
+		label(f, L("Kanallar", "Channels"), 12, -10, F_GOLD)
+		label(f, L("Dinle", "Listen"), 190, -10, F_GOLD)
+		label(f, L("Reklam", "Advert"), 244, -10, F_GOLD)
+		local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+		close:SetPoint("TOPRIGHT", f, "TOPRIGHT", 2, 2)
+		f.note = text(f, F_SMALL)
+		f.note:SetWidth(296)
+		f.note:SetText(L("Reklam: her tıklama işaretli kanalların sıradakine gider. Yeni girdiğin kanal burada çıkar.",
+			"Advert: each click goes to the next ticked chat. A channel you join shows up here."))
+		tinsert(UISpecialFrames, "PortalForeverChannels")
+		f:Hide()
+		channelPanel = f
+	end
+	fillChannels()
+	channelPanel:ClearAllPoints()
+	channelPanel:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+	channelPanel:Show()
+end
+
+-- ---------------------------------------------------------------------------------------------
 -- Advert page
 
 local function buildAdvertPage(p)
@@ -1752,7 +1872,11 @@ local function buildAdvertPage(p)
 	edit(p, 220, 130, -102, function() return db.price end, function(v) db.price = v end, false,
 		function(v) db.price = v; UI.refreshAdvert() end)
 	label(p, L("Kanal", "Channel"), 4, -138)
-	dropdown(p, 240, 126, -134, Core.channelOptions, function() return db.adChannel end, function(v) db.adChannel = v end)
+	local chanBtn = button(p, L("Kanallar...", "Channels..."), 110, 22, function(self) UI.toggleChannels(self) end)
+	at(chanBtn, p, 126, -134)
+	main.adNext = label(p, "", 244, -139, F_SMALL)
+	main.adNext:SetWidth(140)
+	main.adNext:SetWordWrap(false)
 	label(p, L("Hatırlatma (dk, 0 = kapalı)", "Reminder (min, 0 = off)"), 390, -138)
 	edit(p, 40, 586, -134, function() return db.adRemind end, function(v)
 		local n = tonumber(v)
@@ -1820,6 +1944,9 @@ function UI.refreshAdvert()
 	local nextText = (state == "next" and ("   |   " .. L("Sonraki reklama: ", "Next advert in: ") .. clock(secs)))
 		or (state == "due" and ("   |   |cffff3333" .. L("Reklam zamanı!", "Advert time!") .. "|r"))
 		or (state == "wait" and string.format(L("   |   %d sn bekle", "   |   wait %d s"), math.ceil(secs))) or ""
+	if main.adNext then
+		main.adNext:SetText(L("Sıradaki: ", "Next: ") .. tostring(Core.adTargetLabel() or L("yok", "none")))
+	end
 	main.adLast:SetText((ago and (L("Son reklam: ", "Last advert: ") .. clock(ago) .. L(" önce", " ago"))
 		or L("Bu oturumda reklam yapılmadı", "No advert this session")) .. nextText)
 end
@@ -1923,11 +2050,31 @@ end
 -- After our portal is cast: how long it stays open, counting down on screen right above the bar (at the top of the
 -- screen when the bar is hidden): "Portal to Undercity: 45 s", yellow from 20 s, red from 10 s. A plain frame, so
 -- it shows and hides in combat too; the next portal starts it again.
-local portalTimer
+local portalTimers = {} -- one line per portal that stands, the soonest to close at the bottom
+
+-- Stacks the countdown lines that show, right above the bar (or at the top of the screen when the bar is hidden).
+local function layoutPortalTimers()
+	local shown = {}
+	for _, f in ipairs(portalTimers) do
+		if f:IsShown() then shown[#shown + 1] = f end
+	end
+	table.sort(shown, function(a, b) return (a.closesAt or 0) < (b.closesAt or 0) end)
+	for i, f in ipairs(shown) do
+		f:ClearAllPoints()
+		if bar and bar:IsVisible() then
+			f:SetPoint("BOTTOM", bar, "TOP", 0, 8 + (i - 1) * 32)
+		else
+			f:SetPoint("TOP", UIParent, "TOP", 0, -150 - (i - 1) * 32)
+		end
+	end
+end
+
 local function updatePortalTimer(f)
 	local left = (f.closesAt or 0) - GetTime()
 	if left <= 0 then
 		f:Hide()
+		f.code = nil
+		layoutPortalTimers()
 		return
 	end
 	local secs = math.ceil(left)
@@ -1943,51 +2090,62 @@ local function updatePortalTimer(f)
 	end
 end
 
+local function newPortalTimer()
+	local n = #portalTimers + 1
+	local f = CreateFrame("Button", "PortalForeverPortalTimer" .. (n == 1 and "" or n), UIParent)
+	f:SetSize(300, 30)
+	f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	-- calls customers to this line's portal
+	f:SetScript("OnClick", function(self, mouse) Core.portalAdvertise(mouse == "RightButton" and "yell" or nil, self.code) end)
+	f:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		tipLine(L("Müşteri çağır", "Call customers"))
+		tipLine(L("Sol tık: açık portal reklamı reklam kanalına", "Left click: the open-portal advert to the advert channel"), 0.8, 0.8, 0.8)
+		tipLine(L("Sağ tık: yell", "Right click: yell it"), 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	f:SetScript("OnLeave", hideTip)
+	f:SetFrameStrata("HIGH")
+	f.icon = f:CreateTexture(nil, "ARTWORK")
+	f.icon:SetSize(26, 26)
+	f.icon:SetPoint("RIGHT", f, "CENTER", -70, 0)
+	f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	f.text = text(f, F_TIMER, "LEFT")
+	f.text:SetPoint("LEFT", f.icon, "RIGHT", 8, 0)
+	local acc = 0
+	f:SetScript("OnUpdate", function(self, elapsed)
+		acc = acc + (elapsed or 0)
+		if acc < 0.1 then return end
+		acc = 0
+		updatePortalTimer(self)
+	end)
+	f:Hide()
+	portalTimers[n] = f
+	return f
+end
+
 function UI.showPortalTimer(code, seconds)
 	local d = ns.DEST[code]
 	if not d then return end
-	local f = portalTimer
-	if not f then
-		f = CreateFrame("Button", "PortalForeverPortalTimer", UIParent)
-		f:SetSize(300, 30)
-		f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		f:SetScript("OnClick", function(_, mouse) Core.portalAdvertise(mouse == "RightButton" and "yell" or nil) end)
-		f:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			tipLine(L("Müşteri çağır", "Call customers"))
-			tipLine(L("Sol tık: açık portal reklamı reklam kanalına", "Left click: the open-portal advert to the advert channel"), 0.8, 0.8, 0.8)
-			tipLine(L("Sağ tık: yell", "Right click: yell it"), 0.8, 0.8, 0.8)
-			GameTooltip:Show()
-		end)
-		f:SetScript("OnLeave", hideTip)
-		f:SetFrameStrata("HIGH")
-		f.icon = f:CreateTexture(nil, "ARTWORK")
-		f.icon:SetSize(26, 26)
-		f.icon:SetPoint("RIGHT", f, "CENTER", -70, 0)
-		f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		f.text = text(f, F_TIMER, "LEFT")
-		f.text:SetPoint("LEFT", f.icon, "RIGHT", 8, 0)
-		local acc = 0
-		f:SetScript("OnUpdate", function(self, elapsed)
-			acc = acc + (elapsed or 0)
-			if acc < 0.1 then return end
-			acc = 0
-			updatePortalTimer(self)
-		end)
-		f:Hide()
-		portalTimer = f
+	-- the same city cast again restarts its line; another city gets a line of its own
+	-- (a line whose portal closed is free, also before its next update hid it)
+	local nowT, f = GetTime(), nil
+	local function running(t) return t:IsShown() and (t.closesAt or 0) > nowT end
+	for _, t in ipairs(portalTimers) do
+		if running(t) and t.code == code then f = t end
 	end
-	f.destName = d.name
+	if not f then
+		for _, t in ipairs(portalTimers) do
+			if not f and not running(t) then f = t end
+		end
+	end
+	f = f or newPortalTimer()
+	f.code, f.destName = code, d.name
 	f.icon:SetTexture(d.icon)
 	f.closesAt = GetTime() + (tonumber(seconds) or 60)
 	f.shownSecs = nil
-	f:ClearAllPoints()
-	if bar and bar:IsVisible() then
-		f:SetPoint("BOTTOM", bar, "TOP", 0, 8)
-	else
-		f:SetPoint("TOP", UIParent, "TOP", 0, -150)
-	end
 	f:Show()
+	layoutPortalTimers()
 	updatePortalTimer(f)
 end
 
@@ -1997,6 +2155,83 @@ end
 -- Core shows it while the service is on (Core.openChatTab).
 local chatWin
 local CHAT_FONT_MIN, CHAT_FONT_MAX, CHAT_FONT_DEFAULT = 9, 26, 14
+
+-- The Portal window's lines as plain text (colours, links and icons taken out), the last 500, and the box they are
+-- copied from: everything selected, so Ctrl+C takes it.
+local chatCopy = { lines = {} }
+function chatCopy.add(msg)
+	if type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return end
+	local s = msg:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1")
+	s = s:gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("||", "|")
+	local list = chatCopy.lines
+	list[#list + 1] = s
+	if #list > 500 then table.remove(list, 1) end
+end
+
+-- Empties the Portal window (and what the copy box holds).
+function UI.clearChat()
+	if chatWin and chatWin.lines and chatWin.lines.Clear then chatWin.lines:Clear() end
+	chatCopy.lines = {}
+	if chatCopy.frame and chatCopy.frame:IsShown() then
+		chatCopy.frame.textNow = ""
+		chatCopy.frame.edit:SetText("")
+	end
+end
+
+function UI.copyText()
+	return table.concat(chatCopy.lines, "\n")
+end
+
+function UI.copyChat()
+	local f = chatCopy.frame
+	if not f then
+		f = CreateFrame("Frame", "PortalForeverCopy", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+		f:SetSize(560, 340)
+		f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+		f:SetFrameStrata("DIALOG")
+		f:SetClampedToScreen(true)
+		f:EnableMouse(true)
+		f:SetMovable(true)
+		f:RegisterForDrag("LeftButton")
+		f:SetScript("OnDragStart", f.StartMoving)
+		f:SetScript("OnDragStop", f.StopMovingOrSizing)
+		if f.SetBackdrop then
+			f:SetBackdrop(BACKDROP_THIN)
+			f:SetBackdropColor(0, 0, 0, 0.95)
+			f:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.9)
+		end
+		label(f, L("Portal sohbeti: hepsi seçili, Ctrl+C ile kopyala", "Portal chat: all selected, copy with Ctrl+C"), 12, -10, F_GOLD)
+		local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+		close:SetPoint("TOPRIGHT", f, "TOPRIGHT", 2, 2)
+		local sf = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+		sf:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -32)
+		sf:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -32, 12)
+		local eb = CreateFrame("EditBox", nil, sf)
+		eb:SetMultiLine(true)
+		eb:SetAutoFocus(false)
+		eb:SetMaxLetters(0)
+		eb:SetFontObject(ChatFontNormal or F_WHITE)
+		eb:SetWidth(510)
+		eb:SetScript("OnEscapePressed", function() f:Hide() end)
+		-- read only: typing puts the text back
+		eb:SetScript("OnTextChanged", function(self, byUser)
+			if byUser then
+				self:SetText(f.textNow or "")
+				self:HighlightText()
+			end
+		end)
+		sf:SetScrollChild(eb)
+		f.edit = eb
+		tinsert(UISpecialFrames, "PortalForeverCopy")
+		f:Hide()
+		chatCopy.frame = f
+	end
+	f.textNow = UI.copyText()
+	f.edit:SetText(f.textNow)
+	f:Show()
+	f.edit:SetFocus()
+	f.edit:HighlightText()
+end
 function UI.chatWindow()
 	if chatWin then return chatWin.lines end
 	if not db then return nil end
@@ -2040,23 +2275,16 @@ function UI.chatWindow()
 	end
 	sizeButton("A+", 1, -6, L("Yazıyı büyüt", "Bigger text"))
 	sizeButton("A-", -1, -32, L("Yazıyı küçült", "Smaller text"))
-	-- into the game's chat as a tab (the same as Settings > As a chat tab)
-	local function toChat()
-		Core.setChatDock(true)
-		local note = Core.chatTabNote()
-		if note then ns.Print(note) end
-		Core.changed()
-	end
-	local dockTip = L("Portal sohbetini oyunun sohbetine, General'in yanına sekme olarak taşır (bir kez /reload ister). Geri almak için sekmeye sağ tıklayıp pencereyi kapat ya da /pf chat window yaz.",
-		"Moves the Portal chat into the game's chat as a tab next to General (asks for one /reload). To bring the window back, right-click the tab and close it, or type /pf chat window.")
-	local dockButton = button(f, L("Sohbete tak", "Into chat"), 78, 16, toChat)
-	dockButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -60, -3)
-	dockButton:SetScript("OnEnter", function(self)
+	-- the chat as plain text in a box to copy from (Ctrl+C)
+	local copyBtn = button(f, L("Kopyala", "Copy"), 58, 16, function() UI.copyChat() end)
+	copyBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -60, -3)
+	copyBtn:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:AddLine(T(dockTip), 1, 1, 1, true) -- wrapped
+		tipLine(L("Yazışmaları kopyala", "Copy the chat"))
+		tipLine(L("Açılan kutuda hepsi seçili: Ctrl+C ile kopyala.", "Everything is selected in the box: copy it with Ctrl+C."), 0.8, 0.8, 0.8)
 		GameTooltip:Show()
 	end)
-	dockButton:SetScript("OnLeave", hideTip)
+	copyBtn:SetScript("OnLeave", hideTip)
 	-- a right click on the title line: the same choices as a small menu of our own (the game's drop-down menu is
 	-- left alone: an addon using it can mark the game's own menus)
 	local menu, catcher
@@ -2080,9 +2308,8 @@ function UI.chatWindow()
 				menu:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.9)
 			end
 			local items = {
-				{ L("Sohbete sekme olarak tak", "Move into the chat as a tab"), toChat },
-				{ L("Yazıyı büyüt", "Bigger text"), function() db.ui.chatFont = math.min(CHAT_FONT_MAX, (tonumber(db.ui.chatFont) or baseSize) + 1); applySize() end, true },
-				{ L("Yazıyı küçült", "Smaller text"), function() db.ui.chatFont = math.max(CHAT_FONT_MIN, (tonumber(db.ui.chatFont) or baseSize) - 1); applySize() end, true },
+				{ L("Yazışmaları kopyala", "Copy the chat"), function() UI.copyChat() end },
+				{ L("Geçmiş sohbeti temizle", "Clear the chat"), function() UI.clearChat() end },
 				{ L("Portal sohbetini kapat", "Switch the Portal chat off"), function()
 					Core.setChatTab(false)
 					ns.Print(L("Portal sohbeti KAPALI: sohbetler yine genel pencerede. Geri açmak için /pf chat ya da Ayarlar > Portal sohbeti.",
@@ -2126,6 +2353,12 @@ function UI.chatWindow()
 	lines:SetJustifyH("LEFT")
 	lines:SetFading(false)
 	lines:SetMaxLines(500)
+	-- every line also kept as plain text, for the copy box (UI.copyChat)
+	local add = lines.AddMessage
+	lines.AddMessage = function(self, msg, ...)
+		chatCopy.add(msg)
+		return add(self, msg, ...)
+	end
 	lines:SetHyperlinksEnabled(true)
 	lines:EnableMouse(true)
 	lines:EnableMouseWheel(true)
@@ -2313,17 +2546,11 @@ local function buildSettingsPage(p)
 
 	local x = 340
 	label(p, L("Dinlenen kanallar", "Channels to listen"), x, -2, F_HEAD)
-	local channels = {
-		{ "listenTrade", "Trade" },
-		{ "listenGeneral", "General" },
-		{ "listenOther", "Services / LFG / World" },
-		{ "listenSay", "Say / Yell" },
-		{ "listenWhisper", L("Fısıltı (her yerde)", "Whisper (anywhere)") },
-	}
-	-- two to a row (the right column is 316 wide), so the Chat block below has room for its rows
-	for i, item in ipairs(channels) do
-		check(p, item[2], x + ((i - 1) % 2) * 190, -22 - math.floor((i - 1) / 2) * 24, item[1])
-	end
+	-- each chat on its own in the Channels panel (listen / advert); whispers here
+	local chanBtn = button(p, L("Kanallar...", "Channels..."), 150, 22, function(self) UI.toggleChannels(self) end)
+	at(chanBtn, p, x + 4, -24)
+	check(p, L("Fısıltı (her yerde)", "Whisper (anywhere)"), x + 190, -22, "listenWhisper")
+	label(p, L("Her kanal için: dinle / reklam yap", "For each chat: listen / advertise"), x + 4, -52, F_SMALL)
 
 	label(p, L("Yok sayılanlar ve kara liste", "Ignored and blacklist"), x, -104, F_HEAD)
 	check(p, L("Tip vermeden gideni sor: kara listeye alayım mı?", "Ask about who leaves without a tip"), x, -120, "blacklistAsk")
@@ -2355,23 +2582,6 @@ local function buildSettingsPage(p)
 	end)
 	tab:HookScript("OnLeave", hideTip)
 	check(p, L("General'de de kalsın", "Also keep in General"), x + 150, -218, "chatKeep")
-	-- where it is: a tab in the game's chat (dragged out by its tab like any chat tab) or the window of our own
-	local dock = check(p, L("Sohbet sekmesi olarak (General'in yanında)", "As a chat tab (next to General)"), x, -244, nil, function() return db.chatDock end,
-		function(v)
-			Core.setChatDock(v)
-			local note = Core.chatTabNote()
-			if note then ns.Print(note) end
-		end)
-	dock:HookScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		tipLine(L("İşaretli: Portal sohbeti oyunun sohbetinde, General'in yanında bir sekme. Sekmesinden sürükleyip dışarı alabilirsin.",
-			"Ticked: the Portal chat is a tab in the game's chat, next to General. Drag it out by its tab if you like."), 1, 1, 1)
-		tipLine(L("İşaretsiz: ayrı pencere, servis kapanınca kapanır.", "Not ticked: a window of its own, closed with the service."), 1, 1, 1)
-		tipLine(L("Sekme ilk açıldığında bir kez /reload istenir; sekme servis kapalıyken de yerinde kalır.",
-			"A new tab asks for one /reload; the tab stays where it is while the service is off."), 0.8, 0.8, 0.8)
-		GameTooltip:Show()
-	end)
-	dock:HookScript("OnLeave", hideTip)
 	check(p, L("Sessiz fısıltı sekmesini kapat, sn:", "Close quiet whisper tabs after s:"), x, -270, "closeWhispers")
 	edit(p, 40, x + 250, -270, function() return db.closeWhisperDelay end, function(v)
 		local n = tonumber(v)

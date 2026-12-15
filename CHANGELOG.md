@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.5.12
+
+- **One download for all three games:** retail had a file of its own, and CurseForge's "Install with CurseForge app"
+  button always handed out that one, so WoW Forever and Classic Era players who installed from the page got the
+  retail build. There is now a single file for WoW Forever, Classic Era and retail, and
+  each game loads its own build from it. Settings and key bindings stay. Reported on CurseForge.
+- **No false warning for a young mage (retail):** a mage who knows Conjure Refreshment and no portal yet was told
+  "this character knows no portal or Conjure Refreshment" each time the service started. Only a character who knows
+  neither is warned now.
+
+## 0.5.11
+
+- **More water and food requests heard:** in Trade or General, "water?", "water 55", "water and food" and "can i get
+  water" were not taken as requests, as they say no "wtb" or "mage", so the player was not invited and had no row
+  to invite from. A short line made only of water or food words (with a level, an amount, "and" or "pls") now asks,
+  and so does "can" or "could"; longer lines and adverts still do not (both builds).
+
+## 0.5.10
+
+- **A tip paid first counts:** a player who tipped in a trade before they were in the queue (they paid, then joined,
+  or invited you to their own group, with no whisper between you) was asked about as leaving without a tip. Such a
+  tip is now kept for 30 minutes and counted for them once they get a row (both builds).
+- **A customer's /say counts:** a player in your group who said only "uc" in /say was not heard, as a bare city
+  in a public line is no request. A /say or /yell line from a customer (in the queue or in your group) is now read
+  like a whisper, so the city is taken; anyone else's line stays a public one (both builds).
+- **Two portals, two countdowns:** with two portals open at once, only the last one's countdown showed and the
+  first one was forgotten. Each portal now has its own line above the bar (the soonest to close at the bottom); a
+  click on a line calls customers to that portal, and a customer who joins walks into the open portal of their
+  city, whichever it is (both builds).
+- **Portal chat on the bar:** a chat bubble button at the start of the bar's buttons switches the Portal chat on and off; it is grey
+  while off, and whispers and group chat stay in the game's chat then. The Portal window's right-click menu has
+  **Clear the chat** (both builds).
+- **Copy the Portal chat:** a **Copy** button on the Portal window (and a line in its right-click menu) opens a box
+  with the chat as plain text, all selected: Ctrl+C copies it. The text size lines left the right-click menu; **A-** /
+  **A+** on the window do it (both builds).
+- **Channels, one by one:** a **Channels...** button (Settings and Advert tabs) lists Say, Yell and every channel you
+  are in, each with a **Listen** and an **Advert** box. The advert goes to the ticked chats in turn, one per click (the
+  game sends a public line only from a click); the Advert tab shows which one is next. Say and Yell are listened to
+  apart. The old Trade / General / Services boxes and the one advert channel carry over (both builds).
+- **No whisper tabs for customers while the Portal chat is open:** with **Also keep in General** on, the game still
+  opened a whisper tab for each customer. The tab is now closed whenever the Portal window is open; whispers from
+  friends and Battle.net keep their tabs (both builds).
+- **Nobody waits in the group from another city:** Trade chat is heard in every capital, so a player in Thunder
+  Bluff can be invited by a mage in Orgrimmar. Such a customer still joins and gets the usual whisper that says
+  where you are; if they are still in another city two minutes later, your next key press removes them (the button
+  says so). Coming to your city takes the removal back (both builds).
+- **No "Inviting you" before "I can't invite you":** a player already in a group got the invite whisper and, a
+  moment later, the whisper that says no invite can come. The invite whisper now waits 1.5 seconds and is not sent
+  when the game refuses the invite in that time (both builds).
+
+## 0.5.9
+
+- **Whisper tabs open again:** with the Portal chat as a tab in the game's chat (0.5.8), the game's own whisper tabs
+  ("New whispers: new tab") stopped opening and whispers and Battle.net messages were hard to find. That tab was a
+  chat window of the game, so it did this even with the addon off. The tab option is gone: the Portal chat is always
+  the window of its own, and a Portal tab from 0.5.8 is closed once per character at login. The **Into chat**
+  button, its title menu line, Settings > **As a chat tab** and `/pf chat tab` are gone with it (both builds).
+
 ## 0.5.8
 
 - **Who whispers only "inv" is a portal customer now:** the advert asks for "/w me 'inv'", and a player who did just

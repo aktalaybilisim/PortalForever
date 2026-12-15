@@ -3,8 +3,8 @@
   "private": true,
   "description": "Syntax check, chat parser cases and a fake-game run of Portal Forever",
   "scripts": {
-    "test": "node check.js ../PortalForever && node sim.js ../PortalForever",
-    "globals": "node globals.js ../PortalForever"
+    "test": "node check.js ../../PortalForever/Retail && node sim.js ../../PortalForever/Retail",
+    "globals": "node globals.js ../../PortalForever/Retail"
   },
   "dependencies": {
     "fengari": "^0.1.5",

@@ -15,9 +15,9 @@ trade açar ya da scroll kullanır.
 |---|---|---|
 | **WoW Forever** | 1.60 (arayüz 16001) | `PortalForever-<sürüm>.zip` |
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
-| **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>-retail.zip`, bkz. [Retail](#retail-midnight) |
+| **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.8. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.12. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -76,11 +76,9 @@ Sürüm 0.5.8. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
 - **Portal sohbet penceresi.** Müşterilerinizle fısıltılar (onların ve sizin), grup sohbeti ve addonun kendi
   satırları addonun kendi "Portal" penceresine gider, General temiz kalır. Diğer fısıltılar yerinde kalır. Servis
   açılınca sohbetin hemen üstünde açılır, servis kapanınca kapanır: üzerinden sürükleyerek taşıyın, köşesinden
-  boyutlandırın, tekerlekle kaydırın, isme tıklayıp fısıldayın, yazı boyutu için **A-** / **A+**. Penceredeki **Sohbete tak**
-  düğmesine basılırsa (başlığına sağ tık, Ayarlar > **Sohbet sekmesi olarak** ya da `/pf chat tab` de olur; geri
-  dönmek için sekmeyi kapatın ya da `/pf chat window` yazın) oyunun sohbetinde,
-  General'in yanında bir sekme olur; sekmesinden sürükleyip dışarı alabilirsiniz. Yeni sekme bir kez /reload ister
-  ve servis kapalıyken de yerinde kalır. Ayarlar'dan ya da `/pf chat` ile kapanır. Sohbeti
+  boyutlandırın, tekerlekle kaydırın, isme tıklayıp fısıldayın, yazı boyutu için **A-** / **A+**, yazışmaları düz metin olarak kopyalamak için **Kopyala** (Ctrl+C); sağ tıkla **Geçmiş sohbeti temizle**. Çubuktaki sohbet balonu Portal sohbetini açar ve kapatır (gri: kapalı, fısıltılar oyunun sohbetinde kalır). (0.5.8 sürümü onu oyunun sohbetine sekme olarak
+  da koyabiliyordu; o sekme oyunun "yeni fısıltı sekmesi"nin açılmasını engellediği için kaldırıldı, pencere
+  kullanılır.) Ayarlar'dan ya da `/pf chat` ile kapanır. Sohbeti
   kendi pencerelerinde gösteren Chattynator açıkken Portal penceresi açılmaz: bu satırlar Chattynator
   pencerelerinde kalır.
 - **Ev işleri.** İşi biten oyuncu 45 saniye sonra, tek tuşa bir sonraki basışınızla gruptan çıkarılır; sessiz kalan fısıltı sekmeleri kapanır.
@@ -92,7 +90,8 @@ Sürüm 0.5.8. Her şey oyunun içinde çalışır. Masaüstü programı yoktur,
 
 1. İçinde `PortalForever.toc` olan `PortalForever` klasörünü
    `World of Warcraft\_forever_\Interface\AddOns\` (WoW Forever), `_classic_era_\Interface\AddOns\` (Classic Era)
-   ya da `_retail_\Interface\AddOns\` (retail, `-retail` zip'inden) içine kopyalayın.
+   ya da `_retail_\Interface\AddOns\` (retail) içine kopyalayın. Klasör üç oyunda da aynıdır; her oyun kendi
+   derlemesini yükler.
 2. Oyunu açın; açıksa kapatıp yeniden açın. Oyun yeni dosyaları (logo dahil) sadece açılışta bulur, ilk kurulumda
    `/reload` yetmez.
 3. Karakter ekranında AddOns altında **Portal Forever**'ın işaretli olduğundan emin olun.
@@ -119,9 +118,10 @@ sohbet satırı ──> algılama ──> sıra ──> davet + fısıltı ─�
 
 ### 1. Sohbette bir istek görünür
 
-Addon Trade, General, hizmet kanalları, Say / Yell, fısıltı ve parti / raid sohbetini okur. Her kaynağı Ayarlar
-sekmesinden kapatabilirsiniz. Varsayılan olarak genel kanallar sadece ana şehirdeyken okunur; fısıltılar her yerde
-okunur.
+Addon Trade, General, hizmet kanalları, Say / Yell, fısıltı ve parti / raid sohbetini okur. **Kanallar...**
+(Ayarlar ya da Reklam sekmesi) Say, Yell ve girdiğiniz her kanalı **Dinle** ve **Reklam** kutularıyla listeler; neyin
+okunacağını ve reklamın nereye gideceğini oradan seçersiniz. Fısıltının kutusu Ayarlar sekmesindedir. Varsayılan
+olarak genel kanallar sadece ana şehirdeyken okunur; fısıltılar her yerde okunur.
 
 **AFK** iken (oyunun işareti: `/afk` ya da beş dakika hiçbir şeye dokunmamak) servis duraklar: yeni istek alınmaz,
 kimse davet edilmez; böylece kimse grubunuzda gelmeyecek bir portalı beklemez. AFK başlayınca sohbette yazar,
@@ -343,7 +343,8 @@ Aynı çubuk **WoW Classic Era**'da, level 1 bir mage'de: henüz portal ya da su
 - **Çubuğun altındaki butonlar:** her portal için bir buton, sonra su, yemek ve boru.
   - Bulunduğunuz şehrin portalı gridir.
   - Köşelerdeki sayılar rune, su ve yemek sayınızdır.
-  - Boru: sol tık reklamı Ayarlar'daki kanala gönderir, sağ tık bağırır (yell). Shift basılıyken aynı şekilde mahsur
+  - Boru: sol tık reklamı **Kanallar...**'da Reklam işaretli kanalların sıradakine gönderir (her tıklamada
+    bir sonraki), sağ tık bağırır (yell). Shift basılıyken aynı şekilde mahsur
     oyuncu reklamını gönderir. Reklam zamanı gelince çerçevesi kırmızı olur.
 - Çubuğu sürükleyerek taşıyın. Sağ tıklayınca ana pencere açılır.
 - Çok mu büyük ya da yolunuza mı çıkıyor? Ana pencerenin **Çubuk** sekmesi **boyutunu** (küçük, orta ya da büyük)
@@ -431,7 +432,6 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 | `/pf ad2` | Mahsur oyuncu reklamını gönderir |
 | `/pf bar` | Çubuğu gizler ya da gösterir |
 | `/pf chat` | Portal sohbetini açar ya da kapatır |
-| `/pf chat tab` / `/pf chat window` | Portal sohbeti oyunun sohbetinde sekme ya da ayrı pencere olur |
 | `/pf confirm` | Kendi portalınızda ikinci tık onayını açar ya da kapatır |
 | `/pf bar lock` / `small` / `medium` / `large` / `left` / `center` / `right` / `reset` | Çubuğu kilitler ya da kilidi açar, boyutlandırır, düğmelerini hizalar, ekranın ortasına geri alır |
 | `/pf minimap` | Minimap simgesini gizler ya da gösterir (simgeye Ctrl + sol tık da gizler) |
@@ -525,7 +525,7 @@ Bunlar addonun değil, oyunun kurallarıdır:
 | Müşteriye yazarken yazı kutusu Portal penceresinin değil General'in altında açılıyor | Oyunun Seçenekler > Sosyal > Sohbet Stili ayarını "IM Style" yapın: yazı kutusu en son tıkladığınız pencerenin altında açılır. |
 | Logo yerine yeşil kare | Oyunu yeniden başlatın (yeni dosya). |
 | Bir istek yakalanmadı | `/pf test <mesaj>` ile deneyin. Ana şehirde misiniz? O kanal Ayarlar'da açık mı? |
-| Reklamda "Kanal bulunamadı" | Reklam sekmesinden kanalı seçin; Trade sadece şehirlerde çalışır. |
+| Reklamda "Kanal bulunamadı" | **Kanallar...** penceresinde başka bir kanala Reklam işareti koyun; Trade sadece şehirlerde çalışır. |
 | Trade butonu çıkmıyor | Oyuncu grupta ve yanınızda olmalı. Su, yemek ya da kutu isteyende stok yetmeli, yoksa çubukta önce "Su yap" çıkar. Portal müşterisine tip için trade bir kez önerilir (portaldan sonra, önce tip açıksa portaldan önce); sonrası için satırındaki Trade butonunu kullanın. |
 | Harfler yerine kutucuk | `/pf harf` yazıp `/reload` yapın. |
 | Başımda işaret yok | Servis açık ve grupta olmalısınız; işaret tek tuşa bir sonraki basışınızla konur. Raidde işareti sadece lider ya da yardımcı koyabilir. |
@@ -537,8 +537,8 @@ Bunlar addonun değil, oyunun kurallarıdır:
 
 ## Retail (Midnight)
 
-Retail World of Warcraft için Portal Forever'ın ayrı bir derlemesi var, aynı addondan yapılır:
-`PortalForever-<sürüm>-retail.zip` dosyası, burada `retail/PortalForever` klasörü. Adı, penceresi, çubuğu,
+Retail World of Warcraft için Portal Forever'ın ayrı bir derlemesi var, aynı indirmenin içindedir: oyun onu
+`PortalForever/Retail` klasöründen kendisi yükler. Adı, penceresi, çubuğu,
 komutları (`/pf`) ve ayarları aynıdır. Oyun farklı olduğu için farklı olanlar:
 
 - **Bütün retail portalları**: Silvermoon City, Dornogal, Valdrakken, Oribos, iki Dalaran, Boralus / Dazar'alor,
@@ -561,9 +561,7 @@ komutları (`/pf`) ve ayarları aynıdır. Oyun farklı olduğu için farklı ol
 ### Dosyalar
 
 ```
-PortalForever/              WoW Forever ve Classic Era addonu (bu klasör Interface\AddOns içine gider)
-retail/PortalForever/       retail WoW addonu (aynı ad; Mana Bun, retail portalları)
-retail/test/                onun testleri (npm install; npm test)
+PortalForever/              üç oyunun da addonu (bu klasör Interface\AddOns içine gider)
   PortalForever.toc         arayüz 16001 ve 11509, kayıtlı değişken PortalForeverDB
   Bindings.xml              tuş atamaları
   Data.lua                  şehirler, büyü ve eşya ID'leri, varsayılanlar, yazı yardımcısı (ns.T)
@@ -571,6 +569,9 @@ retail/test/                onun testleri (npm install; npm test)
   Core.lua                  sıra, davet, fısıltı, trade, tip, reklam, sıradaki iş, olaylar, komutlar
   UI.lua                    çubuk ve ana pencere
   Media/Logo.tga            128x128 logo (pencere, addon listesi, boştaki çubuk)
+  PortalForever_Standard.toc, Bindings_Standard.xml, Retail/
+                            retail derlemesi (arayüz 120107; Mana Bun, retail portalları), sadece retail okur
+retail/test/                retail derlemesinin testleri (npm install; npm test)
 media/                      proje sayfaları için büyük logo, ikon önizlemesi
 tools/
   make_logo.py              logoyu ve oyun simgesini çizer (Python, Pillow, numpy)

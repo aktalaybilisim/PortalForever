@@ -26,7 +26,8 @@ local WATER_WORDS = { "water", "waters", "watter", "wather", "drink", "drinks", 
 -- retail: Conjure Refreshment makes one item that is food and drink (the Mana Bun); a mage table ("table") too
 local FOOD_WORDS = { "food", "foods", "bread", "breads", "conjured food", "mage food", "magefood", "bun", "buns", "mana bun",
 	"mana buns", "manabun", "manabuns", "refreshment", "refreshments", "cookie", "cookies", "table", "mage table", "mana cake" }
-local SUPPLY_ASK = { "wtb", "need", "needs", "buy", "buying", "lf", "any", "anyone", "someone", "pls", "plz", "please" }
+local SUPPLY_ASK = { "wtb", "need", "needs", "buy", "buying", "lf", "any", "anyone", "someone", "pls", "plz", "please",
+	"can", "could" }
 local INVITE_WORDS = { "inv", "invite", "invit", "inva", "invi", "inve", "invte" }
 -- A player far away with no way back: the mage goes to them with Scroll of Liminal Passage and opens the portal there.
 local STUCK_PHRASES = {
@@ -181,6 +182,30 @@ function P.askingPrice(message)
 	return amount ~= nil and words <= 2
 end
 
+-- "water?", "water 55", "water and food", "lvl 45 water pls": a short public line made only of water or food words
+-- (with a level, an amount, "and" or "pls") asks for them without saying "wtb". At most four words.
+local SUPPLY_FILL = { ["and"] = true, ["n"] = true, ["x"] = true, ["lvl"] = true, ["lv"] = true, ["level"] = true,
+	["pls"] = true, ["plz"] = true, ["please"] = true, ["some"] = true, ["mage"] = true, ["conjured"] = true,
+	["mana"] = true, ["stack"] = true, ["stacks"] = true, ["of"] = true }
+local SUPPLY_SET = {}
+for _, list in ipairs({ WATER_WORDS, FOOD_WORDS }) do
+	for _, w in ipairs(list) do
+		if not w:find(" ", 1, true) then SUPPLY_SET[w] = true end
+	end
+end
+function P.onlySupply(t)
+	local words, supply = 0, false
+	for w in t:gmatch("%S+") do
+		words = words + 1
+		if SUPPLY_SET[w] then
+			supply = true
+		elseif not (SUPPLY_FILL[w] or w:match("^%d+x?$") or w:match("^x%d+$")) then
+			return false
+		end
+	end
+	return supply and words <= 4
+end
+
 -- Reads one chat line. direct = a whisper to us, or a line in our group's chat (looser rules).
 -- known = set of destination codes we can open (nil = all); here = the city we stand in (nil = none).
 -- Returns nil, or { dest = code or nil, portal = bool, water = bool, food = bool, stacks = n or nil, level = n or nil,
@@ -231,14 +256,15 @@ local function parseLine(message, direct, known, here)
 	-- "port uc", "uc portal", "portal to uc": a short line with a portal word and one city asks without saying so
 	-- (an advert names several cities, or says WTS)
 	local short = portalWord and dest ~= nil and select(2, t:gsub("%S+", "")) <= 4 and P.citiesNamed(t) == 1
-	local asks = short or hasAny(t, ASK_WORDS) or message:find("?", 1, true) ~= nil
+	local supplyOnly = (req.water or req.food) and P.onlySupply(t)
+	local asks = short or supplyOnly or hasAny(t, ASK_WORDS) or message:find("?", 1, true) ~= nil
 	if not asks then return nil end
 	if req.lockbox and not portalWord and not req.water and not req.food then
 		req.dest = nil
 		return req
 	end
 	req.portal = not blocked and ((portalWord and (dest ~= nil or mage)) or (mage and dest ~= nil))
-	local supplies = (req.water or req.food) and (mage or hasAny(t, SUPPLY_ASK))
+	local supplies = (req.water or req.food) and (mage or supplyOnly or hasAny(t, SUPPLY_ASK))
 	if not supplies then req.water, req.food = false, false end
 	if req.portal or req.water or req.food or req.lockbox then return req end
 	return nil

@@ -14,9 +14,9 @@ trade or use a scroll.
 |---|---|---|
 | **WoW Forever** | 1.60 (interface 16001) | `PortalForever-<version>.zip` |
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
-| **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>-retail.zip`, see [Retail](#retail-midnight) |
+| **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>.zip`, see [Retail](#retail-midnight) |
 
-Version 0.5.8. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.12. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -75,10 +75,8 @@ Version 0.5.8. Everything runs inside the game. There is no desktop program and 
 - **Portal chat window**: your customers' whispers (theirs and yours), group chat and the addon's own lines go to a
   "Portal" window of the addon's own, so General stays clean. Other whispers stay where they were. It opens right
   above the chat when the service goes on and closes when it goes off: drag it to move, size it by its corner,
-  scroll with the wheel, click a name to whisper, **A-** / **A+** for the text size. Or press **Into chat** on the window
-  (also a right click on its title, Settings > **As a chat tab**, or `/pf chat tab`; back with `/pf chat window`
-  or by closing the tab) and it is a tab in the game's chat next to General, which
-  you can drag out by its tab; a new tab asks for one /reload and stays while the service is off. Off in Settings or with `/pf chat`. With Chattynator, which shows
+  scroll with the wheel, click a name to whisper, **A-** / **A+** for the text size, **Copy** to copy the chat as plain text (Ctrl+C); right-click it for **Clear the chat**. The chat bubble on the bar switches the Portal chat on and off (grey: off, whispers stay in the game's chat). (Version 0.5.8 could also put it in the game's chat as a tab;
+  that tab kept the game's "new whisper tab" from opening, so it is gone and the window is used.) Off in Settings or with `/pf chat`. With Chattynator, which shows
   the chat in windows of its own, the Portal window is not opened: these lines stay in Chattynator's windows.
 - **Housekeeping**: served players are removed from the group with your next key press after 45 seconds, and quiet whisper tabs are closed.
 - **English and Turkish interface**: a new install is in English. Switch on the Settings tab or with `/pf lang tr`;
@@ -89,7 +87,7 @@ Version 0.5.8. Everything runs inside the game. There is no desktop program and 
 
 1. Copy the `PortalForever` folder (the one with `PortalForever.toc` in it) to
    `World of Warcraft\_forever_\Interface\AddOns\` (WoW Forever), `_classic_era_\Interface\AddOns\` (Classic Era)
-   or `_retail_\Interface\AddOns\` (retail, from the `-retail` zip).
+   or `_retail_\Interface\AddOns\` (retail). It is the same folder for all three; each game loads its own build.
 2. Start the game, or restart it if it was running. The game only finds new files, the logo among them, when it
    starts, so `/reload` is not enough after a fresh install.
 3. On the character screen, under AddOns, make sure **Portal Forever** is ticked.
@@ -117,9 +115,10 @@ chat line ──> detection ──> queue ──> invite + whisper ──> playe
 
 ### 1. A request appears in chat
 
-The addon reads Trade, General, the service channels, Say / Yell, whispers and party / raid chat. You can turn each
-source off on the Settings tab. By default public channels are read only while you are in a capital; whispers are
-read everywhere.
+The addon reads Trade, General, the service channels, Say / Yell, whispers and party / raid chat. **Channels...**
+(Settings or Advert tab) lists Say, Yell and every channel you are in, each with a **Listen** and an **Advert** box,
+so you pick what is read and where the advert goes; whispers have their own box on the Settings tab. By default
+public channels are read only while you are in a capital; whispers are read everywhere.
 
 While you are **AFK** (the game's flag: `/afk`, or five minutes without touching anything) the service pauses: new
 requests are not taken and nobody is invited, so no one waits in your group for a portal that will not come. Chat
@@ -349,7 +348,8 @@ The same bar on **WoW Classic Era**, on a level 1 mage: no portal or conjure spe
 - **Buttons under the bar**: one per portal, then water, food and the horn.
   - The portal to your current city is greyed out.
   - The numbers in the corners are your runes, water and food.
-  - The horn: left click sends the advert to the channel set in Settings, right click yells it. With Shift held,
+  - The horn: left click sends the advert to the next chat ticked for adverts in **Channels...** (they take turns,
+    one per click), right click yells it. With Shift held,
     it sends the stuck-player advert the same way. Its frame turns red when an advert is due.
 - Drag the bar to move it. Right-click it to open the main window.
 - Too big, or in the way? The **Bar** tab of the main window sets its **size** (small, medium or large), **locks** its
@@ -437,7 +437,6 @@ There are two adverts:
 | `/pf ad2` | Send the stuck-player advert |
 | `/pf bar` | Hide or show the bar |
 | `/pf chat` | Switch the Portal chat on or off |
-| `/pf chat tab` / `/pf chat window` | The Portal chat as a tab in the game's chat, or as a window of its own |
 | `/pf confirm` | Switch the second-click check on your own portal on or off |
 | `/pf bar lock` / `small` / `medium` / `large` / `left` / `center` / `right` / `reset` | Lock or unlock the bar, size it, line up its buttons, move it back to the screen center |
 | `/pf minimap` | Hide or show the minimap icon (Ctrl + left click on the icon hides it too) |
@@ -529,7 +528,7 @@ These are rules of the game, not of the addon:
 | Typing to a customer opens the input box under General, not under the Portal window | Set the game's Options > Social > Chat Style to "IM Style": the input box then opens under the window you clicked last. |
 | A green square instead of the logo | Restart the game (new file). |
 | A request was not spotted | Try it with `/pf test <message>`. Are you in a capital? Is that channel on in Settings? |
-| "Channel not found" for the advert | Choose the channel on the Advert tab; Trade works only in cities. |
+| "Channel not found" for the advert | Tick another chat for adverts in **Channels...**; Trade works only in cities. |
 | The trade button does not show | The player must be in the group and close to you. Water, food or lockbox customers need enough stock, or the bar shows "Conjure water" first. A portal customer is offered the trade for the tip once (after the portal, or before it with tip-first); after that use the Trade button on their row. |
 | Boxes instead of letters | Type `/pf harf` and `/reload`. |
 | No mark over my head | The service must be on and you must be in a group; the mark goes on with your next press of the one-key button. In a raid only the leader or an assistant can set icons. |
@@ -541,8 +540,8 @@ These are rules of the game, not of the addon:
 
 ## Retail (Midnight)
 
-Retail World of Warcraft has its own build of Portal Forever, made from the same addon: the
-`PortalForever-<version>-retail.zip` file, the `retail/PortalForever` folder here. The name, the window, the bar,
+Retail World of Warcraft has its own build of Portal Forever, in the same download: the game loads it by itself
+from the `PortalForever/Retail` folder. The name, the window, the bar,
 the commands (`/pf`) and the settings are the same. What is different, because the game is different:
 
 - **Every retail portal**: Silvermoon City, Dornogal, Valdrakken, Oribos, both Dalarans, Boralus / Dazar'alor,
@@ -565,9 +564,7 @@ the commands (`/pf`) and the settings are the same. What is different, because t
 ### Files
 
 ```
-PortalForever/              the addon for WoW Forever and Classic Era (this folder goes into Interface\AddOns)
-retail/PortalForever/       the addon for retail WoW (same name; Mana Buns, retail portals)
-retail/test/                its tests (npm install; npm test)
+PortalForever/              the addon for all three games (this folder goes into Interface\AddOns)
   PortalForever.toc         interface 16001 and 11509, saved variable PortalForeverDB
   Bindings.xml              key bindings
   Data.lua                  cities, spell and item IDs, defaults, text helpers (ns.T)
@@ -575,6 +572,9 @@ retail/test/                its tests (npm install; npm test)
   Core.lua                  queue, invites, whispers, trade, tips, adverts, next action, events, slash commands
   UI.lua                    the bar and the main window
   Media/Logo.tga            128x128 logo (window, addon list, idle bar)
+  PortalForever_Standard.toc, Bindings_Standard.xml, Retail/
+                            the retail build (interface 120107; Mana Buns, retail portals), read by retail only
+retail/test/                tests of the retail build (npm install; npm test)
 media/                      large logo for project pages, icon preview
 tools/
   make_logo.py              draws the logo and the game icon (Python, Pillow, numpy)

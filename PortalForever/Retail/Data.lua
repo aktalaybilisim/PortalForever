@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.5.8"
+ns.VERSION = "0.5.12"
 ns.PORTAL_SECONDS = 60 -- a mage portal stays open one minute
 
 -- The game's fonts (Friz Quadrata in tooltips and buttons) have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text
@@ -203,7 +203,7 @@ ns.DEFAULTS = {
 	closeWhisperDelay = 45, -- seconds
 	chatTab = true,         -- customers' whispers, group chat and our own lines go to a "Portal" window of their own (service on)
 	chatKeep = false,       -- ... and stay in the other chat windows too
-	chatDock = false,       -- where that Portal chat is: false a window of the addon's own, true a tab in the game's chat
+	chatDock = false,       -- always false since 0.5.9 (a tab in the game's chat broke the game's whisper tabs)
 	tipFirst = false,       -- arm the portal only after the player traded a tip
 	autoTrade = true,       -- unused since 0.3.1: the client allows a trade only from a click, the one-key button offers it
 	tipTrade = true,        -- the button offers portal customers a trade for the tip (before the portal with tipFirst, after it otherwise)
@@ -233,9 +233,13 @@ ns.DEFAULTS = {
 	listenTrade = true,
 	listenGeneral = true,
 	listenOther = true,     -- Services, LookingForGroup, World and similar channels
-	listenSay = true,       -- /say and /yell
+	listenSay = true,       -- /say
+	listenYell = true,      -- /yell
+	chanListen = {},        -- channel key ("trade", "lookingforgroup") -> listened to; unset: the three boxes above
 	listenWhisper = true,
-	adChannel = "services", -- say, yell, or (part of) a channel name; retail service adverts belong in Trade (Services)
+	-- the chats the advert goes to, in turn (one per click): "say", "yell" or a channel key; retail service adverts
+	-- belong in Trade (Services). Unticked ones are kept as false (before 0.5.10: adChannel, one channel)
+	adChannels = { ["trade (services)"] = true },
 	adLinks = true,         -- {dests} in the advert as clickable portal spell links
 	adRemind = 5,           -- minutes after the last advert before the advert button asks for a new one (0 = never)
 	price = "Free, tips welcome", -- shown in messages as {price}

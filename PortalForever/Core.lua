@@ -858,7 +858,23 @@ function Core.addBlacklist(key, name)
 	Core.changed()
 end
 
+-- Tips from players with no row yet: they paid first and joined after, or invited us to their own group, with no
+-- whisper between us. lower-case key -> { copper, at }. The row made for them later takes it (for 30 minutes), so
+-- they are not asked about as leaving without a tip.
+local paidAhead = {}
+local PAID_AHEAD_KEEP = 1800
+
+local function takePaidAhead(e)
+	local p = e and e.key and paidAhead[e.key]
+	if not p then return end
+	paidAhead[e.key] = nil
+	if GetTime() - p.at > PAID_AHEAD_KEEP then return end
+	e.tip = (e.tip or 0) + p.copper
+	log(L("Önceden verilen tip sayıldı: ", "Tip paid ahead counted: ") .. tostring(e.short) .. " (" .. Core.money(p.copper) .. ")")
+end
+
 local function reportUnpaid(e)
+	takePaidAhead(e)
 	if not db.blacklistAsk or not e or not e.key or (e.tip or 0) > 0 or not (e.ported or e.served) then return end
 	if Core.isBlacklisted(e.key) then return end
 	-- The whisper goes only to who got something for certain: water, food or a box in a trade, or a portal they
@@ -1033,6 +1049,7 @@ local function scheduleKick(e)
 	if db.autoKick and not pending(e) then e.kickAt = now() + (tonumber(db.kickDelay) or 45) end
 end
 
+local INVITE_WHISPER_WAIT = 1.5 -- seconds between an invite and its whisper
 local function invite(e, quiet)
 	-- in someone else's group: the request waits in the queue, and the next roster change that lets us invite (their
 	-- group ends, or we become the leader) sends the invite. Before, it stayed "new" and nothing invited it again.
@@ -1067,16 +1084,25 @@ local function invite(e, quiet)
 	end
 	e.state, e.invitedAt = "invited", now()
 	lastInvite[e.key] = now()
-	if e.remote then
-		whisperT(e, "remoteInvite", { dests = Core.destList(false, true) })
-	elseif e.lockbox and not (e.dest or e.portal or e.water or e.food) then
-		e.lockboxTold = true
-		whisperT(e, "lockbox")
-	elseif not (e.dest or e.water or e.food) then
-		whisperT(e, "whereTo")
-	else
-		whisperT(e, "invite")
-	end
+	local lockboxOnly = not e.remote and e.lockbox and not (e.dest or e.portal or e.water or e.food)
+	if lockboxOnly then e.lockboxTold = true end
+	-- the whisper waits a moment: the game answers a refused invite ("already in a group") within it, and "Inviting
+	-- you..." followed by "I can't invite you" were two whispers that said the opposite
+	local at = e.invitedAt
+	C_Timer.After(INVITE_WHISPER_WAIT, function()
+		if e.inviteSaid == at or e.invitedAt ~= at or Core.findByName(e.name) ~= e then return end
+		if (e.refusedAt and e.refusedAt >= at) or (e.state ~= "invited" and e.state ~= "grouped") then return end
+		e.inviteSaid = at
+		if e.remote then
+			whisperT(e, "remoteInvite", { dests = Core.destList(false, true) })
+		elseif lockboxOnly then
+			whisperT(e, "lockbox")
+		elseif not (e.dest or e.water or e.food) then
+			whisperT(e, "whereTo")
+		else
+			whisperT(e, "invite")
+		end
+	end)
 	return true
 end
 Core.invite = function(e) return invite(e, false) end
@@ -1151,8 +1177,13 @@ end
 
 local function onJoined(e)
 	-- our portal to their city still stands (they answered the open-portal advert): no second portal, they walk in
-	local openCode = Core.openPortal()
-	if openCode and (e.dest == openCode or (inviteOnly(e) and not Core.isAway(e))) and not e.ported and not e.remote then
+	local openCode
+	if e.dest then
+		openCode = (Core.openPortal(e.dest))
+	elseif inviteOnly(e) and not Core.isAway(e) then
+		openCode = (Core.openPortal())
+	end
+	if openCode and not e.ported and not e.remote then
 		if not e.dest then e.dest, e.assumed = openCode, true end -- no city named: taken to want the open one
 		e.ported, e.seenHere = true, Core.isNear(e) or nil
 		countCustomer(e)
@@ -1242,7 +1273,7 @@ function Core.handleRequest(sender, req, source, direct, group)
 		local standing
 		if req.dest then
 			-- naming the city of the portal that stands now changes nothing: they walk in
-			standing = e.ported and e.dest == req.dest and Core.openPortal() == req.dest
+			standing = e.ported and e.dest == req.dest and Core.openPortal(req.dest) ~= nil
 			e.dest, e.portal, e.assumed = req.dest, true, nil
 			if not standing then e.ported, e.gone = false, nil end
 		end
@@ -1291,6 +1322,7 @@ function Core.handleRequest(sender, req, source, direct, group)
 		stacks = req.stacks, level = req.level, state = "new", at = now(), tip = 0, source = source, remote = req.remote or nil, lockbox = req.lockbox or nil,
 	}
 	queue[#queue + 1] = e
+	takePaidAhead(e)
 	playSound()
 	local link = "|cff66ccff|Hplayer:" .. sender .. "|h[" .. e.short .. "]|h|r"
 	Print(string.format("%s: %s (%s)", link, P.describe(e, not ns.isTr()), source or "?"))
@@ -1333,10 +1365,12 @@ end
 
 -- Served customers whose removal time has come. The Forever client blocks UninviteUnit from a timer, so the ticker
 -- only marks them (kickDue) and the next click of the one-key button removes them (Core.kickDue, from PostClick).
+local AWAY_LIMIT = 120 -- seconds a grouped customer may stay in another city before the next key press removes them
 function Core.kickDueList(except)
 	local list = {}
 	for _, e in ipairs(queue) do
-		if e ~= except and e.kickDue and e.state == "grouped" and not pending(e) and not (trade and not trade.done and trade.entry == e) then
+		if e ~= except and e.kickDue and e.state == "grouped" and (e.awayOut or not pending(e))
+			and not (trade and not trade.done and trade.entry == e) then
 			list[#list + 1] = e
 		end
 	end
@@ -1427,6 +1461,7 @@ local function onSystem(text)
 		if who then
 			local e = Core.findByName(who)
 			if e and e.state ~= "grouped" then
+				e.refusedAt = now() -- the invite whisper waiting for this invite is not sent
 				if drop.keep then
 					-- already in a group: often their own, and they invite us. The request stays, so once we are in
 					-- their group the button offers the trade as usual (an unanswered invite still times out)
@@ -1510,11 +1545,12 @@ function Core.portalMouseUp()
 	end
 end
 
-local portalCode, portalClosesAt -- the city of the portal that stands now, and when it closes
+-- Our portals that stand now: city code -> when it closes. Two can stand at once (Undercity, then Thunder Bluff).
+local openPortals, lastPortal = {}, nil
 local portalMap -- the map we stood on when we last cast a portal
 function Core.portalOpened(code)
 	portalUntil = now() + 65
-	portalCode, portalClosesAt = code, now() + (ns.PORTAL_SECONDS or 60)
+	openPortals[code], lastPortal = now() + (ns.PORTAL_SECONDS or 60), code
 	portalMap = unitMap("player")
 end
 
@@ -1526,12 +1562,34 @@ function Core.atPortal()
 	return portalMap == nil or mine == nil or mine == portalMap
 end
 
--- Our portal that still stands: its city code and the whole seconds left, else nil.
-function Core.openPortal()
-	if not (portalCode and portalClosesAt) then return nil end
-	local left = math.floor(portalClosesAt - now())
-	if left < 1 then return nil end
-	return portalCode, left
+-- The whole seconds the portal to this city still stands, or nil (a closed one is forgotten).
+local function portalLeft(code)
+	local closes = code and openPortals[code]
+	if not closes then return nil end
+	local left = math.floor(closes - now())
+	if left < 1 then
+		openPortals[code] = nil
+		return nil
+	end
+	return left
+end
+
+-- Our portal that still stands: the one to `code` when given, else the last one cast (or another one still open).
+-- Its city code and the whole seconds left, else nil.
+function Core.openPortal(code)
+	if code then
+		local left = portalLeft(code)
+		if left then return code, left end
+		return nil
+	end
+	local left = portalLeft(lastPortal)
+	if left then return lastPortal, left end
+	local best, bestLeft
+	for c in pairs(openPortals) do
+		local l = portalLeft(c)
+		if l and (not bestLeft or l > bestLeft) then best, bestLeft = c, l end
+	end
+	return best, bestLeft
 end
 
 -- Our portal opened in a party: a member with no row (they invited us to their group, or asked in words we did not
@@ -1564,6 +1622,7 @@ function Core.addPortalMembers(code)
 				dest = code, portal = true, ported = true, assumed = true, unasked = true, water = false, food = false, at = now(), joinedAt = now(),
 				tip = 0, source = L("Grup", "Group"), unit = u }
 			queue[#queue + 1] = e
+			takePaidAhead(e)
 			countCustomer(e)
 			scheduleKick(e)
 			log(L("Satırı olmayan grup üyesi portalı kullanıyor: ", "A group member with no row takes the portal: ") .. e.short)
@@ -1797,6 +1856,7 @@ local function finishTrade(t)
 				unasked = true }
 			e.unit = Core.unitFor(e)
 			queue[#queue + 1] = e
+			takePaidAhead(e) -- a tip in an earlier trade
 			log(L("Satırı olmayan grup üyesi tip vermeden su/yemek aldı: ", "A group member with no row took water/food without a tip: ") .. e.short)
 		end
 	end
@@ -1820,6 +1880,14 @@ local function finishTrade(t)
 		if opened then e.gotBox = true end
 		if money > 0 or t.water > 0 or t.food > 0 or opened then countCustomer(e) end
 		scheduleKick(e)
+	end
+	-- no row yet (they paid before joining, or we are in their group): kept for the row made for them later
+	if not e and money > 0 and t.name then
+		local key = keyOf(t.name)
+		if key then
+			local p = paidAhead[key]
+			paidAhead[key] = { copper = (p and p.copper or 0) + money, at = GetTime() }
+		end
 	end
 	if money > 0 and t.name then unblacklist(keyOf(t.name), true) end
 	if money > 0 and (e or t.member or db.enabled) then
@@ -2086,14 +2154,97 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Advert (only from a click or a typed command: the game sends public lines only then)
 
+-- A chat channel's settings key: "2. Trade - City" and "Trade - Orgrimmar" are both "trade", "Trade (Services) - City"
+-- is "trade (services)". Say and yell are "say" and "yell".
+function Core.channelKey(name)
+	local s = tostring(name or ""):lower():gsub("^%d+%.%s*", "")
+	s = s:gsub("%s+%-%s+.*$", "")
+	return s
+end
+
+-- The number of the channel with this key (or, for settings saved before 0.5.10, a part of its name), or nil.
 local function channelId(word)
 	if not GetChannelName then return nil end
 	word = tostring(word or ""):lower()
+	local loose
 	for i = 1, 20 do
 		local id, name = GetChannelName(i)
-		if type(id) == "number" and id > 0 and type(name) == "string" and name:lower():find(word, 1, true) then return id end
+		if type(id) == "number" and id > 0 and type(name) == "string" then
+			if Core.channelKey(name) == word then return id end
+			if not loose and name:lower():find(word, 1, true) then loose = id end
+		end
 	end
-	return nil
+	return loose
+end
+
+-- The rows of the Channels panel: say, yell and every chat channel we are in, in the game's order.
+function Core.channelRows()
+	local rows = { { key = "say", label = "Say" }, { key = "yell", label = "Yell" } }
+	if not GetChannelName then return rows end
+	local seen = {}
+	for i = 1, 20 do
+		local id, name = GetChannelName(i)
+		if type(id) == "number" and id > 0 and type(name) == "string" and name ~= "" then
+			local key = Core.channelKey(name)
+			if key ~= "" and not key:find("magetaxi", 1, true) and not seen[key] then
+				seen[key] = true
+				rows[#rows + 1] = { key = key, label = id .. ". " .. name }
+			end
+		end
+	end
+	return rows
+end
+
+function Core.advertises(key) return db.adChannels[key] == true end
+function Core.setAdvertise(key, on) db.adChannels[key] = on and true or false end
+
+-- The chat the next advert goes to: the channels ticked for adverts take turns, one per click (the game sends a
+-- public line only from a click). With none of them joined here, the first ticked one, so the advert can say it is
+-- not found; nil with none ticked. kind = "yell": yelled.
+local adTurn = 0
+function Core.adTarget(kind)
+	if kind == "yell" then return "yell" end
+	local list = {}
+	for _, r in ipairs(Core.channelRows()) do
+		if db.adChannels[r.key] then list[#list + 1] = r.key end
+	end
+	if #list > 0 then return list[adTurn % #list + 1] end
+	local keys = {}
+	for key, on in pairs(db.adChannels) do if on then keys[#keys + 1] = key end end
+	table.sort(keys)
+	return keys[1]
+end
+
+-- "2. Trade - City" for the next advert's chat, or nil.
+function Core.adTargetLabel(kind)
+	local ch = Core.adTarget(kind)
+	if not ch then return nil end
+	for _, r in ipairs(Core.channelRows()) do if r.key == ch then return r.label end end
+	return ch
+end
+
+-- Sends an advert line to Core.adTarget(kind); the turn moves on once it went out.
+local function sendAd(text, kind)
+	local ch = Core.adTarget(kind)
+	if not ch then
+		Print(L("Reklam kanalı seçili değil: Kanallar'da en az bir kanala Reklam işareti koy.",
+			"No advert channel: tick Advert for at least one chat in Channels."))
+		return false
+	end
+	local ok
+	if ch == "say" or ch == "yell" then
+		ok = sendNow(text, ch:upper())
+	else
+		local id = channelId(ch)
+		if not id then
+			Print(L("Kanal bulunamadı: ", "Channel not found: ") .. ch
+				.. L(" (şehirde misin? Kanallar'dan değiştirebilirsin).", " (are you in a city? You can change it in Channels)."))
+			return false
+		end
+		ok = sendNow(text, "CHANNEL", id)
+	end
+	if ok and kind ~= "yell" then adTurn = adTurn + 1 end
+	return ok
 end
 
 -- The chat channels we are in, for the advert's channel list: { { label, value } }, Say and Yell first.
@@ -2122,8 +2273,8 @@ end
 -- where the portal starts ("UC 2 Orgrimmar"). Say and yell are heard only around us and carry no direction:
 -- there, and outside a city we know, it is "". kind = "yell" for a yelled line.
 function Core.adFrom(kind)
-	local ch = kind == "yell" and "yell" or (db.adChannel or "trade")
-	if ch == "say" or ch == "yell" then return "" end
+	local ch = Core.adTarget(kind)
+	if not ch or ch == "say" or ch == "yell" then return "" end
 	local here = Core.currentCity()
 	local d = here and ns.DEST[here]
 	return d and (d.short .. " 2 ") or ""
@@ -2176,20 +2327,7 @@ function Core.advertise(remote, kind)
 		Print(L("Reklam 255 karakterden uzun, Reklam sekmesinden kısalt.", "The advert is longer than 255 characters, shorten it on the Advert tab."))
 		return
 	end
-	local ch = yell and "yell" or (db.adChannel or "trade")
-	local ok
-	if ch == "say" or ch == "yell" then
-		ok = sendNow(text, ch:upper())
-	else
-		local id = channelId(ch)
-		if not id then
-			Print(L("Kanal bulunamadı: ", "Channel not found: ") .. ch
-				.. L(" (şehirde misin? Ayarlardan kanalı değiştirebilirsin).", " (are you in a city? You can change the channel in Settings)."))
-			return
-		end
-		ok = sendNow(text, "CHANNEL", id)
-	end
-	if ok then
+	if sendAd(text, kind) then
 		if yell then lastYell = now() else lastAd = now() end
 	end
 	changed()
@@ -2197,8 +2335,8 @@ end
 
 -- While our portal stands: "Portal to Undercity is open for 42 more sec! Want in?" to the advert channel, or yelled
 -- (kind = "yell"). Only from a click (the horn, or the portal countdown): the game sends public lines only then.
-function Core.portalAdvertise(kind)
-	local code, left = Core.openPortal()
+function Core.portalAdvertise(kind, which)
+	local code, left = Core.openPortal(which)
 	if not code then
 		Print(L("Açık portal yok.", "No portal is open."))
 		return
@@ -2219,20 +2357,7 @@ function Core.portalAdvertise(kind)
 		Print(L("Açık portal reklamı 255 karakterden uzun, Reklam sekmesinden kısalt.", "The open-portal advert is longer than 255 characters, shorten it on the Advert tab."))
 		return
 	end
-	local ch = kind == "yell" and "yell" or (db.adChannel or "trade")
-	local ok
-	if ch == "say" or ch == "yell" then
-		ok = sendNow(text, ch:upper())
-	else
-		local id = channelId(ch)
-		if not id then
-			Print(L("Kanal bulunamadı: ", "Channel not found: ") .. ch
-				.. L(" (şehirde misin? Ayarlardan kanalı değiştirebilirsin).", " (are you in a city? You can change the channel in Settings)."))
-			return
-		end
-		ok = sendNow(text, "CHANNEL", id)
-	end
-	if ok then
+	if sendAd(text, kind) then
 		lastPortalAd = now()
 		log(L("Açık portal reklamı: ", "Open-portal advert: ") .. text)
 	end
@@ -2254,6 +2379,25 @@ local function channelKind(name)
 	if name:find("services", 1, true) or name:find("lookingforgroup", 1, true) or name:find("looking for group", 1, true)
 		or name:find("world", 1, true) or name:find("lfg", 1, true) then return "other" end
 	return nil
+end
+
+-- Is this chat listened to (Channels panel)? A channel never set there follows the old Trade / General / Services
+-- check boxes (settings saved before 0.5.10); other channels are not listened to until ticked.
+function Core.listens(key)
+	if key == "say" then return db.listenSay and true or false end
+	if key == "yell" then return db.listenYell and true or false end
+	local v = db.chanListen[key]
+	if v ~= nil then return v and true or false end
+	local kind = channelKind(key)
+	return (kind == "trade" and db.listenTrade) or (kind == "general" and db.listenGeneral)
+		or (kind == "other" and db.listenOther) or false
+end
+
+function Core.setListen(key, on)
+	on = on and true or false
+	if key == "say" then db.listenSay = on
+	elseif key == "yell" then db.listenYell = on
+	else db.chanListen[key] = on end
 end
 
 function Core.inCity()
@@ -2464,11 +2608,14 @@ end
 local function chatFilter(self, event, msg, author, ...)
 	if not (db and db.chatTab and chatTab.frame) then return false end
 	local mine = chatMine(event, msg, author, (select(9, ...)))
-	if mine and not db.chatKeep then
-		if self and self.isTemporary then closeWhisperTab(self) end
+	if not mine then return false end
+	-- a customer's whisper tab the game opened: closed while the Portal window is open, also with db.chatKeep (the
+	-- line stays in the other chat windows then, but a tab per customer piled up in the chat)
+	if self and self.isTemporary then
+		closeWhisperTab(self)
 		return true
 	end
-	return false
+	return not db.chatKeep
 end
 
 -- A chat line the way the game writes it: the time stamp of the chat settings in front.
@@ -2608,6 +2755,24 @@ function Core.openChatTab(migrate)
 	if migrate then chatTab.ready = true end
 	local me = unitKeys("player")[1]
 	if type(db.chatMoved) ~= "table" then db.chatMoved = {} end
+	-- No more Portal tab in the game's chat (0.5.9): a game chat window docked next to General kept the game's own
+	-- whisper tabs ("New whispers: new tab") from opening, and the window is the game's, so it did so with the addon
+	-- off too. A tab of 0.5.8 is closed once per character; the Portal chat is the window of our own.
+	db.chatDock = false
+	if type(db.chatUndocked) ~= "table" then db.chatUndocked = {} end
+	if chatTab.ready and me and not db.chatUndocked[me] then
+		db.chatUndocked[me], db.chatMoved[me] = true, true
+		local ok, old = pcall(findChatTab)
+		if ok and old and FCF_Close then
+			chatTab.game = nil
+			chatTab.closing = true
+			pcall(FCF_Close, old)
+			chatTab.closing = false
+			log(L("Portal sohbet sekmesi kapatıldı (fısıltı sekmelerini bozuyordu)", "Portal chat tab closed (it broke the whisper tabs)"))
+			Print(L("Portal sekmesi sohbetten kaldırıldı: oyunun yeni fısıltı sekmelerinin açılmasını engelliyordu. Portal sohbeti artık kendi penceresinde.",
+				"The Portal tab is gone from the chat: it kept the game's new whisper tabs from opening. The Portal chat is in its own window now."))
+		end
+	end
 	local on = db.chatTab and true or false
 	local other = on and Core.chatReplacer() or nil
 	if other and not chatTab.told then
@@ -2657,8 +2822,9 @@ function Core.setChatTab(on)
 end
 
 -- Where the Portal chat is: true a tab in the game's chat, false a window of the addon's own.
-function Core.setChatDock(on)
-	db.chatDock = on and true or false
+-- (0.5.9: always the window; the tab in the game's chat broke the game's whisper tabs)
+function Core.setChatDock()
+	db.chatDock = false
 	Core.openChatTab()
 end
 
@@ -2803,7 +2969,18 @@ local function start()
 	-- before 0.3.1 the gift threshold was in silver only
 	if db.bonusMinCopper == nil and tonumber(db.bonusMin) then db.bonusMinCopper = math.floor(db.bonusMin * 100) end
 	db.bonusMin = nil
+	-- before 0.5.10 say and yell shared one check box
+	if db.listenYell == nil and db.listenSay ~= nil then db.listenYell = db.listenSay end
 	copyDefaults(db, ns.DEFAULTS)
+	-- before 0.5.10 the advert had one channel (a part of its name): now the Channels panel ticks any number of them
+	if db.adChannel ~= nil then
+		local old = tostring(db.adChannel):lower()
+		local key = (old == "services" and "trade (services)") or Core.channelKey(old)
+		db.adChannels = {}
+		for k in pairs(ns.DEFAULTS.adChannels) do db.adChannels[k] = false end
+		db.adChannels[key] = true
+		db.adChannel = nil
+	end
 	for _, old in ipairs(ns.OLD_DEFAULTS.ad) do
 		if db.msg.ad == old then db.msg.ad = ns.DEFAULTS.msg.ad end
 	end
@@ -2833,14 +3010,23 @@ local function start()
 	end
 
 	on("CHAT_MSG_CHANNEL", function(text, sender, _, channelName, _, _, _, _, baseName)
-		local kind = channelKind((baseName and baseName ~= "") and baseName or channelName)
-		if kind == "trade" and db.listenTrade then onPublic(text, sender, "Trade")
-		elseif kind == "general" and db.listenGeneral then onPublic(text, sender, "General")
-		elseif kind == "other" and db.listenOther then onPublic(text, sender, tostring(baseName or channelName))
-		end
+		local name = (baseName and baseName ~= "") and baseName or channelName
+		local key, kind = Core.channelKey(name), channelKind(name)
+		if key:find("magetaxi", 1, true) or not Core.listens(key) then return end
+		onPublic(text, sender, (kind == "trade" and "Trade") or (kind == "general" and "General") or tostring(name))
 	end)
-	on("CHAT_MSG_SAY", function(text, sender) if db.listenSay then onPublic(text, sender, "Say") end end)
-	on("CHAT_MSG_YELL", function(text, sender) if db.listenSay then onPublic(text, sender, "Yell") end end)
+	-- /say and /yell: a line from our customer (in the queue or in our group) is read as if whispered, so "uc"
+	-- alone names the city; anyone else's is a public line
+	local function nearby(text, sender, source, listen)
+		local key = not isMe(sender) and keyOf(sender)
+		if key and (Core.findByName(sender) or Core.unitFor({ key = key, first = firstOf(key) })) then
+			onDirect(text, sender, source)
+		elseif listen then
+			onPublic(text, sender, source)
+		end
+	end
+	on("CHAT_MSG_SAY", function(text, sender) nearby(text, sender, "Say", db.listenSay) end)
+	on("CHAT_MSG_YELL", function(text, sender) nearby(text, sender, "Yell", db.listenYell) end)
 	on("CHAT_MSG_WHISPER", function(text, sender, ...)
 		noteWhisper(sender)
 		-- the Portal window's line first: the filter already took it out of the game's chat
@@ -2979,6 +3165,23 @@ local function start()
 					e.gone = true; dirty = true
 				end
 			end
+			-- invited from Trade chat (heard in every capital) and still in another city after AWAY_LIMIT seconds: out
+			-- with the next key press, so nobody stays in the group for a portal they do not come to
+			if e.state == "grouped" and not e.remote and not e.ported and pending(e) and Core.isAway(e) then
+				e.awaySince = e.awaySince or t
+				if not e.awayOut and t - e.awaySince >= AWAY_LIMIT then
+					e.awayOut, e.kickDue = true, true
+					log(L("Başka şehirde kaldı, çıkarılacak: ", "Stayed in another city, to be removed: ") .. tostring(e.short))
+					Print(string.format(L("%s %d sn'dir başka şehirde: sonraki tuşla gruptan çıkar.",
+						"%s has been in another city for %d s: removed with your next key press."), e.short, AWAY_LIMIT))
+					dirty = true
+				end
+			elseif e.awaySince then
+				-- here now (or served): no removal for being away
+				if e.awayOut then e.kickDue = nil end
+				e.awaySince, e.awayOut = nil, nil
+				dirty = true
+			end
 			if e.state == "invited" and t - (e.invitedAt or t) > 90 then
 				table.remove(queue, i); dirty = true
 			elseif (e.state == "new" or e.state == "waiting") and t - e.at > 600 then
@@ -3107,9 +3310,13 @@ SlashCmdList.PORTALFOREVER = function(input)
 		changed()
 	elseif cmd == "chat" and (rest:lower() == "tab" or rest:lower() == "window") then
 		db.chatTab = true
-		Core.setChatDock(rest:lower() == "tab")
-		Print(Core.chatTabNote() or db.chatDock and L("Portal sohbeti: sohbetin içinde sekme.", "Portal chat: a tab in the chat.")
-			or L("Portal sohbeti: ayrı pencere (servis açıkken görünür).", "Portal chat: a window of its own (shown while the service is on)."))
+		Core.setChatDock(false)
+		if rest:lower() == "tab" then
+			Print(L("Sohbet sekmesi seçeneği kaldırıldı: oyunun yeni fısıltı sekmelerini bozuyordu. Portal sohbeti kendi penceresinde.",
+				"The chat tab option is gone: it broke the game's new whisper tabs. The Portal chat is in its own window."))
+		else
+			Print(Core.chatTabNote() or L("Portal sohbeti: ayrı pencere (servis açıkken görünür).", "Portal chat: a window of its own (shown while the service is on)."))
+		end
 		changed()
 	elseif cmd == "chat" then
 		Core.setChatTab(not db.chatTab)

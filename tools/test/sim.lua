@@ -286,12 +286,12 @@ InCombatLockdown = function() return false end
 -- the Bar tab: buttons centred under the panel by default, left / right, rows of N, scale, lock, all from /pf bar too
 do
 	local function xs()
-		local out = {}
+		local out = { bar.chatBtn._pt[4] }
 		for _, b in ipairs(bar.rowButtons) do out[#out + 1] = b._pt[4] end
 		out[#out + 1] = bar.adBtn._pt[4]
 		return out
 	end
-	local n = #bar.rowButtons + 1
+	local n = #bar.rowButtons + 2 -- the spells, the horn and the Portal chat button
 	local rowW = n * 48 - 8
 	local first = xs()[1]
 	print("  bar: " .. n .. " buttons, first x=" .. first .. " width=" .. tostring(bar._w) .. " panel x=" .. bar.panelX)
@@ -309,6 +309,7 @@ do
 	print("  3 in a row: height=" .. tostring(bar._h) .. " rows=" .. rows)
 	if bar._h ~= 100 + 8 + rows * 48 - 8 + 3 then error("bar: three in a row should make " .. rows .. " rows") end
 	if bar.adBtn._pt[5] ~= -(108 + (rows - 1) * 48) then error("bar: the advert button should be on the last row") end
+	if bar.chatBtn._pt[5] ~= -108 then error("bar: the Portal chat button should lead the first row") end
 	-- in combat nothing moves and the setting stays
 	InCombatLockdown = function() return true end
 	SlashCmdList.PORTALFOREVER("bar left")
@@ -853,7 +854,8 @@ do
 	local win, lines = _G.PortalForeverChat, ns.chatFrame
 	if not (win and lines and win._shown) then error("chat window: it should be open while the service is on") end
 	local got = {}
-	lines.AddMessage = function(_, m) got[#got + 1] = m end
+	local addBefore = lines.AddMessage
+	lines.AddMessage = function(self, m, ...) got[#got + 1] = m; return addBefore(self, m, ...) end
 	chatWindows[3] = "Portal" -- a tab by that name later on is the player's own: left alone
 	Core.openChatTab(true)
 	if not chatWindows[3] then error("chat window: the old tab is closed only once") end
@@ -903,6 +905,16 @@ do
 	print("  chat window, a group line: " .. partyLine)
 	if #got ~= printed + 1 then error("chat window: our lines should go to the window") end
 	if not (partyLine:find("Party", 1, true) and partyLine:find("|Hplayer:Ali", 1, true)) then error("chat window: a group line should read as the game writes it") end
+	-- the copy box: the window's lines as plain text, no colours or links
+	ns.UI.copyChat()
+	local copied = ns.UI.copyText()
+	print("  chat window, copy: " .. #copied .. " chars, last line: " .. (copied:match("([^\n]*)$") or ""))
+	if copied == "" or copied:find("|H", 1, true) or copied:find("|c", 1, true) or not copied:find("Ali", 1, true) then
+		error("chat window: the copy box should hold the lines as plain text")
+	end
+	-- clearing the chat empties what the copy box holds too
+	ns.UI.clearChat()
+	if ns.UI.copyText() ~= "" then error("chat window: clearing the chat should empty the copy box") end
 	-- a whisper tab the game opens for a customer (New whispers: new tab) is closed on the next frame
 	Core.handleRequest("Ali", P.parse("wtb water", true, Core.knownDests()), "Whisper", true)
 	local temp = { isTemporary = true, chatTarget = "Ali" }
@@ -915,6 +927,15 @@ do
 	for _ = 1, 2 do local tm = timers; timers = {}; for _, fn in ipairs(tm) do pcall(fn) end end
 	FCF_Close = fcfClose
 	if not closed then error("chat window: the customer's whisper tab should be closed") end
+	-- also with "Also keep in General": no tab per customer in the game's chat while the Portal window is open
+	local keepBefore, temp2, closed2 = db.chatKeep, { isTemporary = true, chatTarget = "Ali" }, false
+	db.chatKeep = true
+	FCF_Close = function(f) if f == temp2 then closed2 = true end return fcfClose(f) end
+	chatFilters.CHAT_MSG_WHISPER(temp2, "CHAT_MSG_WHISPER", "and food", "Ali", nil, nil, nil, nil, nil, nil, nil, nil, 905)
+	for _ = 1, 2 do local tm = timers; timers = {}; for _, fn in ipairs(tm) do pcall(fn) end end
+	FCF_Close, db.chatKeep = fcfClose, keepBefore
+	print("  chat window, keep in General: customer tab closed=" .. tostring(closed2))
+	if not closed2 then error("chat window: with keep in General the customer's whisper tab should still be closed") end
 
 	-- the service goes off: the window closes with it and nothing is hidden or moved; back on, it opens again
 	Core.setEnabled(false)
@@ -933,75 +954,31 @@ do
 	Core.clear()
 end
 
--- the Portal chat as a tab in the game's chat (Settings > As a chat tab): a game chat window named "Portal", made
--- once (a reload is offered), with nothing of the game's own in it: our lines are written in. It stays while the
--- service is off; switching back to the window, or closing the tab, puts the Portal chat in the window again
+-- No Portal tab in the game's chat any more (0.5.9): it kept the game's whisper tabs from opening. A tab of 0.5.8
+-- (chatDock on) is closed once per character and the Portal chat is the window; asking for a tab makes none
 do
 	clock = clock + 60
 	Core.clear()
-	local opened, cleared, reloads = 0, 0, 0
-	local frames = {}
-	local function chatFrame(i)
-		local got = {}
-		local f = { got = got, messageTypeList = { "SAY", "WHISPER" }, AddMessage = function(_, m) got[#got + 1] = m end }
-		f.RemoveAllMessageGroups = function(self) cleared = cleared + 1; self.messageTypeList = {} end
-		f.RemoveAllChannels = function() end
-		frames[i] = f
-		return f
-	end
+	local opened, closed = 0, 0
 	GetChatWindowInfo = function(i) local n = chatWindows[i]; if n then return n, 14, 1, 1, 1, 1, true, false, true end end
-	FCF_OpenNewWindow = function(name)
-		opened = opened + 1
-		chatWindows[3] = name
-		ChatFrame3 = chatFrame(3)
-		return ChatFrame3
-	end
-	local askReload = ns.UI.askChatReload
-	ns.UI.askChatReload = function() reloads = reloads + 1 end
-	db.enabled, db.chatTab, db.chatKeep, db.chatDock = true, true, false, false
+	FCF_OpenNewWindow = function(name) opened = opened + 1; chatWindows[3] = name; return ChatFrame3 end
+	chatWindows[3] = "Portal"
+	ChatFrame3 = { messageTypeList = {}, AddMessage = function() end, RemoveAllMessageGroups = function() end, RemoveAllChannels = function() end }
+	db.enabled, db.chatTab, db.chatKeep, db.chatDock, db.chatUndocked = true, true, false, true, nil
+	db.chatMoved = { [Core.charKey and Core.charKey() or "x"] = true }
 	Core.openChatTab(true)
 	local win, lines = _G.PortalForeverChat, ns.chatFrame
-	if not (win and win._shown and lines) then error("chat tab: the window should be open first") end
+	print("  no chat tab: old tab closed=" .. tostring(chatWindows[3] == nil) .. " docked=" .. tostring(db.chatDock)
+		.. " window shown=" .. tostring(win and win._shown))
+	if chatWindows[3] then error("no chat tab: the Portal tab of 0.5.8 should be closed") end
+	if db.chatDock or not (win and win._shown) or ns.chatFrame ~= lines then error("no chat tab: the Portal chat should be the window") end
 	Core.setChatDock(true)
-	local tab = ChatFrame3
-	print("  chat tab: made=" .. opened .. " reload asked=" .. reloads .. " window shown=" .. tostring(win._shown)
-		.. " lines go to the tab=" .. tostring(ns.chatFrame == tab) .. " game groups left=" .. #(tab and tab.messageTypeList or { 1 }))
-	if opened ~= 1 or reloads ~= 1 then error("chat tab: one tab should be made and one reload offered") end
-	if win._shown then error("chat tab: the window of our own should be closed") end
-	if ns.chatFrame ~= tab or #tab.messageTypeList ~= 0 then error("chat tab: our lines go to the tab, and nothing of the game's own") end
-	-- a customer's whisper: hidden in General by the filter, written into the tab
-	Core.handleRequest("Ali", P.parse("wtb water", true, Core.knownDests()), "Whisper", true)
-	local before = #tab.got
-	local hidden = chatFilters.CHAT_MSG_WHISPER(DEFAULT_CHAT_FRAME, "CHAT_MSG_WHISPER", "thx a lot", "Ali", nil, nil, nil, nil, nil, nil, nil, nil, 1201)
-	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "thx a lot", "Ali", "", "", "", "", 0, 0, "", 0, 1201)
-	local written = false
-	for i = before + 1, #tab.got do if tab.got[i]:find("thx a lot", 1, true) then written = true end end
-	if not (hidden and written) then error("chat tab: a customer's whisper should be in the tab and not in General") end
-	-- the service goes off: the tab stays (making it again would want another reload), nothing is hidden
-	Core.setEnabled(false)
-	local offHidden = chatFilters.CHAT_MSG_WHISPER(DEFAULT_CHAT_FRAME, "CHAT_MSG_WHISPER", "u there?", "Ali", nil, nil, nil, nil, nil, nil, nil, nil, 1202)
-	print("  chat tab, service off: tab kept=" .. tostring(chatWindows[3] == "Portal") .. " hidden in General=" .. tostring(offHidden) .. " made=" .. opened)
-	if chatWindows[3] ~= "Portal" or offHidden or ns.chatFrame then error("chat tab: with the service off the tab stays and nothing is moved") end
-	Core.setEnabled(true)
-	if opened ~= 1 or ns.chatFrame ~= tab then error("chat tab: the service back on uses the same tab") end
-	-- back to the window: the tab is closed, the window opens
-	Core.setChatDock(false)
-	print("  chat tab, back to the window: tab closed=" .. tostring(chatWindows[3] == nil) .. " window shown=" .. tostring(win._shown))
-	if chatWindows[3] or not win._shown or ns.chatFrame ~= lines then error("chat tab: back to the window of our own") end
-	-- the player closes the tab by hand: the Portal chat goes back to the window
-	Core.setChatDock(true)
-	if opened ~= 2 or win._shown then error("chat tab: switched on again, a tab is made") end
-	FCF_Close(ChatFrame3)
-	for _ = 1, 2 do local tm = timers; timers = {}; for _, fn in ipairs(tm) do pcall(fn) end end
-	print("  chat tab, closed by hand: docked=" .. tostring(db.chatDock) .. " window shown=" .. tostring(win._shown))
-	if db.chatDock or not win._shown or ns.chatFrame ~= lines then error("chat tab: closed by hand, the window comes back") end
-	-- every chat window in use: no tab can be made, the window stays
-	for i = 3, 10 do chatWindows[i] = "Mine" .. i end
-	Core.setChatDock(true)
-	if db.chatDock or opened ~= 2 or not win._shown then error("chat tab: with no free chat window the window of our own stays") end
-	for i = 3, 10 do chatWindows[i] = nil end
-	ns.UI.askChatReload = askReload
-	GetChatWindowInfo, FCF_OpenNewWindow, ChatFrame3 = nil, nil, nil
+	if opened ~= 0 or db.chatDock then error("no chat tab: no tab is made any more") end
+	chatWindows[3] = "Portal" -- the player's own tab by that name later on: left alone
+	Core.openChatTab(true)
+	if not chatWindows[3] then error("no chat tab: the old tab is closed only once") end
+	chatWindows[3], ChatFrame3 = nil, nil
+	GetChatWindowInfo, FCF_OpenNewWindow = nil, nil
 	Core.setChatTab(false)
 	Core.clear()
 end
@@ -1157,6 +1134,20 @@ do
 	if inSight.kind ~= "spell" then error("away: a customer in sight is here, whatever the map") end
 	if unknown.kind ~= "spell" then error("away: with no map for them the portal should not be held back") end
 	if here.kind ~= "spell" or not tostring(here.text):find("Thunder Bluff", 1, true) then error("away: the portal should be offered once they are here") end
+	-- still in another city after two minutes: removed with the next key press; coming back takes that back
+	theirMap = 1454
+	handlers.tick(); clock = clock + 60; handlers.tick()
+	local early = #Core.kickDueList()
+	clock = clock + 61; handlers.tick()
+	local due = Core.kickDueList()
+	local action = Core.nextAction()
+	theirMap = 1458
+	handlers.tick()
+	local back = #Core.kickDueList()
+	print("  away 2 min: due early=" .. early .. " after=" .. #due .. " button=" .. tostring(action and action.text) .. " back here=" .. back)
+	if early ~= 0 then error("away: not removed before two minutes") end
+	if #due ~= 1 or due[1] ~= e then error("away: removed with the next key press after two minutes in another city") end
+	if back ~= 0 or e.awayOut then error("away: coming to our city takes the removal back") end
 	UnitName, UnitExists, CheckInteractDistance, C_Map.GetBestMapForUnit, C_Map.GetMapInfo, UnitIsVisible = names, exists, dist, maps, info, seen
 	db.tipFirst, mark = tipFirst, markBefore
 	Core.clear()
@@ -1267,13 +1258,25 @@ do
 	if db.autoKick and not c.kickAt then error("inv: naming the open portal's city keeps the removal scheduled") end
 	party.party1 = nil
 	Core.clear()
-	-- already in a group: one whisper says why no invite came
+	-- already in a group: one whisper says why no invite came (and no "Inviting you" before it)
+	local inviteFn = InviteUnit
+	InviteUnit = function() end
 	Core.handleRequest("Dolu", P.parse("wtb port to og", false, Core.knownDests(), Core.currentCity()), "Trade", false)
 	handlers.frame._OnEvent(nil, "CHAT_MSG_SYSTEM", ERR_ALREADY_IN_GROUP_S:format("Dolu"))
 	handlers.frame._OnEvent(nil, "CHAT_MSG_SYSTEM", ERR_ALREADY_IN_GROUP_S:format("Dolu"))
-	local grouped = whispers("Dolu", "already in a group")
-	print("  already in a group: whispers=" .. grouped)
+	clock = clock + 2
+	local grouped, inviting = whispers("Dolu", "already in a group"), whispers("Dolu", "Inviting you")
+	print("  already in a group: whispers=" .. grouped .. " inviting=" .. inviting)
 	if grouped ~= 1 then error("in a group: they should hear it once") end
+	if inviting ~= 0 then error("in a group: no 'Inviting you' whisper before 'I can't invite you'") end
+	-- an invite the game does not refuse gets its whisper, once
+	Core.handleRequest("Bos", P.parse("wtb port to og", false, Core.knownDests(), Core.currentCity()), "Say", false)
+	clock = clock + 2
+	whispers("Bos", "")
+	local said = whispers("Bos", "Inviting you")
+	print("  invite whisper after the wait: " .. said)
+	InviteUnit = inviteFn
+	if said ~= 1 then error("invite: the whisper should go once after the wait") end
 	Core.clear()
 	-- lines that are no request go to the log, so a missed one can be found
 	logFrom = #db.log
@@ -1444,7 +1447,7 @@ do
 	if not yelled:find("Portal to Thunder Bluff is open", 1, true) then error("portal ad: a yell carries no direction") end
 	clock = clock + 11
 	local channelName = GetChannelName
-	GetChannelName = function(i) if i == 2 then return 2, "Trade (Services) - City" end return 0, nil end
+	GetChannelName = function(i) if i == 2 then return 2, "Trade - City" end return 0, nil end
 	Core.portalAdvertise()
 	GetChannelName = channelName
 	local inChannel = sent[#sent] or ""
@@ -1456,10 +1459,10 @@ do
 		local channel, yell, links = Core.adText(), Core.adText(false, "yell"), db.adLinks
 		db.adLinks = false
 		local plain, plainYell = Core.adText(), Core.adText(false, "yell")
-		local before2 = db.adChannel
-		db.adChannel = "say"
+		local before2 = db.adChannels
+		db.adChannels = { say = true }
 		local said = Core.adText()
-		db.adChannel, db.adLinks = before2, links
+		db.adChannels, db.adLinks = before2, links
 		print("  advert, channel: " .. channel:sub(1, 60) .. " | plain: " .. plain:sub(1, 40) .. " | yell: " .. plainYell:sub(1, 40))
 		if not channel:find("UC 2 ", 1, true) then error("advert: the channel line should start the cities with UC 2") end
 		if not plain:find("portals UC 2 ", 1, true) then error("advert: the plain channel line should read portals UC 2 ...") end
@@ -1468,6 +1471,149 @@ do
 	end
 	clock = clock + 61
 	if Core.openPortal() then error("portal ad: the portal should be closed after 60 s") end
+	Core.clear()
+end
+
+-- Channels panel: listen and advert for each chat. The advert takes the ticked channels in turn, one per click; a
+-- channel left unticked for listening is not heard; the panel builds with a row per chat.
+do
+	clock = clock + 300
+	Core.clear()
+	db.enabled = true
+	local channelName, ads, listen, cities = GetChannelName, db.adChannels, db.chanListen, db.citiesOnly
+	GetChannelName = function(i)
+		if i == 1 then return 1, "General - Orgrimmar" elseif i == 2 then return 2, "Trade - City" elseif i == 4 then return 4, "LookingForGroup" end
+		return 0, nil
+	end
+	db.adChannels, db.chanListen, db.citiesOnly = { trade = true, lookingforgroup = true, say = false }, {}, false
+	local rows = Core.channelRows()
+	local before = #sent
+	Core.advertise()
+	clock = clock + 31
+	Core.advertise()
+	clock = clock + 31
+	Core.advertise()
+	local a, b, c = sent[before + 1] or "", sent[before + 2] or "", sent[before + 3] or ""
+	local heardDefault = Core.listens("lookingforgroup")
+	Core.setListen("lookingforgroup", false)
+	handlers.frame._OnEvent(nil, "CHAT_MSG_CHANNEL", "wtb port to tb", "Kanalci", "", "4. LookingForGroup", "", "", 0, 4, "LookingForGroup")
+	local heard = Core.findByName("Kanalci") ~= nil
+	ns.UI.toggleChannels(UIParent)
+	ns.UI.toggleChannels(UIParent)
+	GetChannelName, db.adChannels, db.chanListen, db.citiesOnly = channelName, ads, listen, cities
+	print("  channels: rows=" .. #rows .. " adverts: " .. a:sub(1, 10) .. " / " .. b:sub(1, 10) .. " / " .. c:sub(1, 10)
+		.. " | lfg heard by default=" .. tostring(heardDefault) .. " after unticking=" .. tostring(heard))
+	if #rows ~= 5 then error("channels: say, yell and the three channels should be rows") end
+	local ab = a:sub(1, 9) .. b:sub(1, 9)
+	if not ((ab == "CHANNEL 2CHANNEL 4" or ab == "CHANNEL 4CHANNEL 2") and c:sub(1, 9) == a:sub(1, 9)) then
+		error("channels: the advert should take Trade and LookingForGroup in turn")
+	end
+	if not heardDefault or heard then error("channels: LookingForGroup heard by default, not once unticked") end
+	Core.clear()
+end
+
+-- the Portal chat button on the bar: a click switches the Portal window off (whispers stay in the game's chat), a
+-- second click switches it on again
+do
+	local chatBar = _G.PortalForeverBar
+	local before = db.chatTab
+	db.chatTab = true
+	Core.openChatTab()
+	chatBar.chatBtn._OnClick(chatBar.chatBtn)
+	local off = db.chatTab
+	local hidden = chatFilters.CHAT_MSG_WHISPER
+		and chatFilters.CHAT_MSG_WHISPER({}, "CHAT_MSG_WHISPER", "wtb port to tb", "Biri", nil, nil, nil, nil, nil, nil, nil, nil, 990)
+	chatBar.chatBtn._OnClick(chatBar.chatBtn)
+	local on = db.chatTab
+	db.chatTab = before
+	Core.openChatTab()
+	print("  chat button: off=" .. tostring(off) .. " whisper hidden=" .. tostring(hidden) .. " on again=" .. tostring(on))
+	if off ~= false or hidden then error("chat button: a click should switch the Portal chat off and leave whispers in the game's chat") end
+	if on ~= true then error("chat button: a second click should switch it on") end
+	Core.clear()
+end
+
+-- two portals at once (Orgrimmar, then Thunder Bluff): each has its own countdown line, both stay until they close,
+-- and the second line sits above the first
+do
+	clock = clock + 900
+	Core.clear()
+	handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417)
+	clock = clock + 20
+	handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11420)
+	local og, tb = _G.PortalForeverPortalTimer, _G.PortalForeverPortalTimer2
+	if og then og._OnUpdate(og, 0.2) end
+	local ogText, tbText = og and og.text._text or "", tb and tb.text._text or ""
+	local ogOpen, tbOpen = Core.openPortal("OG"), Core.openPortal("TB")
+	local last = Core.openPortal()
+	print("  two portals: " .. ogText .. " | " .. tbText .. " | open: OG=" .. tostring(ogOpen) .. " TB=" .. tostring(tbOpen) .. " last=" .. tostring(last))
+	if not (og and og._shown and ogText:find("Orgrimmar", 1, true) and ogText:find("40", 1, true)) then
+		error("two portals: the first portal's line should go on counting")
+	end
+	if not (tb and tb._shown and tbText:find("Thunder Bluff", 1, true) and tbText:find("60", 1, true)) then
+		error("two portals: the second portal should get a line of its own")
+	end
+	if ogOpen ~= "OG" or tbOpen ~= "TB" or last ~= "TB" then error("two portals: both should be open, the last one cast first") end
+	clock = clock + 41
+	og._OnUpdate(og, 0.2)
+	tb._OnUpdate(tb, 0.2)
+	if og._shown or not tb._shown or Core.openPortal("OG") or Core.openPortal() ~= "TB" then
+		error("two portals: the first line goes when its portal closes, the second stays")
+	end
+	clock = clock + 30
+	Core.clear()
+end
+
+-- a customer in our group says the city in /say ("uc" alone): read as if whispered, the city is taken. A stranger's
+-- "uc" in /say is no request.
+do
+	clock = clock + 300
+	Core.clear()
+	db.enabled = true
+	local units = UnitName
+	UnitName = function(u) if u == "party1" then return "Sayci" end if u == "player" then return "Mage" end end
+	handlers.frame._OnEvent(nil, "CHAT_MSG_WHISPER", "inv", "Sayci")
+	Core.onRoster()
+	local e = Core.findByName("Sayci")
+	local city = Core.currentCity() == "UC" and "tb" or "uc"
+	handlers.frame._OnEvent(nil, "CHAT_MSG_SAY", city, "Sayci")
+	local named = e and e.dest
+	handlers.frame._OnEvent(nil, "CHAT_MSG_SAY", city, "Yabanci")
+	local stranger = Core.findByName("Yabanci")
+	UnitName = units
+	print("  say in the group: " .. tostring(e and e.state) .. " city=" .. tostring(named) .. " | stranger taken=" .. tostring(stranger ~= nil))
+	if named ~= city:upper() then error("say: a customer's city in /say should be taken") end
+	if stranger then error("say: a stranger's bare city in /say is no request") end
+	Core.clear()
+end
+
+-- a player tips in a trade before they are in our queue (they paid first, or we are in their group), then takes our
+-- portal as a group member with no row and leaves: the tip counts for them, no blacklist question
+do
+	clock = clock + 300
+	Core.clear()
+	db.enabled, db.blacklistAsk, db.blacklist = true, true, {}
+	local asked = #popups
+	local units, getMoney, exists = UnitName, GetMoney, UnitExists
+	local cash = 10000
+	GetMoney = function() return cash end
+	UnitName = function(u) if u == "NPC" then return "Onceden" end if u == "player" then return "Mage" end end
+	handlers.frame._OnEvent(nil, "TRADE_SHOW")
+	cash = 15000
+	handlers.frame._OnEvent(nil, "UI_INFO_MESSAGE", 0, "Trade complete.")
+	for _, f in ipairs(timers) do pcall(f) end
+	UnitName = function(u) if u == "party1" then return "Onceden" end if u == "player" then return "Mage" end end
+	handlers.frame._OnEvent(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11420)
+	local e = Core.findByName("Onceden")
+	local tip = e and e.tip
+	if e then e.gone = true end
+	UnitExists = function() return false end
+	UnitName = function(u) if u == "player" then return "Mage" end end
+	Core.onRoster()
+	UnitExists, UnitName, GetMoney = exists, units, getMoney
+	print("  paid ahead: row=" .. tostring(e ~= nil) .. " tip=" .. tostring(tip) .. " blacklist questions=" .. (#popups - asked))
+	if tip ~= 5000 then error("paid ahead: the tip paid before the row should count for them") end
+	if #popups ~= asked then error("paid ahead: who tipped first should not be asked about as leaving without a tip") end
 	Core.clear()
 end
 
