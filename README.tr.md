@@ -15,9 +15,9 @@ trade açar ya da scroll kullanır.
 |---|---|---|
 | **WoW Forever** | 1.60 (arayüz 16001) | `PortalForever-<sürüm>.zip` |
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
-| **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>-retail.zip`, bkz. [Retail](#retail-midnight) |
+| **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.11. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.12. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -88,7 +88,8 @@ Sürüm 0.5.11. Her şey oyunun içinde çalışır. Masaüstü programı yoktur
 
 1. İçinde `PortalForever.toc` olan `PortalForever` klasörünü
    `World of Warcraft\_forever_\Interface\AddOns\` (WoW Forever), `_classic_era_\Interface\AddOns\` (Classic Era)
-   ya da `_retail_\Interface\AddOns\` (retail, `-retail` zip'inden) içine kopyalayın.
+   ya da `_retail_\Interface\AddOns\` (retail) içine kopyalayın. Klasör üç oyunda da aynıdır; her oyun kendi
+   derlemesini yükler.
 2. Oyunu açın; açıksa kapatıp yeniden açın. Oyun yeni dosyaları (logo dahil) sadece açılışta bulur, ilk kurulumda
    `/reload` yetmez.
 3. Karakter ekranında AddOns altında **Portal Forever**'ın işaretli olduğundan emin olun.
@@ -529,8 +530,8 @@ Bunlar addonun değil, oyunun kurallarıdır:
 
 ## Retail (Midnight)
 
-Retail World of Warcraft için Portal Forever'ın ayrı bir derlemesi var, aynı addondan yapılır:
-`PortalForever-<sürüm>-retail.zip` dosyası, burada `retail/PortalForever` klasörü. Adı, penceresi, çubuğu,
+Retail World of Warcraft için Portal Forever'ın ayrı bir derlemesi var, aynı indirmenin içindedir: oyun onu
+`PortalForever/Retail` klasöründen kendisi yükler. Adı, penceresi, çubuğu,
 komutları (`/pf`) ve ayarları aynıdır. Oyun farklı olduğu için farklı olanlar:
 
 - **Bütün retail portalları**: Silvermoon City, Dornogal, Valdrakken, Oribos, iki Dalaran, Boralus / Dazar'alor,
@@ -553,9 +554,7 @@ komutları (`/pf`) ve ayarları aynıdır. Oyun farklı olduğu için farklı ol
 ### Dosyalar
 
 ```
-PortalForever/              WoW Forever ve Classic Era addonu (bu klasör Interface\AddOns içine gider)
-retail/PortalForever/       retail WoW addonu (aynı ad; Mana Bun, retail portalları)
-retail/test/                onun testleri (npm install; npm test)
+PortalForever/              üç oyunun da addonu (bu klasör Interface\AddOns içine gider)
   PortalForever.toc         arayüz 16001 ve 11509, kayıtlı değişken PortalForeverDB
   Bindings.xml              tuş atamaları
   Data.lua                  şehirler, büyü ve eşya ID'leri, varsayılanlar, yazı yardımcısı (ns.T)
@@ -563,6 +562,9 @@ retail/test/                onun testleri (npm install; npm test)
   Core.lua                  sıra, davet, fısıltı, trade, tip, reklam, sıradaki iş, olaylar, komutlar
   UI.lua                    çubuk ve ana pencere
   Media/Logo.tga            128x128 logo (pencere, addon listesi, boştaki çubuk)
+  PortalForever_Standard.toc, Bindings_Standard.xml, Retail/
+                            retail derlemesi (arayüz 120107; Mana Bun, retail portalları), sadece retail okur
+retail/test/                retail derlemesinin testleri (npm install; npm test)
 media/                      proje sayfaları için büyük logo, ikon önizlemesi
 tools/
   make_logo.py              logoyu ve oyun simgesini çizer (Python, Pillow, numpy)

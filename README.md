@@ -14,9 +14,9 @@ trade or use a scroll.
 |---|---|---|
 | **WoW Forever** | 1.60 (interface 16001) | `PortalForever-<version>.zip` |
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
-| **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>-retail.zip`, see [Retail](#retail-midnight) |
+| **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>.zip`, see [Retail](#retail-midnight) |
 
-Version 0.5.11. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.12. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -86,7 +86,7 @@ Version 0.5.11. Everything runs inside the game. There is no desktop program and
 
 1. Copy the `PortalForever` folder (the one with `PortalForever.toc` in it) to
    `World of Warcraft\_forever_\Interface\AddOns\` (WoW Forever), `_classic_era_\Interface\AddOns\` (Classic Era)
-   or `_retail_\Interface\AddOns\` (retail, from the `-retail` zip).
+   or `_retail_\Interface\AddOns\` (retail). It is the same folder for all three; each game loads its own build.
 2. Start the game, or restart it if it was running. The game only finds new files, the logo among them, when it
    starts, so `/reload` is not enough after a fresh install.
 3. On the character screen, under AddOns, make sure **Portal Forever** is ticked.
@@ -534,8 +534,8 @@ These are rules of the game, not of the addon:
 
 ## Retail (Midnight)
 
-Retail World of Warcraft has its own build of Portal Forever, made from the same addon: the
-`PortalForever-<version>-retail.zip` file, the `retail/PortalForever` folder here. The name, the window, the bar,
+Retail World of Warcraft has its own build of Portal Forever, in the same download: the game loads it by itself
+from the `PortalForever/Retail` folder. The name, the window, the bar,
 the commands (`/pf`) and the settings are the same. What is different, because the game is different:
 
 - **Every retail portal**: Silvermoon City, Dornogal, Valdrakken, Oribos, both Dalarans, Boralus / Dazar'alor,
@@ -558,9 +558,7 @@ the commands (`/pf`) and the settings are the same. What is different, because t
 ### Files
 
 ```
-PortalForever/              the addon for WoW Forever and Classic Era (this folder goes into Interface\AddOns)
-retail/PortalForever/       the addon for retail WoW (same name; Mana Buns, retail portals)
-retail/test/                its tests (npm install; npm test)
+PortalForever/              the addon for all three games (this folder goes into Interface\AddOns)
   PortalForever.toc         interface 16001 and 11509, saved variable PortalForeverDB
   Bindings.xml              key bindings
   Data.lua                  cities, spell and item IDs, defaults, text helpers (ns.T)
@@ -568,6 +566,9 @@ retail/test/                its tests (npm install; npm test)
   Core.lua                  queue, invites, whispers, trade, tips, adverts, next action, events, slash commands
   UI.lua                    the bar and the main window
   Media/Logo.tga            128x128 logo (window, addon list, idle bar)
+  PortalForever_Standard.toc, Bindings_Standard.xml, Retail/
+                            the retail build (interface 120107; Mana Buns, retail portals), read by retail only
+retail/test/                tests of the retail build (npm install; npm test)
 media/                      large logo for project pages, icon preview
 tools/
   make_logo.py              draws the logo and the game icon (Python, Pillow, numpy)

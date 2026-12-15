@@ -2,7 +2,7 @@
 
 **Sell portals, water and food as a mage, with one key.** For WoW Forever, WoW Classic Era and retail WoW (Midnight).
 
-Retail players: take the `-retail` file. It sells every retail portal and Mana Buns (retail has no separate water and food) and adverts in Trade (Services).
+One download works in all three games. In retail it sells every retail portal and Mana Buns (retail has no separate water and food) and adverts in Trade (Services).
 
 Portal Forever watches city chat and whispers for players who want a portal, conjured water or food, or a
 lockbox opened. It invites them, whispers them, fills the trade window, counts their tips and tells you what to
@@ -54,7 +54,7 @@ failed because of an AddOn", chat names the blocked call and the last actions be
 
 **Büyücüyle portal, su ve yemek satışı, tek tuşla.** WoW Forever, WoW Classic Era ve retail WoW (Midnight) için.
 
-Retail oyuncuları: `-retail` dosyasını alın. Bütün retail portallarını ve Mana Bun satar (retail'de ayrı su ve yemek yok), reklamı Trade (Services) kanalına yapar.
+Tek indirme üç oyunda da çalışır. Retail'de bütün retail portallarını ve Mana Bun satar (retail'de ayrı su ve yemek yok), reklamı Trade (Services) kanalına yapar.
 
 Portal Forever şehir sohbetini ve fısıltıları izler; portal, su, yemek isteyen ya da kilitli kutusunu açtırmak
 isteyen oyuncuları yakalar. Onları davet eder, fısıldar, takas penceresini doldurur, bahşişlerini sayar ve sıradaki

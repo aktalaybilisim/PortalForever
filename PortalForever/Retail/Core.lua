@@ -2639,7 +2639,8 @@ function Core.setEnabled(on)
 	log(db.enabled and L("Servis açık", "Service on") or L("Servis kapalı", "Service off"))
 	if db.enabled then
 		local _, list = Core.knownDests()
-		if #list == 0 and not Core.knownRank(ns.CONJURE_WATER) then
+		-- Conjure Refreshment is in the food list; retail has no water spell (ns.CONJURE_WATER is empty)
+		if #list == 0 and not Core.knownRank(ns.CONJURE_FOOD) then
 			Print(L("Uyarı: bu karakter portal ya da Conjure Refreshment bilmiyor.", "Warning: this character knows no portal or Conjure Refreshment."))
 		end
 		if db.citiesOnly and not Core.inCity() then

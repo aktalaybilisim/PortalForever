@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.12
+
+- **One download for all three games:** retail had a file of its own, and CurseForge's "Install with CurseForge app"
+  button always handed out that one, so WoW Forever and Classic Era players who installed from the page got the
+  retail build. There is now a single file for WoW Forever, Classic Era and retail, and
+  each game loads its own build from it. Settings and key bindings stay. Reported on CurseForge.
+- **No false warning for a young mage (retail):** a mage who knows Conjure Refreshment and no portal yet was told
+  "this character knows no portal or Conjure Refreshment" each time the service started. Only a character who knows
+  neither is warned now.
+
 ## 0.5.11
 
 - **More water and food requests heard:** in Trade or General, "water?", "water 55", "water and food" and "can i get

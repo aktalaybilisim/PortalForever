@@ -1289,3 +1289,22 @@ do
 	if #popups ~= asked then error("paid ahead: who tipped first should not be asked about as leaving without a tip") end
 	Core.clear()
 end
+
+-- starting the service: a mage with Conjure Refreshment and no portal yet (level 5) has something to sell, so no
+-- warning; one who knows neither is warned
+do
+	local knownBefore, add = IsSpellKnown, DEFAULT_CHAT_FRAME.AddMessage
+	local function warned(known)
+		local hit = false
+		IsSpellKnown = function(id) return known and id == 190336 end
+		DEFAULT_CHAT_FRAME.AddMessage = function(self, m) if tostring(m):find("knows no portal", 1, true) then hit = true end end
+		Core.setEnabled(false)
+		Core.setEnabled(true)
+		return hit
+	end
+	local buns, nothing = warned(true), warned(false)
+	IsSpellKnown, DEFAULT_CHAT_FRAME.AddMessage = knownBefore, add
+	print("  start warning: Mana Buns only=" .. tostring(buns) .. " nothing known=" .. tostring(nothing))
+	if buns then error("start: a mage who knows Conjure Refreshment should not be warned") end
+	if not nothing then error("start: a mage who knows no portal and no Conjure Refreshment should be warned") end
+end
