@@ -2483,11 +2483,12 @@ local function buildSettingsPage(p)
 		{ "autoInvite", L("İstek görünce otomatik davet et", "Auto-invite on a request") },
 		{ "autoWhisper", L("Otomatik fısıltı gönder", "Send auto whispers") },
 		{ "citiesOnly", L("Genel kanalları sadece ana şehirde dinle", "Listen to public channels only in capitals") },
+		{ "sameCityOnly", L("Aynı şehirdeki müşterileri davet et (/who)", "Same city only (verify via /who)") },
 		{ "autoRaid", L("Grup dolunca raide çevir", "Convert to raid when the group is full") },
 		{ "sound", L("Yeni istekte ve tipte ses çal", "Play a sound on new requests and tips") },
 	}
-	for i, item in ipairs(left) do check(p, item[2], 0, -22 - (i - 1) * 26, item[1]) end
-	numberSetting(p, L("Gruptan çıkarma süresi (sn)", "Kick delay (s)"), "kickDelay", 4, -158, 5, 600, 190)
+	for i, item in ipairs(left) do check(p, item[2], 0, -22 - (i - 1) * 24, item[1]) end
+	numberSetting(p, L("Gruptan çıkarma süresi (sn)", "Kick delay (s)"), "kickDelay", 4, -170, 5, 600, 190)
 
 	label(p, L("Ne satıyorsun", "What you sell"), 0, -196, F_HEAD)
 	check(p, L("Portal", "Portals"), 0, -216, "sellPortals")
