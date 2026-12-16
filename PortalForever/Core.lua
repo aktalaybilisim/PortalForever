@@ -3159,9 +3159,19 @@ local function start()
 			end
 			-- invited from Trade chat (heard in every capital) and still in another city after AWAY_LIMIT seconds: out
 			-- with the next key press, so nobody stays in the group for a portal they do not come to
-			if e.state == "grouped" and not e.remote and not e.ported and pending(e) and Core.isAway(e) then
+		if e.state == "grouped" and not e.remote and not e.ported and pending(e) and Core.isAway(e) then
 				e.awaySince = e.awaySince or t
-				if not e.awayOut and t - e.awaySince >= AWAY_LIMIT then
+				if db.sameCityOnly and not e.sameCityHandled then
+					e.sameCityHandled = true
+					e.awayOut, e.kickDue, e.awayTold = true, true, true
+					local zone = Core.zoneOf(e.unit) or "another zone"
+					if db.autoWhisper and e.name then
+						queueChat(string.format("Hi %s! I'm in %s, looks like you're in %s — removing you from group so you can grab a port there :)",
+							e.short or "", Core.placeName(), zone), "WHISPER", e.name)
+					end
+					log("Wrong zone detected (" .. zone .. "), queued for fast kick: " .. tostring(e.short))
+					dirty = true
+				elseif not e.awayOut and t - e.awaySince >= AWAY_LIMIT then
 					e.awayOut, e.kickDue = true, true
 					log(L("Başka şehirde kaldı, çıkarılacak: ", "Stayed in another city, to be removed: ") .. tostring(e.short))
 					Print(string.format(L("%s %d sn'dir başka şehirde: sonraki tuşla gruptan çıkar.",
