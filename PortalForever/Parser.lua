@@ -46,7 +46,8 @@ function P.normalize(message)
 	local t = tostring(message or "")
 	t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
 	t = t:gsub("|H.-|h(.-)|h", "%1")
-	t = t:lower():gsub("[^a-z0-9]", " "):gsub(" +", " ")
+	t = t:lower():gsub("[%-=]*>+", " to ")
+	t = t:gsub("[^a-z0-9]", " "):gsub(" +", " ")
 	return " " .. t .. " "
 end
 
@@ -82,6 +83,10 @@ local function namedAsOrigin(t, words)
 	for _, w in ipairs(words) do
 		for _, o in ipairs(ORIGIN_WORDS) do
 			if hasWord(t, o .. " " .. w) then return true end
+		end
+		-- Also treat "<city> to <other>" or "<city> 2 <other>" as an origin (e.g., "port org to uc")
+		if t:find(" " .. w .. " to %S", 1) or t:find(" " .. w .. " 2 %S", 1) then
+			return true
 		end
 	end
 	return false
