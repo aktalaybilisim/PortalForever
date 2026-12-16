@@ -104,6 +104,9 @@
   is open for 42 more sec!". Said or yelled adverts are heard only where you stand and stay as they were ("Portal
   to Orgrimmar is open"). The open-portal text has a new `{route}` tag for this; a text you wrote yourself is kept
   as it is. Asked by a player (both builds).
+- **Hand over supplies on a tip** (Portal section, off by default): a portal-only customer who tips at least the
+  big-tip amount below gets water/food only when this is on. Water/food trades keep the existing big-tip gift row
+  in the Water and food section.
 
 ## 0.5.7
 
