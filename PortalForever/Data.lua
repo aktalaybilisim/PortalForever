@@ -126,6 +126,7 @@ ns.DEFAULTS = {
 	autoInvite = true,      -- invite a player as soon as a request is seen
 	autoWhisper = true,     -- send the whisper templates below
 	citiesOnly = true,      -- listen to public chat only in a capital
+	sameCityOnly = false,    -- verify public chat buyers are in your current zone
 	sellPortals = true,
 	sellWater = true,
 	sellFood = true,

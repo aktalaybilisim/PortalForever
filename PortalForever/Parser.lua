@@ -90,7 +90,7 @@ end
 -- The first destination named that `known` allows (known = set of codes, nil = every code), and the first one named
 -- that it does not allow (so a request for a city we cannot open is not answered). When more than one city is named,
 -- the one they are in ("from Org") and the one we stand in (here) do not count.
-function P.findDest(t, direct, known, here)
+function P.findDest(t, direct, known, here, sameCity)
 	local hits = {}
 	for _, code in ipairs(ns.DEST_ORDER) do
 		local d = ns.DEST[code]
@@ -101,7 +101,13 @@ function P.findDest(t, direct, known, here)
 		for _, w in ipairs(d.guarded or {}) do
 			if guardedHit(t, w, direct) then words[#words + 1] = w end
 		end
-		if #words > 0 then hits[#hits + 1] = { code = code, origin = namedAsOrigin(t, words) } end
+		if #words > 0 then
+			local isOrigin = namedAsOrigin(t, words)
+			if sameCity and not direct and isOrigin and here and code ~= here then
+				return nil, code
+			end
+			hits[#hits + 1] = { code = code, origin = isOrigin }
+		end
 	end
 	local function drop(test)
 		if #hits < 2 then return end
@@ -208,14 +214,14 @@ end
 -- known = set of destination codes we can open (nil = all); here = the city we stand in (nil = none).
 -- Returns nil, or { dest = code or nil, portal = bool, water = bool, food = bool, stacks = n or nil, level = n or nil,
 -- invite = bool }.
-function P.parse(message, direct, known, here)
+function P.parse(message, direct, known, here, sameCity)
 	if type(message) ~= "string" or message == "" then return nil end
 	if not direct and #message > P.PUBLIC_MAX then return nil end
 	local t = P.normalize(message)
 	local boxWord = hasAny(t, LOCKBOX_WORDS) or hasAny(t, OPEN_BOX)
 	if not direct and (hasAny(t, REJECT_WORDS) or (hasWord(t, "lock") and not boxWord)) then return nil end
 
-	local dest, other = P.findDest(t, direct, known, here)
+	local dest, other = P.findDest(t, direct, known, here, sameCity)
 	local portalWord = hasAny(t, PORT_WORDS)
 	local req = {
 		dest = dest,
