@@ -36,7 +36,8 @@
   no longer cancelled as "hanging" (both builds).
 - **"wtb portt UC" is read too:** common typing errors of port and portal count as the word (both builds).
 - **Trade and General in every language:** the game's channels are known by their number now, not by an English name, so
-  they are read in a Russian or German game too. What you ticked in Channels... stays (both builds).
+  they are read in a Russian or German game too. What you ticked in Channels... stays. Idea
+  and first version by KirillStub, pull request 1: thank you (both builds).
 - **{from} in the advert:** the "UC 2" in front of the portals is a word of its own now. Take {from} out of the advert
   text to send it without. Saved texts keep sending the same line (both builds).
 - **Two check boxes for the open portal:** "Portal open" on the Advert tab switches the "Portal to X is open for 42 more
