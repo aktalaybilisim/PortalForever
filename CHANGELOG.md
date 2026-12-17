@@ -1,5 +1,120 @@
 # Changelog
 
+## 0.5.13
+
+- **New: travel to a far zone (WoW Forever).** Pick a zone and the addon searches the players in it, those in an inn town
+  first. One click asks one of them in a whisper for a short group invite; once you are in their group, the one-key
+  button uses Scroll of Liminal Passage on them, accepts the teleport and then offers to leave the group. It opens from
+  the scroll on the bar (next to the Portal chat button), the Portals tab, Shift + left click on the minimap icon or
+  `/pf go feralas`, and works with the service off too. Its window is an open book: the zones on the left page, the
+  players found on the right one, and the four steps of the journey lit up as you go. One whisper per click, at most 10
+  players an hour, and the same player not again for an hour. Who answers "no" or "stop", or is on your or the game's
+  ignore list, is never asked again.
+- **How players are invited is one choice on the Settings tab now:** "Invite at once (no key needed)" is the default, as
+  before. "Ask first in a whisper: are you here?" whispers once "I'm in Orgrimmar, are you here too?" and invites on a yes;
+  without an answer in 15 seconds the invite is on your one key. "Look them up with /who first (needs your key)" makes your
+  key search the player, one press for each: in your city they are invited, somewhere else they are not. "I send every
+  invite with my key" is the old auto-invite box switched off (both builds).
+- **The texts vary:** each ready whisper and advert has three to five versions now, and the same one is never sent twice in
+  a row. Hover a box on the Messages or Advert tab to see them. A text of your own stays as you wrote it; write " // "
+  between two versions of it and they take turns. "Say it differently each time" on the Messages tab switches it off. How
+  many messages go out does not change (both builds).
+- **Another mage's advert is no request:** a line that says "/w me 'inv ...'", as this addon's open-portal advert does, was
+  taken as a customer by a second mage with the addon (both builds).
+- **Your own words:** Settings > "My own words..." has a line each for portal, water, food, asking, invite, no / stop,
+  sellers' words to skip, and the names of the cities, in any alphabet. Ready lists for Russian, Turkish, German, French
+  and Spanish can be added with a button (no native speaker has checked them yet: corrections are welcome). A line at the
+  bottom shows what the addon makes of a chat line. A request known only by your own words goes on the list and waits for
+  your key: no invite or whisper goes out by itself. Asked for on CurseForge (both builds).
+- **"WTB UC > OG" is a request:** a way from one city to another is read with ">", "->", "-", "to" and "2". The first city
+  counts as where the player is. "UC > OG" with no word that asks may be a mage's advert: it goes on the list, with the
+  Invite button only (both builds).
+- **"You are already trading" with the next customer:** a trade request to a player who took the portal stayed open in the
+  game, and meanwhile nobody could trade with you. It is taken back as soon as that customer is gone, after 5 seconds
+  without an answer (Classic Era: 15) or when your key opens the next trade, and the button offers a trade again. A
+  request you opened by hand is taken back too. When a customer opens a trade with you in the same moment as you, theirs is
+  no longer cancelled as "hanging" (both builds).
+- **"wtb portt UC" is read too:** common typing errors of port and portal count as the word (both builds).
+- **Trade and General in every language:** the game's channels are known by their number now, not by an English name, so
+  they are read in a Russian or German game too. What you ticked in Channels... stays (both builds).
+- **{from} in the advert:** the "UC 2" in front of the portals is a word of its own now. Take {from} out of the advert
+  text to send it without. Saved texts keep sending the same line (both builds).
+- **Two check boxes for the open portal:** "Portal open" on the Advert tab switches the "Portal to X is open for 42 more
+  sec!" advert off, and "Whisper it to who joins the open portal" on the Portals tab the whisper (both builds).
+- **No invite after invite:** a player who declined was invited again with each whisper that sounded like a request,
+  and again from Trade two minutes later. On the first decline a small box next to the bar now asks you: "Ali declined
+  the invite. Invite again?" It goes away by itself after 20 seconds or when a fight starts, and it comes once per
+  player. No, no answer or a second decline: nobody is invited by itself for 5 minutes. Settings has both: "Ask me on
+  the first decline" and "Wait after a decline" (1 to 60 minutes). The row stays with its Invite button and shows the
+  time left ("Declined, 4 min"). An "inv" whispered to you ends the wait, once; "inv" in Trade, /say or /yell does not.
+  Who writes "stop", "nvm" or "bot?", or has you on ignore, is not asked about and left alone for 30 minutes. The same
+  30 minutes go for a player who says they are in another city ("im in org", "from uc"), or may be ("im in gadgetzan").
+  No invite means no "Inviting you" whisper either, `/pf log` says why, and all of it outlives a /reload. "im in org" is
+  no longer taken as the city they want, and "port uc to org" read in Orgrimmar no longer as a portal to Undercity.
+  Reported on CurseForge (both builds).
+- **Stock: left click water, right click food.** While the bar offers water for the stock, a right click on its icon or
+  key makes food instead; the key on your keyboard and a left click go on making water. The bar says so: "Left
+  water (51), right food (0)". Once the water you keep ready is there (Portals tab, 5 stacks), it says "Water full (100),
+  make food (0)" and both make food (WoW Forever and Classic Era).
+- **A customer who is in a group already: you ask to join it.** Your invite cannot reach them, so the addon sends the
+  game's request to join their group and tells them so in the one whisper they get. Once their leader says yes
+  you are in; when the game brings you their invite, it is announced on your screen for you to accept. One request per
+  invite, one player at a time, and never while anybody is in your group: then they are told to leave theirs or to invite you, as before. An empty "Asking to join" text
+  on the Messages tab switches it off. Classic Era has no such request (WoW Forever and retail).
+- **Out of other mages' groups:** while the service is on, a group invite from another mage is declined, as some take you
+  into their raid and sell their own portals there. Not declined: friends, your guild, a customer, who you wrote to in the
+  last 10 minutes, and who you asked for a journey or a layer. A group or raid led by another mage is left at once, with the
+  same exceptions and however you got in: nobody there gets your price or an invite, and you do not ask to join them again
+  for 30 minutes. A group from before you switched the service on is left alone. "Stay out of other mages' groups" on the Settings tab switches it off (both builds).
+- **Out of a customer's own group by itself:** when a customer invited you into their group, you leave it 5 seconds after
+  they tipped and went through the portal, and the requests that waited meanwhile are invited. You stay while somebody in
+  it still waits for something or may still take the open portal, without a tip, in a fight, a raid or an instance, and
+  with "Kick who is served" off. Who did not tip: your one key leaves their group, where it offered to remove them, which
+  only the leader can do (both builds).
+- **At most 2 invites and 4 whispers per player in 30 minutes** by itself, whatever happens: no answer, already in
+  another group, joining and leaving again. Your own press always works; a tip starts the count anew (both builds).
+- **One whisper instead of three:** the invite whisper now holds the city, the price and the map pin of where you stand.
+  When it gets longer than the game allows, the price is shortened first. Texts you changed yourself stay. Who joins your group before that whisper has gone out is not told
+  "Inviting you" any more: the price or "tip first" and the map pin come in one whisper (both builds).
+- **Service off means off:** whispers still waiting are dropped and the requests not yet in your group leave the queue,
+  so nothing goes out later and nobody is invited for an old request. Customers in your group stay (both builds).
+- **One press, one thing:** a press of the one-key button clicks twice (down and up), and a second passing or a trade
+  opening in between could make the second click do the next job too. It no longer can. With "Convert to raid when the
+  group is full" ticked the group becomes a raid with your press on an invite, not by itself (both builds).
+- **Your mark goes on with a mouse click too:** a click on the one-key button, or a key press with the game's "cast on
+  key down" off, did not put the raid target icon over your head, and it was not offered again (both builds).
+- **The "left without a tip" whisper is off** unless you tick "Whisper to who leaves without a tip" in Settings, and
+  it never goes out with the service off. You are still asked about the blacklist (both builds).
+- **A stuck customer's scroll is one key to the end (WoW Forever):** the scroll asks "accept the teleport?" after its
+  cast. The one-key button now gives that answer too.
+- **The Portal window sits on the bar:** it first opens right above the bar, as wide as the bar. Drag it near the bar
+  and it is pulled in, above the bar or under the buttons; it then moves with the bar and takes its width when the
+  bar's size changes. Drag it further away to have it free again. Above the bar its top edge sets the height. A window
+  you placed before stays where it is until you drag it to the bar (both builds).
+- **The portal's countdown is under its icon:** an open portal counts down in big numbers right under its own button on
+  the bar ("45s"; the last ten seconds in red, with tenths), each portal under its own, and the Portal window under the
+  buttons moves down to make room. A click on it still calls customers. Next to the small bar it is a small portal icon
+  with the seconds beside it. It now behaves as the bar does: it stays under your other windows and comes to the front
+  with the bar, takes the bar's size and never goes past the edge of the screen (both builds).
+- **The Portal window hides in combat too:** with "Hide the bar and windows in combat" on, the Portal window and the
+  portal countdowns stayed on screen while the bar was hidden. They now go and come back with it. Customers' whispers
+  are shown in the game's chat as well while the window is hidden (both builds).
+- **Leaving without a tip is seen at once:** a customer who did not tip is now asked about as soon as the game shows
+  them in the portal's city, not only when they leave the group. Seen too: who named another city and took this
+  portal, who joined your group after the portal was cast with no whisper, and customers in a raid you made with
+  "Convert to raid when the group is full" (both builds).
+- **Removed 10 seconds after the portal:** a customer seen in the portal's city is due to leave the group 10 seconds
+  later (before, 45 seconds after the cast), with your next press of the one-key button (both builds).
+- **Tips from outside the group:** a player who pays after leaving the group is no longer asked about and comes off
+  the blacklist; one who paid first is found by the first name too; with the service off, gold traded within 5 minutes
+  of your portal counts as a tip. Who tips and leaves in the same second is not asked about any more (both builds).
+- **The macro works:** the macro for the one-key button is `/click PortalForeverActionButton LeftButton 1`. Without the last
+  two words the game casts nothing while its "cast on key down" is on (both builds).
+- **Close the game for this update:** it adds new files, and the game finds those only when it starts. After a /reload the
+  addon says so and stays off (both builds).
+- **A log worth reading:** `/pf log` was filled by the bar's button settings at every login. They are now written only
+  when they change (both builds).
+
 ## 0.5.12
 
 - **One download for all three games:** retail had a file of its own, and CurseForge's "Install with CurseForge app"

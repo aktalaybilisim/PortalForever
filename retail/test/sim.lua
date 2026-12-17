@@ -8,6 +8,8 @@ local function frameStub()
 	return setmetatable(f, { __index = function(_, k)
 		if k == "SetScript" then return function(self, name, fn) self["_" .. name] = fn end end
 		if k == "GetFrameLevel" then return function() return 1 end end
+		if k == "SetFrameStrata" then return function(self, v) self._strata = v end end
+		if k == "GetFrameStrata" then return function(self) return self._strata end end
 		if k == "CreateTexture" or k == "CreateFontString" then return function() return frameStub() end end
 		if k == "SetText" then return function(self, s) self._text = s end end
 		if k == "GetText" then return function(self) return self._text end end
@@ -53,6 +55,8 @@ StaticPopupDialogs = {}
 UnitFactionGroup = function() return "Horde" end
 C_Timer = { After = function(s, fn) timers[#timers + 1] = fn end, NewTicker = function(s, fn) handlers.tick = fn end }
 ERR_ALREADY_IN_GROUP_S = "%s is already in a group."
+ERR_DECLINE_GROUP_S = "%s declines your group invitation."
+ERR_IGNORING_YOU_S = "%s is ignoring you."
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) print("  [chat] " .. m) end }
 -- chat windows: the message filters the addon adds, the windows it makes (a scenario adds FCF_OpenNewWindow)
 chatFilters, chatWindows = {}, { "General", "Combat Log" }
@@ -94,12 +98,20 @@ local ns = {}
 assert(loadfile(dir .. "/Data.lua"))("PortalForever", ns)
 assert(loadfile(dir .. "/Parser.lua"))("PortalForever", ns)
 assert(loadfile(dir .. "/Core.lua"))("PortalForever", ns)
+assert(loadfile(dir .. "/../Who.lua"))("PortalForever", ns)
+assert(loadfile(dir .. "/../Ask.lua"))("PortalForever", ns)
+assert(loadfile(dir .. "/../Words.lua"))("PortalForever", ns)
 assert(loadfile(dir .. "/UI.lua"))("PortalForever", ns)
+assert(loadfile(dir .. "/../WordsUI.lua"))("PortalForever", ns)
 local Core = ns.Core
 handlers.frame._OnEvent(nil, "PLAYER_LOGIN")
 local db = Core.db()
 -- the Portal chat window has scenarios of its own; everywhere else our lines go to the main chat
 db.chatTab = false
+-- most scenarios walk the invites from the one-key button; the sections about invites by themselves switch them on
+db.autoInvite = false
+-- the scenarios look for the default texts; the other versions have one of their own
+db.varyText = false
 Core.openChatTab()
 db.enabled = true
 
@@ -702,16 +714,78 @@ end
 -- "You are already trading" with no trade window: the hung trade is cancelled and the log says so
 do
 	local cancelled = 0
+	Core.tradeOpen = nil -- (the trades above ended without the game's "closed")
 	CancelTrade = function() cancelled = cancelled + 1 end
 	clock = clock + 10
+	local from = #timers
 	handlers.frame._OnEvent(nil, "UI_ERROR_MESSAGE", 51, "You are already trading.")
 	handlers.frame._OnEvent(nil, "UI_ERROR_MESSAGE", 51, "You are already trading.") -- right after: not again
 	handlers.frame._OnEvent(nil, "UI_ERROR_MESSAGE", 52, "That player is already trading.")
 	handlers.frame._OnEvent(nil, "UI_ERROR_MESSAGE", 53, "Out of range.")
+	if cancelled ~= 0 then error("hung trade: a window may be on its way, wait a moment") end
+	for i = from + 1, #timers do timers[i]() end
 	local logged = 0
 	for _, l in ipairs(db.log) do if l:find("trade", 1, true) or l:find("Trade", 1, true) then logged = logged + 1 end end
 	print("  hung trade: cancelled=" .. cancelled .. " log lines=" .. logged)
 	if cancelled ~= 1 then error("hung trade: should be cancelled once") end
+	-- a request nobody answers is taken back after 5 seconds (Classic Era: 15), then the button offers it again
+	do
+		local open, unitFor, near, exists, after, visible = InitiateTrade, Core.unitFor, CheckInteractDistance, UnitExists, C_Timer.After, StaticPopup_Visible
+		local late, here, popup, asked = {}, true, false, 0
+		C_Timer.After = function(s, fn) late[#late + 1] = { clock + s, fn } end
+		local function pass(s)
+			for _ = 1, s do
+				clock = clock + 1
+				for i = #late, 1, -1 do if late[i][1] <= clock then table.remove(late, i)[2]() end end
+			end
+		end
+		local function is(ok, what) if not ok then error("trade ask: " .. what) end end
+		local function event(...) handlers.frame._OnEvent(nil, ...) end
+		local function new(name) late, cancelled, Core.tradeAsk, Core.tradeDropped, here, popup = {}, 0, nil, nil, true, false; clock = clock + 10; return { short = name, name = name, key = name:lower() } end
+		InitiateTrade, CheckInteractDistance, UnitExists = function() asked = asked + 1 end, function() return true end, function() return true end
+		StaticPopup_Visible = function(which) return which == "TRADE" and popup and "StaticPopup1" or nil end
+		Core.unitFor = function() return here and "party1" or nil end
+
+		local a, b = new("Giden"), { short = "Sonraki", name = "Sonraki", key = "sonraki" }
+		asked = 0
+		is(Core.openTrade(a) and a.tipTraded and Core.tradePending(), "noted")
+		pass(1); Core.openTrade(a); pass(1); Core.openTrade(a)
+		is(asked == 1 and cancelled == 0, "pressing again should leave the request with them")
+		here = false; is(not Core.tradePending() and cancelled == 0, "gone: the next customer's turn, nothing cancelled yet"); here = true
+		pass(4); is(cancelled == 1 and not Core.tradeAsk, "no answer: taken back"); pass(3); is(not a.tipTraded, "offered again")
+		a, b = new("Giden"), new("Sonraki")
+		Core.openTrade(a); pass(3); Core.openTrade(b); is(cancelled == 1 and Core.tradeAsk.e == b, "the next one takes its place")
+		event("TRADE_REQUEST_CANCEL"); event("TRADE_CLOSED"); is(Core.tradeAsk and Core.tradeAsk.e == b, "the old one's end is not the new one's")
+		pass(40); is(not a.tipTraded and not b.tipTraded, "both offered again")
+		b = new("Sonraki"); Core.openTrade(b); event("UI_ERROR_MESSAGE", 51, "You are already trading.")
+		is(cancelled == 0, "refused: their own trade may be on the way"); pass(2)
+		is(cancelled == 1 and b.tipTraded, "refused: cancelled, not offered at once"); pass(3); is(not b.tipTraded, "refused: offered again")
+		b = new("Sonraki"); Core.openTrade(b); pass(3); event("UI_ERROR_MESSAGE", 52, "You can't trade that item."); is(Core.tradeAsk, "another error is not about it")
+		event("TRADE_REQUEST_CANCEL"); pass(3); is(not b.tipTraded, "declined: once more")
+		Core.openTrade(b); pass(3); event("TRADE_REQUEST_CANCEL"); pass(20); is(b.tipTraded, "declined twice: left alone")
+		-- the customer opens a trade with us in the same moment: its window comes, and it is not cancelled
+		b = new("Sonraki"); Core.openTrade(b); event("UI_ERROR_MESSAGE", 51, "You are already trading."); event("TRADE_SHOW"); pass(10)
+		is(cancelled == 0, "their own trade, opened in the same moment, stays"); event("TRADE_CLOSED")
+		b = new("Sonraki"); Core.openTrade(b); event("UI_ERROR_MESSAGE", 51, "You are already trading."); event("TRADE_SHOW"); event("TRADE_CLOSED"); pass(2)
+		is(cancelled == 0, "nor when that one was closed again at once")
+		-- they went through the portal or left the group: taken back at once, not after the wait
+		b = new("Sonraki"); Core.openTrade(b); pass(1); Core.checkTrade(); is(cancelled == 0, "still here: it waits")
+		here = false; Core.checkTrade(); is(cancelled == 1 and not Core.tradeAsk, "gone: taken back at once")
+		b = new("Sonraki"); Core.openTrade(b); pass(1); b.through = true; Core.checkTrade(); is(cancelled == 1, "through the portal: taken back at once")
+		-- by hand: taken back too when nobody answers. Another player's question on our screen: never answered for us
+		new("x"); Core.noteTrade(); is(Core.tradePending(), "by hand: the key waits"); pass(30); is(cancelled == 1 and not Core.tradePending(), "by hand: taken back once")
+		b = new("Sonraki"); Core.openTrade(b); pass(3); popup = true; pass(20); event("UI_ERROR_MESSAGE", 51, "You are already trading.")
+		is(cancelled == 0 and Core.tradePending(), "another player's request should stay"); popup = false; pass(6)
+		-- the window open (their gold on its way), then out of the group: never closed
+		a = new("Comert"); Core.openTrade(a); event("TRADE_SHOW"); here = false; pass(30); Core.openTrade(b)
+		event("UI_ERROR_MESSAGE", 51, "You are already trading."); event("UI_ERROR_MESSAGE", 51, "You are already trading.")
+		is(cancelled == 0, "an open window should never be closed")
+		event("TRADE_CLOSED"); event("TRADE_CLOSED"); is(not Core.tradeOpen, "the window is closed")
+		new("x")
+		InitiateTrade, Core.unitFor, CheckInteractDistance, UnitExists, C_Timer.After, StaticPopup_Visible = open, unitFor, near, exists, after, visible
+		Core.clear()
+		print("  trade ask: taken back without an answer, offered again; by hand too; theirs and an open window left alone")
+	end
 	CancelTrade = nil
 end
 
@@ -877,6 +951,8 @@ do
 	local alertsNow = #alerts
 	Core.nextAction()
 	if #alerts ~= alertsNow then error("near: said once per customer") end
+	if db.noTipWhisper then error("no tip: the whisper should be off until it is switched on") end
+	db.noTipWhisper = true
 	map.party2 = THERE -- Giden went through the portal
 	handlers.tick()
 	local logFrom = #db.log
@@ -1093,7 +1169,7 @@ do
 	clock = clock + 9
 	f._OnUpdate(f, 0.2)
 	print("  portal timer: " .. tostring(first) .. " | " .. tostring(late) .. " | shown after 61 s: " .. tostring(f._shown))
-	if not (first and first:find("60") and first:find("Thunder Bluff")) then error("portal timer: should start at 60 s") end
+	if not (first and first:find("60") and f.destName == "Thunder Bluff") then error("portal timer: should start at 60 s") end
 	if not late:find("8") then error("portal timer: should count down") end
 	if f._shown then error("portal timer: should go once the portal is closed") end
 	Core.clear()
@@ -1220,10 +1296,10 @@ do
 	local ogOpen, tbOpen = Core.openPortal("OG"), Core.openPortal("TB")
 	local last = Core.openPortal()
 	print("  two portals: " .. ogText .. " | " .. tbText .. " | open: OG=" .. tostring(ogOpen) .. " TB=" .. tostring(tbOpen) .. " last=" .. tostring(last))
-	if not (og and og._shown and ogText:find("Orgrimmar", 1, true) and ogText:find("40", 1, true)) then
+	if not (og and og._shown and og.destName == "Orgrimmar" and ogText:find("40", 1, true)) then
 		error("two portals: the first portal's line should go on counting")
 	end
-	if not (tb and tb._shown and tbText:find("Thunder Bluff", 1, true) and tbText:find("60", 1, true)) then
+	if not (tb and tb._shown and tb.destName == "Thunder Bluff" and tbText:find("60", 1, true)) then
 		error("two portals: the second portal should get a line of its own")
 	end
 	if ogOpen ~= "OG" or tbOpen ~= "TB" or last ~= "TB" then error("two portals: both should be open, the last one cast first") end
@@ -1307,4 +1383,2110 @@ do
 	print("  start warning: Mana Buns only=" .. tostring(buns) .. " nothing known=" .. tostring(nothing))
 	if buns then error("start: a mage who knows Conjure Refreshment should not be warned") end
 	if not nothing then error("start: a mage who knows no portal and no Conjure Refreshment should be warned") end
+end
+
+-- the Portal window on the bar: it first opens right above the bar, as wide as it; dragged away it comes off; near
+-- the bar it is pulled in, above it or under the buttons; the bar's size and the countdown lines follow
+do
+	Core.clear()
+	db.enabled, db.chatTab = true, true
+	Core.openChatTab()
+	local win, bar = _G.PortalForeverChat, _G.PortalForeverBar
+	if not (win and win._shown) then error("magnet: the Portal window should be open") end
+	local function on() return win._pt and win._pt[2] == bar and win._pt[1] or "free" end
+	-- a small screen: the bar's bottom left corner at 600, 400
+	local cx, cy = 0, 0
+	local parentW, parentH, cursor, mouseDown = rawget(UIParent, "GetWidth"), rawget(UIParent, "GetHeight"), GetCursorPosition, IsMouseButtonDown
+	UIParent.GetWidth, UIParent.GetHeight = function() return 1600 end, function() return 900 end
+	GetCursorPosition = function() return cx, cy end
+	IsMouseButtonDown = function() return true end
+	bar.IsVisible = function() return true end
+	bar.GetLeft, bar.GetBottom = function() return 600 end, function() return 400 end
+	bar.GetTop = function(self) return 400 + self._h end
+	win.GetWidth, win.GetHeight = function(self) return self._w end, function(self) return self._h end
+	win.GetEffectiveScale = function() return 1 end
+	win.GetLeft = function(self)
+		if self._pt[2] == bar then return 600 + self._pt[4] end
+		return self._pt[4]
+	end
+	win.GetTop = function(self)
+		if self._pt[2] ~= bar then return self._pt[5] end
+		if self._pt[1] == "BOTTOMLEFT" then return bar:GetTop() + self._pt[5] + self._h end
+		return 400 + self._pt[5]
+	end
+	local pos, snap = db.ui.chat, db.ui.chatSnap
+	db.ui.chat, db.ui.chatSnap = nil, nil
+	ns.UI.placeChat()
+	if on() ~= "BOTTOMLEFT" or win._w ~= bar.panel._w or db.ui.chatSnap ~= "top" then
+		error("magnet: the window should first open above the bar, as wide as it")
+	end
+	local function drag(dx, dy) -- one drag by that much
+		win._OnDragStart(win)
+		cx, cy = cx + dx, cy + dy
+		win._OnUpdate(win, 0.1)
+		local during = on()
+		win._OnDragStop(win)
+		return during
+	end
+	local small = drag(0, 15)
+	local away = drag(30, 200)
+	local freeSaved, freeSnap = db.ui.chat, db.ui.chatSnap
+	local back = drag(10, -190)
+	local h = win._h
+	local under = drag(0, -(h + bar._h + 20))
+	local bottomSnap = db.ui.chatSnap
+	ns.UI.setBarSize("small")
+	local smallW, smallPanel = win._w, bar.panel._w
+	ns.UI.setBarSize("large")
+	local far = drag(700, 0)
+	print("  magnet: 15 px=" .. small .. " away=" .. away .. " back=" .. back .. " under=" .. under .. " small bar=" .. tostring(smallW)
+		.. " beside=" .. far .. " snap=" .. tostring(db.ui.chatSnap))
+	if small ~= "BOTTOMLEFT" then error("magnet: a small move should not take it off the bar") end
+	if away ~= "free" or not freeSaved or freeSnap ~= false then error("magnet: dragged away it should come off and keep its place") end
+	if back ~= "BOTTOMLEFT" then error("magnet: near the bar's top it should be pulled in above it") end
+	if under ~= "TOPLEFT" or bottomSnap ~= "bottom" then error("magnet: under the buttons it should be pulled in there") end
+	if smallW ~= smallPanel then error("magnet: it should take the bar's width when the bar's size changes") end
+	if far ~= "free" then error("magnet: beside the bar it should stay free") end
+	-- above the bar the countdown of an open portal goes over the window, not behind it
+	db.ui.chatSnap = "top"
+	ns.UI.placeChat()
+	ns.UI.showPortalTimer("UC", 60)
+	local timer = _G.PortalForeverPortalTimer
+	local over = timer._pt[2] == win
+	ns.UI.showChatWindow(false)
+	local onBar = timer._pt[2] == bar
+	ns.UI.showChatWindow(true)
+	if not (over and onBar) then error("magnet: the countdown should sit over the window, or on the bar without it") end
+	clock = clock + 61
+	timer._OnUpdate(timer, 0.2)
+	-- no room above (the bar at the top of the screen): under the buttons
+	bar.GetBottom = function(self) return 890 - self._h end
+	bar.GetTop = function() return 890 end
+	ns.UI.placeChat()
+	if on() ~= "TOPLEFT" then error("magnet: with no room above the bar it should go under it") end
+	for _, k in ipairs({ "IsVisible", "GetLeft", "GetBottom", "GetTop" }) do bar[k] = nil end
+	for _, k in ipairs({ "GetWidth", "GetHeight", "GetEffectiveScale", "GetLeft", "GetTop" }) do win[k] = nil end
+	UIParent.GetWidth, UIParent.GetHeight, GetCursorPosition, IsMouseButtonDown = parentW, parentH, cursor, mouseDown
+	db.ui.chat, db.ui.chatSnap = pos, snap
+	Core.clear()
+end
+
+-- Who went through the portal: seen in its city, they are asked about at once when they did not tip (before, only once
+-- they left the group) and their removal is due 10 seconds later, also with something else still on their row. Seen
+-- too: who named another city, who joined after the cast with no row. Gold counts from players outside the group.
+do
+	clock = clock + 900
+	Core.clear()
+	for _, f in ipairs(timers) do pcall(f) end
+	local names, exists, dist, maps, seen, money = UnitName, UnitExists, CheckInteractDistance, C_Map.GetBestMapForUnit, UnitIsVisible, GetMoney
+	local tipFirst, kick, ask, delay, popup, hide = db.tipFirst, db.autoKick, db.blacklistAsk, db.kickDelay, StaticPopup_Show, StaticPopup_Hide
+	db.enabled, db.tipFirst, db.autoKick, db.blacklistAsk, db.kickDelay, db.blacklist = true, false, true, true, 45, {}
+	local asked, hidden = {}, 0
+	StaticPopup_Show = function(_, who) asked[#asked + 1] = who end
+	StaticPopup_Hide = function() hidden = hidden + 1 end
+	local HERE, OG = 1458, ns.DEST.OG.map
+	local party = { party1 = "Tipsiz", party2 = "Tipli", party3 = "Baska" }
+	local map, npc, cash, mine = { party1 = HERE, party2 = HERE, party3 = HERE }, nil, 10000, HERE
+	UnitName = function(u) if u == "player" then return "Mage" end if u == "NPC" then return npc end return party[u] end
+	UnitExists = function(u) return party[u] ~= nil end
+	C_Map.GetBestMapForUnit = function(u) if u == "player" then return mine end return map[u] end
+	CheckInteractDistance = function(u) return map[u] == mine end
+	UnitIsVisible = function(u) return map[u] == mine end
+	GetMoney = function() return cash end
+	local function event(...) handlers.frame._OnEvent(nil, ...) end
+	local function settle() for _, f in ipairs(timers) do pcall(f) end end
+	local function trade(name, gold)
+		npc = name
+		event("TRADE_SHOW")
+		cash = cash + gold
+		event("UI_INFO_MESSAGE", 0, "Trade complete.")
+	end
+	for name, city in pairs({ Tipsiz = "og", Tipli = "og", Baska = "tb" }) do
+		Core.handleRequest(name, P.parse("wtb port to " .. city, false, Core.knownDests(), Core.currentCity()), "Trade", false)
+	end
+	Core.onRoster()
+	local a, b, c = Core.findByName("Tipsiz"), Core.findByName("Tipli"), Core.findByName("Baska")
+	trade("Tipli", 5000); settle()
+	event("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417) -- Portal: Orgrimmar
+	handlers.tick()
+	a.water = true -- still owed water
+	local before = #asked
+	map.party1, map.party2, map.party3 = OG, OG, OG
+	clock = clock + 3
+	handlers.tick()
+	print("  through: asked about " .. table.concat(asked, ",") .. " | other city: ported=" .. tostring(c.ported) .. " dest=" .. tostring(c.dest)
+		.. " | removal in " .. tostring(a.kickAt and a.kickAt - clock) .. "/" .. tostring(b.kickAt and b.kickAt - clock) .. " s")
+	local who = {}
+	for _, n in ipairs(asked) do who[n] = (who[n] or 0) + 1 end
+	if before ~= 0 or who.Tipsiz ~= 1 then error("through: who did not tip should be asked about once they are in the portal's city") end
+	if who.Tipli then error("through: who tipped should not be asked about") end
+	if not c.ported or c.dest ~= "OG" or who.Baska ~= 1 then error("through: who took another city's portal should be seen too") end
+	if a.kickAt ~= clock + 10 or b.kickAt ~= clock + 10 then error("through: the removal should be due 10 s after") end
+	clock = clock + 9; handlers.tick()
+	local early = #Core.kickDueList()
+	clock = clock + 1; handlers.tick()
+	local due = #Core.kickDueList()
+	print("  through: due after 9 s=" .. early .. " after 10 s=" .. due)
+	if early ~= 0 or due ~= 3 then error("through: all three should be due after 10 s, not before") end
+	local count = #asked
+	party = {}
+	Core.onRoster()
+	if #asked ~= count then error("through: nobody should be asked about twice") end
+	-- they pay after they left the group: the question about them goes, and a blacklisting too
+	Core.addBlacklist("baska", "Baska")
+	hidden = 0
+	trade("Tipsiz", 0); settle()
+	trade("Baska", 3000); settle()
+	print("  paid after leaving: blacklisted=" .. tostring(Core.isBlacklisted("baska")) .. " last tip=" .. tostring(Core.tipLog()[1].name) .. " " .. Core.tipLog()[1].copper)
+	if Core.isBlacklisted("baska") or Core.tipLog()[1].name ~= "Baska" then error("paid after leaving: the tip should count and clear them") end
+	Core.clear()
+
+	-- joined after the cast, no whisper between us; then takes the portal
+	clock = clock + 600
+	event("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417)
+	party, map = { party1 = "Sonradan" }, { party1 = HERE }
+	clock = clock + 7
+	Core.onRoster(); handlers.tick()
+	local late = Core.findByName("Sonradan")
+	count = #asked
+	mine, map.party1 = OG, OG -- we go through it as well
+	handlers.tick()
+	print("  joined after the cast: row=" .. tostring(late ~= nil) .. " through=" .. tostring(late and late.through) .. " asked=" .. tostring(asked[#asked]))
+	if not (late and late.through) or #asked ~= count + 1 or asked[#asked] ~= "Sonradan" then error("joined after the cast: should be tracked like any customer") end
+	trade("Sonradan", 2000); settle()
+	if hidden ~= 1 then error("paid after the question: the question on screen should go") end
+	mine = HERE
+	-- a row taken off by hand is not made again while the portal stands
+	party, map = { party1 = "Silinen" }, { party1 = HERE }
+	Core.onRoster(); handlers.tick()
+	Core.remove(Core.findByName("Silinen"))
+	handlers.tick()
+	if Core.findByName("Silinen") then error("removed by hand: the open portal should not bring the row back") end
+	party = {}
+	Core.onRoster()
+	Core.clear()
+
+	-- tipped and gone within the second it takes to count the gold
+	party, map = { party1 = "Hizli", party2 = "Cimri" }, { party1 = HERE, party2 = HERE }
+	Core.handleRequest("Hizli", P.parse("wtb port to og", false, Core.knownDests(), Core.currentCity()), "Trade", false)
+	Core.handleRequest("Cimri", P.parse("wtb port to og", false, Core.knownDests(), Core.currentCity()), "Trade", false)
+	Core.onRoster()
+	event("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417)
+	settle()
+	count = #asked
+	trade("Hizli", 4000)
+	party.party1 = nil
+	Core.onRoster()
+	settle()
+	local fast = #asked - count
+	trade("Cimri", 0) -- an empty trade, and gone
+	party.party2 = nil
+	Core.onRoster()
+	local waiting = #asked - count
+	settle()
+	print("  gone while the trade is counted: asked=" .. fast .. " | an empty trade: before=" .. waiting .. " after=" .. (#asked - count))
+	if fast ~= 0 then error("gone while the trade is counted: their tip should count first") end
+	if waiting ~= 0 or asked[#asked] ~= "Cimri" or #asked ~= count + 1 then error("an empty trade: asked once the trade is settled") end
+	Core.clear()
+
+	-- paid first under the first name alone, then whispers with the surname
+	trade("Uzunad", 6000); settle()
+	Core.handleRequest("Uzunad Soyad", P.parse("wtb port to og", false, Core.knownDests(), Core.currentCity()), "Trade", false)
+	local full = Core.findByName("Uzunad Soyad")
+	if not full or full.tip ~= 6000 then error("paid ahead: the first name alone should match the full name") end
+	Core.clear()
+
+	-- Nobody went through a portal to the city they stood in with us: we took our own portal to Orgrimmar, and serve there
+	party, map = {}, {}
+	Core.onRoster(); Core.clear()
+	clock = clock + 900
+	mine = HERE
+	local realZone, mapInfo = GetRealZoneText, C_Map.GetMapInfo
+	C_Map.GetMapInfo = function(id) return { name = id == OG and "Orgrimmar" or "Undercity" } end
+	event("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417)
+	mine = OG
+	GetRealZoneText = function() return "Orgrimmar" end
+	party, map = { party1 = "Oradaki" }, { party1 = OG }
+	local said = #sent
+	Core.handleRequest("Oradaki", P.parse("wtb port to uc", false, Core.knownDests(), "OG"), "Trade", false)
+	Core.onRoster(); handlers.tick()
+	event("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11418)
+	count = #asked
+	clock = clock + 3; handlers.tick(); settle()
+	local there = Core.findByName("Oradaki")
+	for i = said + 1, #sent do
+		if sent[i]:find("Portal to Orgrimmar", 1, true) then error("through: no portal to the city they are in: " .. sent[i]) end
+	end
+	print("  same city: through=" .. tostring(there.through) .. " dest=" .. tostring(there.dest) .. " asked=" .. (#asked - count))
+	if there.through or there.dest ~= "UC" or #asked ~= count then error("through: who waits in the city we came to did not go through") end
+	map.party1 = HERE; clock = clock + 3; handlers.tick()
+	if not there.through or #asked ~= count + 1 then error("through: their own portal should still be seen") end
+	-- the same customer asks for a second city: a new trip, asked about again
+	Core.handleRequest("Oradaki", P.parse("port to tb pls", true, Core.knownDests(), "OG"), "Whisper", true)
+	if there.through or there.reported or there.ported then error("through: a second city is a new trip") end
+	GetRealZoneText, C_Map.GetMapInfo = realZone, mapInfo
+	mine = HERE
+	party = {}
+	Core.onRoster(); Core.clear()
+
+	-- Clear while the portal stands: the rows stay off
+	clock = clock + 900
+	party, map = { party1 = "Temiz" }, { party1 = HERE }
+	Core.handleRequest("Temiz", P.parse("wtb port to og", false, Core.knownDests(), Core.currentCity()), "Trade", false)
+	Core.onRoster()
+	trade("Temiz", 5000); settle()
+	event("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417)
+	Core.clear(); handlers.tick()
+	if #Core.queue ~= 0 then error("clear: the open portal should not bring the rows back") end
+	party = {}
+	Core.onRoster()
+
+	-- In a customer's own group (we do not lead it): tipped and gone through, we leave it by ourselves after 5 seconds
+	do
+		local leader, api, party0, inst = UnitIsGroupLeader, LeaveParty, C_PartyInfo, IsInInstance
+		local left, lead, inGroup = 0, false, IsInGroup
+		IsInGroup = function() return next(party) ~= nil end
+		UnitIsGroupLeader = function() return lead end
+		C_PartyInfo = setmetatable({ LeaveParty = function() left = left + 1; party = {}; Core.onRoster() end }, { __index = party0 })
+		-- who: the group. Evsahibi invited us and asks for Orgrimmar. Returns how often we left after 4 s, and after 12 s
+		local function theirs(o)
+			party = {}; Core.onRoster(); Core.clear(); settle()
+			clock = clock + 900; left = 0
+			mine, map = HERE, { party1 = HERE, party2 = HERE }
+			party = { party1 = "Evsahibi", party2 = o.friend }
+			Core.handleRequest("Evsahibi", P.parse("wtb port to og", false, Core.knownDests(), Core.currentCity()), "Whisper", false)
+			if o.friend and o.wants then Core.handleRequest(o.friend, P.parse(o.wants, false, Core.knownDests(), Core.currentCity()), "Whisper", false) end
+			Core.onRoster()
+			if not o.unpaid then trade("Evsahibi", 5000) end
+			settle()
+			event("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417); handlers.tick()
+			for _ = 1, 8 do clock = clock + 1; handlers.tick() end
+			if left ~= 0 then error("their group: left before they went through") end
+			if not o.stays then map.party1 = OG end
+			for _ = 1, 5 do handlers.tick(); clock = clock + 1 end
+			local early = left
+			for _ = 1, 8 do handlers.tick(); clock = clock + 1 end
+			return early, left
+		end
+		local early, all = theirs({})
+		print("  their group, tipped and through: left after 4 s=" .. early .. " after 12 s=" .. all)
+		if early ~= 0 or all ~= 1 then error("their group: left once, 5 seconds after") end
+		if #Core.queue ~= 0 then error("their group: the row goes with the group") end
+		local function stays(what, o)
+			local _, n = theirs(o)
+			if n ~= 0 or Core.leftTheirs then error("their group: we should stay: " .. what) end
+		end
+		stays("no tip", { unpaid = true })
+		stays("tipped, still next to us", { stays = true })
+		stays("a friend waits for another city", { friend = "Arkadas", wants = "wtb port to tb" })
+		stays("a friend next to us while the portal stands", { friend = "Arkadas" })
+		for _ = 1, 60 do clock = clock + 1; handlers.tick() end
+		if left ~= 1 then error("their group: the portal closed, the friend did not take it: " .. left) end
+		lead = true; stays("our own group", {}); lead = false
+		db.autoKick = false; stays("Kick who is served is off", {}); db.autoKick = true
+		IsInInstance = function() return true, "party" end; stays("in a dungeon", {}); IsInInstance = inst
+		local raid = IsInRaid; IsInRaid = function() return true end; stays("a raid", {}); IsInRaid = raid
+		-- the game does not let us go: tried once in that group, not every few seconds
+		C_PartyInfo.LeaveParty = function() left = left + 1 end
+		local _, tries = theirs({})
+		for _ = 1, 30 do clock = clock + 1; handlers.tick() end
+		if tries ~= 1 or left ~= 1 then error("their group: one try per group: " .. left) end
+		party = {}; Core.onRoster(); Core.clear(); settle()
+		UnitIsGroupLeader, LeaveParty, C_PartyInfo, IsInInstance, IsInGroup = leader, api, party0, inst, inGroup
+		mine, map = HERE, {}
+	end
+
+	-- a raid of our own making has customers, any other raid we lead has none
+	clock = clock + 900
+	local raid, autoRaid, raidUnits = IsInRaid, db.autoRaid, GetNumGroupMembers
+	db.autoRaid = true
+	IsInRaid = function() return true end
+	party, map = { raid1 = "Akinci", party1 = "Akinci" }, { raid1 = HERE, party1 = HERE }
+	Core.onRoster()
+	event("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11417); handlers.tick()
+	local strangers = #Core.queue
+	Core.ourRaid = true
+	handlers.tick()
+	print("  raid: not ours=" .. strangers .. " ours=" .. #Core.queue)
+	if strangers ~= 0 then error("raid: the members of a raid we only lead are no customers") end
+	if #Core.queue ~= 1 then error("raid: the raid made for customers should count") end
+	IsInRaid, db.autoRaid = raid, autoRaid
+	party = {}
+	Core.onRoster(); Core.clear()
+	Core.ourRaid = nil
+
+	-- they pay, and come off the blacklist under the name it has; another realm's player of that name does not
+	Core.addBlacklist("cifte-birinci", "Cifte-Birinci"); Core.addBlacklist("cifte-ikinci", "Cifte-Ikinci")
+	trade("Cifte-Birinci", 1000); settle()
+	if Core.isBlacklisted("cifte-birinci") or not Core.isBlacklisted("cifte-ikinci") then error("blacklist: the one who paid comes off, the other realm's stays") end
+	db.blacklist = {}
+
+	-- the service is off: gold from a player outside the group counts while a portal of ours stands (or just did)
+	db.enabled = false
+	local log = #Core.tipLog()
+	trade("Yabanci", 2500); settle()
+	local near = Core.tipLog()[1].name
+	clock = clock + 1000
+	trade("Arkadas", 90000); settle()
+	print("  service off: after a portal=" .. tostring(near) .. " | long after=" .. tostring(Core.tipLog()[1].name))
+	if near ~= "Yabanci" or Core.tipLog()[1].name ~= "Yabanci" then error("service off: a tip right after a portal counts, other gold does not") end
+	UnitName, UnitExists, CheckInteractDistance, C_Map.GetBestMapForUnit, UnitIsVisible, GetMoney = names, exists, dist, maps, seen, money
+	db.enabled, db.tipFirst, db.autoKick, db.blacklistAsk, db.kickDelay, db.blacklist = true, tipFirst, kick, ask, delay, {}
+	StaticPopup_Show, StaticPopup_Hide = popup, hide
+	Core.clear()
+end
+
+-- An open portal counts down under its own icon on the bar; the Portal window under the buttons makes room for it.
+-- With the icon off the screen it is a line over the bar.
+do
+	clock = math.floor(clock) + 900 -- (halves: exact in any clock)
+	Core.clear()
+	local bar = _G.PortalForeverBar
+	local og
+	for _, b in ipairs(bar.rowButtons) do if b.slot.code == "OG" then og = b end end
+	if not og then error("countdown: the bar should have an Orgrimmar button") end
+	local visible, snap, tab = true, db.ui.chatSnap, db.chatTab
+	bar.IsVisible, og.IsVisible = function() return visible end, function() return visible end
+	db.chatTab = true
+	Core.openChatTab()
+	local win = _G.PortalForeverChat
+	db.ui.chatSnap = "bottom"
+	for i = 1, 9 do -- the closed portals of the scenarios before
+		local t = _G["PortalForeverPortalTimer" .. (i == 1 and "" or i)]
+		if t and t._shown then t._OnUpdate(t, 0.2) end
+	end
+	ns.UI.placeChat()
+	local gap = win._pt[5]
+	ns.UI.showPortalTimer("OG", 60)
+	local f
+	for i = 1, 9 do
+		local t = _G["PortalForeverPortalTimer" .. (i == 1 and "" or i)]
+		if t and t._shown and t.code == "OG" then f = t end
+	end
+	local first, under, room = f.text._text, f._pt[2] == og and f._pt[1] == "TOP", win._pt[5]
+	clock = clock + 51.5
+	f._OnUpdate(f, 0.2)
+	local last = f.text._text
+	visible = false
+	f._OnUpdate(f, 0.2)
+	local line, off = f.text._text, f._pt[2] ~= og and f.box._shown
+	visible = true
+	f._OnUpdate(f, 0.2)
+	local again = f._pt[2] == og
+	clock = clock + 9
+	f._OnUpdate(f, 0.2)
+	print("  countdown under the icon: " .. first .. " | " .. last .. " | bar hidden: " .. line .. " | window under the buttons: " .. gap .. " -> " .. room .. " -> " .. win._pt[5])
+	if not under or first ~= "60s" or last ~= "8.5s" then error("countdown: it should count under the portal's icon") end
+	if not (off and line == "8.5s" and again and not f.box._shown) then error("countdown: without the icon on screen it should bring its own: " .. line) end
+	if room >= gap or win._pt[5] ~= gap then error("countdown: the Portal window under the buttons should make room while it counts") end
+	bar.IsVisible, og.IsVisible = nil, nil
+	db.ui.chatSnap, db.chatTab = snap, tab
+	Core.clear()
+end
+
+-- The countdown behaves as the bar does: on its layer (under the windows; in front once the bar is clicked), next to the
+-- small bar with an icon of its own, in the bar's size, and nowhere past the edge of the screen
+do
+	clock = clock + 900
+	Core.clear()
+	local bar = _G.PortalForeverBar
+	local function timerOf(i) return _G["PortalForeverPortalTimer" .. (i == 1 and "" or i)] end
+	for i = 1, 9 do if timerOf(i) and timerOf(i)._shown then timerOf(i)._OnUpdate(timerOf(i), 0.2) end end
+	local tab, snap, shapes, foci, mini, full = db.chatTab, db.ui.chatSnap, db.ui.barMini, GetMouseFoci, bar.isMini, bar.full._shown
+	local pw, ph = rawget(UIParent, "GetWidth"), rawget(UIParent, "GetHeight")
+	UIParent.GetWidth, UIParent.GetHeight = function() return 1600 end, function() return 900 end
+	local x, y, visible = 600, 400, true
+	bar.IsVisible = function() return visible end
+	bar.GetLeft, bar.GetBottom = function() return x end, function() return y end
+	bar.GetTop = function(self) return y + self._h end
+	for _, b in ipairs(bar.rowButtons) do b.IsVisible = function() return visible and not bar.isMini end end
+	local win = _G.PortalForeverChat
+	if win then win:Hide() end
+	db.ui.chatSnap = false
+	-- left, right, top and bottom of a countdown on the screen, from its one anchor
+	local rects
+	local function rect(f)
+		local p = f._pt
+		local point, to, rel, dx, dy = p[1], p[2], p[3], p[4], p[5]
+		local l, r, b, t
+		if to == bar then l, r, b, t = x, x + bar._w, y, y + bar._h
+		elseif to == UIParent then l, r, b, t = 0, 1600, 0, 900
+		elseif to == win then l, r, b, t = x, x + win._w, y + bar._h + 6, y + bar._h + 6 + win._h
+		else -- a button of the bar, placed from the bar's top left corner
+			l, t = x + to._pt[4], y + bar._h + to._pt[5]
+			r, b = l + to._w, t - to._h
+		end
+		local ax = rel:find("LEFT") and l or rel:find("RIGHT") and r or (l + r) / 2
+		local ay = rel:find("TOP") and t or rel:find("BOTTOM") and b or (t + b) / 2
+		ax, ay = ax + dx, ay + dy
+		local left = point:find("LEFT") and ax or point:find("RIGHT") and ax - f._w or ax - f._w / 2
+		local top = point:find("TOP") and ay or point:find("BOTTOM") and ay + f._h or ay + f._h / 2
+		return left, left + f._w, top, top - f._h
+	end
+	local function running()
+		local out = {}
+		for i = 1, 9 do local f = timerOf(i); if f and f._shown then out[#out + 1] = f end end
+		return out
+	end
+	local function tick() clock = clock + 0.1; for _, f in ipairs(running()) do f._OnUpdate(f, 0.2) end end
+	-- every countdown on the screen, none over another one, the small bar's icon or the Portal window
+	local function check(what)
+		tick()
+		local list = running()
+		rects = {}
+		for i, f in ipairs(list) do
+			local l, r, t, b = rect(f)
+			if l < 0 or r > 1600 or b < 0 or t > 900 then
+				error(string.format("countdown layout: %s: off the screen (%d %d %d %d)", what, l, r, t, b))
+			end
+			if not f.under then
+				for _, o in ipairs(rects) do
+					if l < o[2] and r > o[1] and b < o[3] and t > o[4] then error("countdown layout: " .. what .. ": two of them overlap") end
+				end
+				if bar.isMini and visible and l < x + bar._w - 13 and r > x + 13 and b < y + bar._h - 13 and t > y + 13 then
+					error("countdown layout: " .. what .. ": over the small bar's icon")
+				end
+				if bar.isMini and visible and (t > y + bar._h + 6 or b < y - 6) then
+					error("countdown layout: " .. what .. ": it would reach the Portal window on the bar")
+				end
+			end
+			rects[#rects + 1] = { l, r, t, b }
+		end
+		return list[1]
+	end
+	local function strata() for _, f in ipairs(running()) do if f._strata ~= bar._strata then return "not the bar's" end end return running()[1]._strata end
+
+	-- the small bar: an icon of its own and the short time, no city name
+	db.enabled, db.ui.barMini = true, true
+	ns.UI.applyShape(true)
+	if not bar.isMini then error("countdown layout: the bar should be small") end
+	ns.UI.showPortalTimer("OG", 60)
+	local f = check("small bar")
+	local text = f.text._text
+	if not f.box._shown or f.under or not text:find("^%d+s$") then error("countdown layout: next to the small bar it is an icon and the seconds: " .. tostring(text)) end
+	if f._pt[1] ~= "LEFT" or f._pt[2] ~= bar then error("countdown layout: it should be on the right of the small bar") end
+	x = 0; check("small bar at the left edge")
+	if f._pt[1] ~= "LEFT" then error("countdown layout: at the left edge it stays on the right of the bar") end
+	x = 1600 - bar._w; check("small bar dragged to the right edge")
+	if f._pt[1] ~= "RIGHT" then error("countdown layout: with no room on the right it should go to the left of the bar") end
+	-- the top and the bottom edge, and more portals than fit beside it in one column
+	for i, code in ipairs({ "UC", "TB", "SW", "IF" }) do
+		ns.UI.showPortalTimer(code, 60)
+		for _, at in ipairs({ { 0, 0 }, { 0, 900 - bar._h }, { 1600 - bar._w, 0 }, { 1600 - bar._w, 900 - bar._h }, { 700, 400 } }) do
+			x, y = at[1], at[2]
+			check((i + 1) .. " portals, small bar at " .. x .. "," .. y)
+		end
+	end
+	-- the bar's sizes
+	local sizes = {}
+	for _, size in ipairs({ "large", "medium", "small" }) do
+		ns.UI.setBarSize(size)
+		x, y = 1600 - bar._w, 0; check(size .. " size")
+		sizes[#sizes + 1] = f._h .. "/" .. f.box._w
+	end
+	ns.UI.setBarSize("large")
+	if sizes[1] == sizes[2] or sizes[2] == sizes[3] then error("countdown layout: it should take the bar's size: " .. table.concat(sizes, " ")) end
+	-- the last ten seconds
+	x, y = 600, 400
+	clock = clock + 51; tick()
+	local last = f.text._text
+	if not last:find("^%d%.%ds$") then error("countdown layout: the last ten seconds in tenths: " .. last) end
+	clock = clock + 20; tick()
+	if #running() ~= 0 then error("countdown layout: closed portals should go") end
+
+	-- the whole bar: under the icon; with no room there, over the bar
+	db.ui.barMini = nil
+	ns.UI.applyShape(true)
+	ns.UI.showPortalTimer("OG", 60); ns.UI.showPortalTimer("TB", 60)
+	f = check("whole bar")
+	if not f.under or f.box._shown then error("countdown layout: on the whole bar it counts under the icon") end
+	y = 0; check("whole bar at the bottom edge")
+	if f.under or f._pt[1] ~= "BOTTOM" or f._pt[2] ~= bar then error("countdown layout: with no room under the buttons it should go over the bar") end
+	y = 900 - bar._h; check("whole bar at the top edge")
+	if not f.under then error("countdown layout: at the top edge it counts under the icon") end
+
+	-- layers: the bar's, also after a click on the bar, on a countdown, and elsewhere
+	x, y = 600, 400; tick()
+	local low = strata()
+	local under = nil
+	GetMouseFoci = function() return { under } end
+	local function click(on) under = on; bar.clicks._OnEvent(bar.clicks, "GLOBAL_MOUSE_DOWN"); return strata() end
+	local onBar, away, onTimer, again = click(bar), click(UIParent), click(f), click(UIParent)
+	visible = false; tick()
+	local hidden = running()[1]._strata
+	check("bar hidden")
+	visible = true; tick()
+	print("  countdown layout: " .. text .. " ... " .. last .. " | sizes " .. table.concat(sizes, " ") .. " | layers " .. table.concat({ low, onBar, away, onTimer, again, hidden }, " "))
+	if low ~= "LOW" or onBar ~= "HIGH" or away ~= "LOW" or onTimer ~= "HIGH" or again ~= "LOW" or hidden ~= "LOW" then
+		error("countdown layout: it should be on the bar's layer")
+	end
+	clock = clock + 70; tick()
+	for _, b in ipairs(bar.rowButtons) do b.IsVisible = nil end
+	for _, k in ipairs({ "IsVisible", "GetLeft", "GetBottom", "GetTop" }) do bar[k] = nil end
+	UIParent.GetWidth, UIParent.GetHeight, GetMouseFoci = pw, ph, foci
+	db.chatTab, db.ui.chatSnap, db.ui.barMini = tab, snap, shapes
+	ns.UI.applyShape(true)
+	Core.clear()
+end
+
+-- In combat the Portal window and the countdowns hide with the bar; customers' whispers are in the game's chat then
+do
+	local holder, tab, combat, hide, keep = _G.PortalForeverCombatHolder, db.chatTab, InCombatLockdown, db.hideInCombat, db.chatKeep
+	db.chatTab, db.enabled, db.hideInCombat, db.chatKeep = true, true, true, false
+	Core.openChatTab()
+	if _G.PortalForeverChat._parent ~= holder or _G.PortalForeverPortalTimer._parent ~= holder then
+		error("combat hide: the Portal window and the countdowns should sit in the holder")
+	end
+	local line = 7700
+	local function hidden()
+		line = line + 1
+		return chatFilters.CHAT_MSG_WHISPER({}, "CHAT_MSG_WHISPER", "wtb port to tb", "Savasta", nil, nil, nil, nil, nil, nil, nil, nil, line) and true or false
+	end
+	local calm = hidden()
+	InCombatLockdown = function() return true end
+	local fight = hidden()
+	db.hideInCombat = false
+	local shown = hidden()
+	InCombatLockdown = combat
+	print("  whisper kept out of the game's chat: calm=" .. tostring(calm) .. " combat=" .. tostring(fight) .. " combat with hiding off=" .. tostring(shown))
+	if not calm or fight or not shown then error("combat hide: a whisper should be in the game's chat while the Portal window is hidden") end
+	db.chatTab, db.hideInCombat, db.chatKeep = tab, hide, keep
+	Core.openChatTab()
+	Core.clear()
+end
+
+-- No invite after invite: who declined, or says they are in another city, is not invited by itself again (reported on
+-- CurseForge: one player got three invites in a row, writing each time where they were, and took the mage for a bot).
+-- Every way to InviteUnit is walked here: the check is inside Core's one invite function.
+do
+	local event = function(...) handlers.frame._OnEvent(nil, ...) end
+	local saved = { party = C_PartyInfo, invite = InviteUnit, group = IsInGroup, exists = UnitExists, name = UnitName, map = C_Map.GetBestMapForUnit,
+		zone = GetRealZoneText, auto = db.autoInvite, enabled = db.enabled, remote = db.remoteOn, leader = UnitIsGroupLeader, members = GetNumGroupMembers,
+		time = time, whisper = db.autoWhisper, near = CheckInteractDistance, visible = UnitIsVisible, frame = handlers.frame, tick = handlers.tick }
+	local invites, grouped, members = {}, false, {}
+	C_PartyInfo = nil
+	InviteUnit = function(n) invites[#invites + 1] = n end
+	IsInGroup = function() return grouped end
+	GetNumGroupMembers = function() return grouped and #members + 1 or 0 end
+	local function member(u) return members[tonumber(tostring(u):match("^party(%d)$") or 0)] end
+	UnitExists = function(u) return member(u) ~= nil end
+	UnitName = function(u) if u == "player" then return "Mage" end return member(u) end
+	UnitIsGroupLeader = function() return true end
+	C_Map.GetBestMapForUnit = function() return nil end
+	GetRealZoneText = function() return "Undercity" end
+	time = function() return 5000000 + math.floor(clock) end
+	db.autoInvite, db.enabled, db.autoWhisper = true, true, true
+	db.declineWait = 30 -- the rules of a held player are walked with the longest wait first; the default one: 17
+	if Core.currentCity() ~= "UC" then error("invites: the scenario should stand in Undercity") end
+	-- every timer due: the invite whisper (1.5 s) and the whisper queue
+	local function settle()
+		for _ = 1, 40 do
+			local due = {}
+			while #timers > 0 do due[#due + 1] = table.remove(timers, 1) end
+			if #due == 0 then return end
+			for _, f in ipairs(due) do f() end
+		end
+	end
+	local function reset()
+		grouped, members = false, {}
+		Core.clear(); settle()
+		clock = clock + 4000
+		invites = {}
+		for i = #sent, 1, -1 do sent[i] = nil end
+	end
+	local function trade(text, who) event("CHAT_MSG_CHANNEL", text, who, nil, "2. Trade - City", nil, nil, 2, nil, "Trade - City") end
+	local function whisper(text, who) event("CHAT_MSG_WHISPER", text, who) end
+	local function decline(who) event("CHAT_MSG_SYSTEM", who .. " declines your group invitation.") end
+	local function joins(...) grouped, members = true, { ... }; Core.onRoster() end
+	local function groupEnds() grouped, members = false, {}; Core.onRoster() end
+	local function wait(seconds) for _ = 1, seconds / 5 do clock = clock + 5; handlers.tick() end end
+	local function whispers(who)
+		local n = 0
+		for _, s in ipairs(sent) do if s:find("WHISPER " .. who .. ":", 1, true) then n = n + 1 end end
+		return n
+	end
+	local function logged(text)
+		for i = #db.log, math.max(1, #db.log - 12), -1 do if db.log[i]:find(text, 1, true) then return true end end
+		return false
+	end
+	-- n invites so far, and not one whisper more than invites (the invite whisper goes with an invite only)
+	local function expect(n, what)
+		settle()
+		local w = 0
+		for _, s in ipairs(sent) do if s:find("^WHISPER") then w = w + 1 end end
+		print("  invites: " .. #invites .. " of " .. n .. ", whispers: " .. w .. ": " .. what)
+		if #invites ~= n then error("invites: " .. what .. ": " .. #invites .. " instead of " .. n) end
+		if w > n then error("invites: " .. what .. ": a whisper went out with no invite: " .. tostring(sent[#sent])) end
+	end
+	local function row(who, held, what)
+		local e = Core.findByName(who)
+		local why = e and Core.held(e)
+		if not e or why ~= held then error("invites: " .. what .. ": the row should stay, held: " .. tostring(held) .. ", is " .. tostring(why)) end
+		return e
+	end
+	-- what the first row of the queue says (the rows are a local of UI.lua)
+	local function label()
+		local main = _G.PortalForeverMain
+		main:Show(); main.pages[1]._shown = true
+		local seen = {}
+		local function find(fn, depth)
+			if seen[fn] or depth > 4 then return nil end
+			seen[fn] = true
+			for i = 1, 255 do
+				local name, v = debug.getupvalue(fn, i)
+				if not name then return nil end
+				if name == "rows" and type(v) == "table" and type(v[1]) == "table" and rawget(v[1], "inv") then return v end
+				local r = type(v) == "function" and find(v, depth + 1)
+				if r then return r end
+			end
+		end
+		ns.UI.refresh()
+		local text = tostring(find(ns.UI.refresh, 1)[1].state._text)
+		main:Hide()
+		return text
+	end
+	local function says(text, what) if not label():find(text, 1, true) then error("invites: " .. what .. ": the row should say " .. text .. ", says " .. label()) end end
+
+	-- 1. the row that is there: whispers and Trade after a decline
+	reset()
+	trade("WTB port to TB", "Redci")
+	expect(1, "the first request")
+	decline("Redci")
+	row("Redci", "declined", "after a decline"); says("Declined", "after a decline")
+	for _ = 1, 3 do clock = clock + 10; whisper("i want a port to TB", "Redci"); decline("Redci") end
+	expect(1, "whispers after a decline")
+	if not logged("Not invited by itself") or not logged("declined the invite") then error("invites: the log should say why") end
+	clock = clock + 135
+	trade("WTB port to TB", "Redci")
+	expect(1, "Trade again after a decline")
+	-- 2. every roster change, and the service switched off and on
+	Core.onRoster(); joins("Baska"); groupEnds(); Core.setEnabled(false); Core.setEnabled(true)
+	expect(1, "roster changes and the service switched on again")
+	-- 3. the row taken off, or run out (10 minutes), and a new one
+	Core.clear(); clock = clock + 130
+	trade("WTB port to TB", "Redci")
+	row("Redci", "declined", "a new row of who declined")
+	expect(1, "a new row after a decline")
+	wait(605)
+	if not Core.findByName("Redci") then error("invites: who declined keeps the row with its Invite button until the wait is over") end
+	whisper("port to tb pls", "Redci")
+	row("Redci", "declined", "a row that stayed")
+	expect(1, "a row that stayed")
+	-- 4. words that are no wish for an invite
+	for _, text in ipairs({ "dont invite me", "why do you invite me", "stop inv me", "you inv me again", "what is this invite", "no inv", "are you a bot? port to tb" }) do
+		whisper(text, "Redci")
+	end
+	expect(1, "lines with 'invite' that ask for none")
+	-- 5. the mage's own click goes through; a new no counts over it
+	Core.invite(Core.findByName("Redci"))
+	expect(2, "the Invite button")
+	decline("Redci"); whisper("port to tb", "Redci"); Core.onRoster()
+	expect(2, "declined after the Invite button")
+	-- 6. asking for the invite in so many words
+	whisper("inv pls", "Redci")
+	expect(2, "asking with 'inv', after two invites")
+	row("Redci", "limit", "asking with 'inv', after two invites"); says("Invited twice", "two invites")
+	Core.forgetSent("redci") -- what a tip of theirs does
+	whisper("inv pls", "Redci")
+	expect(3, "asking with 'inv'")
+	row("Redci", nil, "asking with 'inv'")
+	decline("Redci"); whisper("port to tb", "Redci")
+	expect(3, "declined again after 'inv'")
+	clock = clock + 1801
+	Core.clear()
+	trade("WTB port to TB", "Redci")
+	expect(4, "half an hour after the last decline")
+
+	-- one click, one invite: no answer to it, or "already in a group", and the hold is as it was
+	reset()
+	trade("WTB port to TB", "Tikla"); decline("Tikla"); Core.invite(Core.findByName("Tikla"))
+	expect(2, "the Invite button once more")
+	whisper("port to tb", "Tikla"); clock = clock + 20; whisper("port to tb", "Tikla"); wait(95)
+	trade("WTB port to TB", "Tikla"); whisper("port to tb", "Tikla"); clock = clock + 130; trade("WTB port to TB", "Tikla")
+	row("Tikla", "declined", "after an unanswered click")
+	expect(2, "a click on Invite with no answer, then new requests")
+
+	-- 7. no answer for 90 seconds: the row goes; the decline that comes late, with no row, counts
+	reset()
+	trade("WTB port to TB", "Gec")
+	wait(95)
+	if Core.findByName("Gec") then error("invites: an unanswered invite should run out") end
+	decline("Gec"); clock = clock + 60
+	trade("WTB port to TB", "Gec"); whisper("port to tb", "Gec")
+	row("Gec", "declined", "a decline with no row")
+	expect(1, "a late decline, then a new request")
+	-- asking what the invite was is no new request for one
+	reset()
+	trade("WTB port to TB", "Soran"); wait(95)
+	whisper("what was that invite", "Soran")
+	row("Soran", "unsure", "a question about the invite"); says("Not sure", "a question about the invite")
+	expect(1, "a question about the invite")
+	-- "stop" after an unanswered one, no row left
+	reset()
+	trade("WTB port to TB", "Kizgin"); wait(95)
+	whisper("stop", "Kizgin"); clock = clock + 60
+	trade("WTB port to TB", "Kizgin")
+	expect(1, "'stop' with no row, then a new request")
+
+	-- 8. waiting for room in a full group, or in someone else's group, then a no or another city
+	for i, text in ipairs({ "nvm got one", "im in org", "im in gadgetzan", "not in uc yet" }) do
+		reset()
+		local who = "Bekleyen" .. ("abcd"):sub(i, i)
+		joins("Bir", "Iki", "Uc", "Dort")
+		for s = #sent, 1, -1 do sent[s] = nil end
+		trade("WTB port to TB", who)
+		if Core.findByName(who).state ~= "waiting" then error("invites: should wait for room") end
+		settle(); for s = #sent, 1, -1 do sent[s] = nil end -- "the group is full" was said
+		whisper(text, who)
+		joins("Bir"); groupEnds()
+		expect(0, "waiting, then '" .. text .. "'")
+	end
+	reset()
+	UnitIsGroupLeader = function() return false end
+	joins("Lider")
+	trade("WTB port to TB", "Bekleyen"); whisper("im in org", "Bekleyen")
+	UnitIsGroupLeader = function() return true end
+	groupEnds()
+	expect(0, "waiting for another's group to end, then in another city")
+	reset()
+	joins("Bir", "Iki", "Uc", "Dort")
+	trade("WTB port to TB", "Bekleyen"); settle()
+	for s = #sent, 1, -1 do sent[s] = nil end
+	joins("Bir")
+	expect(1, "waiting for room and still wanting it")
+
+	-- 9. in the group, out of it, and writing again
+	reset()
+	trade("WTB port to TB", "Giden"); decline("Giden"); whisper("inv", "Giden"); joins("Giden")
+	local left = 0
+	for _, h in pairs(db.holds) do if h.declined or h.away then left = left + 1 end end
+	if Core.findByName("Giden").state ~= "grouped" or left > 0 then error("invites: who joins has no hold left") end
+	groupEnds(); settle(); invites = {}
+	for s = #sent, 1, -1 do sent[s] = nil end
+	Core.forgetSent("giden") -- they paid
+	whisper("port to tb pls", "Giden")
+	expect(1, "left the group and asks again")
+	decline("Giden"); whisper("port to tb pls", "Giden"); clock = clock + 135; trade("WTB port to TB", "Giden")
+	expect(1, "left the group, asked again and declined")
+	-- seen in another city until they left
+	reset()
+	trade("WTB port to TB", "Uzak"); joins("Uzak")
+	CheckInteractDistance = function() return false end
+	UnitIsVisible = function() return false end
+	C_Map.GetBestMapForUnit = function(u) return u == "player" and 1458 or 1454 end
+	wait(10)
+	groupEnds(); settle(); invites = {}
+	for s = #sent, 1, -1 do sent[s] = nil end
+	C_Map.GetBestMapForUnit = function() return nil end
+	CheckInteractDistance, UnitIsVisible = saved.near, saved.visible
+	whisper("port to tb pls", "Uzak")
+	row("Uzak", "elsewhere", "left from another city"); says("Elsewhere?", "left from another city")
+	expect(0, "left the group from another city and asks again")
+
+	-- 10. the game's line and the chat spell the name differently
+	reset()
+	trade("WTB port to TB", "Uzunad-Diyar"); decline("Uzunad")
+	Core.clear(); clock = clock + 130
+	trade("WTB port to TB", "Uzunad-Diyar"); whisper("port to tb", "Uzunad-Diyar")
+	expect(1, "a decline under the first name alone")
+
+	-- 11. the whisper of an invite that was declined, or stopped, before it went out
+	reset()
+	trade("WTB port to TB", "Cabuk"); decline("Cabuk")
+	settle()
+	if whispers("Cabuk") ~= 0 then error("invites: no 'Inviting you' after the decline") end
+	reset()
+	trade("WTB port to TB", "Cabuk"); whisper("stop", "Cabuk"); settle()
+	if whispers("Cabuk") ~= 0 then error("invites: no 'Inviting you' after 'stop'") end
+	-- several in a row: the queue sends one every 0.6 s, so a whisper may still wait when the decline comes
+	reset()
+	for _, who in ipairs({ "Ilk", "Ikinci", "Ucuncu" }) do trade("WTB port to TB", who) end
+	local due = {}
+	while #timers > 0 do due[#due + 1] = table.remove(timers, 1) end
+	for _, f in ipairs(due) do f() end
+	decline("Ucuncu"); settle()
+	if whispers("Ucuncu") ~= 0 or whispers("Ikinci") ~= 1 then error("invites: a waiting whisper should go with the decline") end
+
+	-- 12. says they are in another city: the row only, whatever they write next
+	reset()
+	trade("WTB port to TB, im in org", "Uzakta")
+	row("Uzakta", "elsewhere", "another city"); says("In Orgrimmar", "another city")
+	if not logged("Orgrimmar") then error("invites: the log should say the city") end
+	whisper("im in org, i want a port to TB", "Uzakta"); whisper("port to tb pls", "Uzakta"); whisper("im in org", "Uzakta")
+	clock = clock + 135; trade("WTB port to TB", "Uzakta"); Core.onRoster()
+	expect(0, "'im in org' while we are in Undercity")
+	if Core.findByName("Uzakta").dest ~= "TB" then error("invites: 'im in org' is not where they want to go") end
+	Core.clear(); trade("WTB port to TB", "Uzakta")
+	expect(0, "a new row from another city")
+	whisper("port to tb, im in org, inv pls", "Uzakta")
+	expect(0, "'inv' and another city in one line")
+	whisper("inv pls", "Uzakta")
+	expect(1, "asking with 'inv' alone")
+	reset()
+	whisper("port to tb from org pls", "Uzakta")
+	expect(0, "'from org' in a whisper")
+	whisper("port to tb, im in uc now", "Uzakta")
+	expect(1, "once they say they are here")
+	reset()
+	for i, text in ipairs({ "WTB port to TB im in gadgetzan", "WTB port org to TB", "any mage in org? port pls", "WTB port to TB from the barrens" }) do
+		trade(text, "Belirsiz" .. ("abcd"):sub(i, i))
+	end
+	if #Core.queue ~= 4 then error("invites: unclear lines should keep their rows: " .. #Core.queue) end
+	expect(0, "not clear where they are")
+	-- ignored or blacklisted while waiting
+	reset()
+	joins("Bir", "Iki", "Uc", "Dort"); trade("WTB port to TB", "Kara"); settle()
+	for s = #sent, 1, -1 do sent[s] = nil end
+	db.ignore["kara"] = true; joins("Bir"); db.ignore["kara"] = nil
+	expect(0, "ignored while waiting")
+
+	-- 13. lines that stay as they were
+	reset()
+	trade("WTB port to TB from UC", "Burada"); trade("WTB port to org", "Gidecek"); trade("LF port to TB, im in UC", "Buradaki"); whisper("inv", "Davet")
+	expect(4, "our own city, a city only wanted, and a first 'inv'")
+	reset()
+	GetRealZoneText = function() return "Orgrimmar" end
+	trade("WTB port to uc from org", "Ayni")
+	expect(1, "'port to uc from org' in Orgrimmar")
+	if Core.findByName("Ayni").dest ~= "UC" then error("invites: the city should be Undercity") end
+	GetRealZoneText = function() return "Undercity" end
+	-- 14. what the review of this check found
+	-- our city named with no word that they are in it: the hold stays
+	for i, text in ipairs({ "are you in uc?", "ok so u are in uc", "im not even in uc", "omw, will be in uc in 10 min, port to tb", "ok i will come, port to tb" }) do
+		reset()
+		local who = "Soran" .. ("abcde"):sub(i, i)
+		whisper("port to tb, im in org", who); whisper(text, who)
+		whisper("port to tb pls", who); clock = clock + 135; trade("WTB port to TB", who)
+		expect(0, "away, then '" .. text .. "'")
+	end
+	reset()
+	whisper("port to tb, im in org", "Gelen"); whisper("im here now, port to tb", "Gelen")
+	expect(1, "away, then 'im here now'")
+	-- from another city to ours
+	reset()
+	GetRealZoneText = function() return "Orgrimmar" end
+	trade("WTB port UC to Org", "Donen"); trade("wtb portal uc -> org", "Donenb"); whisper("uc to org pls", "Donenc")
+	expect(0, "a port to the city we are in")
+	GetRealZoneText = function() return "Undercity" end
+	-- more ways to say no to an invite that went unanswered
+	for i, text in ipairs({ "no.", "nope", "quit inviting me", "why are you inviting me", "pls dont send invites", "go away", "found one ty", "got a port already ty" }) do
+		reset()
+		local who = "Hayir" .. ("abcdefgh"):sub(i, i)
+		trade("WTB port to TB", who); clock = clock + 30; whisper(text, who); wait(95); clock = clock + 60
+		trade("WTB port to TB", who); whisper("port to tb", who)
+		expect(1, "unanswered, then '" .. text .. "'")
+	end
+	-- said in our group, then left and asked again
+	reset()
+	trade("WTB port to TB", "Uye"); joins("Uye"); whisper("stop inviting me, bot", "Uye"); groupEnds(); settle()
+	clock = clock + 135; whisper("port to tb", "Uye"); trade("WTB port to TB", "Uye")
+	if #invites ~= 1 then error("invites: 'stop' said in the group should count after leaving: " .. #invites) end
+	reset()
+	trade("WTB port to TB", "Uye"); joins("Uye"); event("CHAT_MSG_PARTY", "im in org", "Uye"); groupEnds(); settle()
+	clock = clock + 135; whisper("port to tb", "Uye"); trade("WTB port to TB", "Uye")
+	if #invites ~= 1 or Core.held(Core.findByName("Uye")) ~= "elsewhere" then error("invites: 'im in org' said in the group should count after leaving") end
+	print("  invites: said in the group, counts after leaving")
+	-- the whisper waits in the queue when they say stop
+	reset()
+	for _, who in ipairs({ "Ilk", "Ikinci", "Ucuncu" }) do trade("WTB port to TB", who) end
+	due = {}
+	while #timers > 0 do due[#due + 1] = table.remove(timers, 1) end
+	for _, f in ipairs(due) do f() end
+	whisper("stop", "Ucuncu"); settle()
+	if whispers("Ucuncu") ~= 0 or whispers("Ikinci") ~= 1 then error("invites: a waiting whisper should go with 'stop'") end
+	-- we have come to their city
+	reset()
+	whisper("port to uc, im in org", "Orada"); whisper("port to uc pls", "Orada")
+	GetRealZoneText = function() return "Orgrimmar" end
+	whisper("port to uc pls", "Orada")
+	expect(1, "they are in Orgrimmar and so are we now")
+	GetRealZoneText = function() return "Undercity" end
+	-- invited, then "im in org": the row stays with its button
+	reset()
+	trade("WTB port to TB", "Kalan"); whisper("im in org", "Kalan"); wait(95)
+	row("Kalan", "elsewhere", "invited, then another city")
+	if Core.findByName("Kalan").state ~= "new" then error("invites: the row should wait for the Invite button") end
+	expect(1, "invited, then another city")
+	-- they have us on their ignore list
+	reset()
+	trade("WTB port to TB", "Susturan"); event("CHAT_MSG_SYSTEM", "Susturan is ignoring you."); Core.clear(); clock = clock + 130
+	trade("WTB port to TB", "Susturan")
+	expect(1, "who ignores us")
+	-- "stop" while the service is off
+	reset()
+	trade("WTB port to TB", "Kapali"); db.enabled = false; trade("stop inviting me", "Kapali"); db.enabled = true
+	clock = clock + 130; trade("WTB port to TB", "Kapali")
+	expect(1, "'stop' while the service was off")
+	-- two realms, two players
+	reset()
+	trade("WTB port to TB", "Ayniad-Birinci"); decline("Ayniad-Birinci"); whisper("inv", "Ayniad-Ikinci")
+	local again2 = 0
+	for _, n in ipairs(invites) do if n == "Ayniad-Birinci" then again2 = again2 + 1 end end
+	if again2 ~= 1 then error("invites: another realm's 'inv' is not theirs") end
+	-- a queue full of them still takes a customer
+	reset()
+	for i = 1, 25 do whisper("port to tb, im in org", "Dolu" .. string.char(96 + i)) end
+	if #Core.queue ~= 25 then error("invites: 25 rows expected, " .. #Core.queue) end
+	trade("WTB port to TB", "Yeni")
+	expect(1, "25 held rows and a new customer")
+	-- back from a journey: Trade's waiting customers are not invited from the far zone
+	reset()
+	local cities, zone = db.citiesOnly, GetRealZoneText
+	db.citiesOnly = true
+	UnitIsGroupLeader = function() return false end
+	joins("Evsahibi"); trade("WTB port to TB", "Sirada")
+	UnitIsGroupLeader = function() return true end
+	GetRealZoneText = function() return "Feralas" end
+	local inCity = Core.inCity
+	Core.inCity = function() return false end
+	groupEnds()
+	expect(0, "waiting from Trade, and we are in Feralas")
+	Core.inCity, GetRealZoneText = inCity, zone
+	Core.onRoster()
+	expect(1, "waiting from Trade, back in the city")
+	db.citiesOnly = cities
+
+	-- "inv" ends a no only when it is whispered to us, and once: in Trade it is a macro for every mage
+	for _, say in ipairs({ trade, function(text, who) event("CHAT_MSG_SAY", text, who) end, function(text, who) event("CHAT_MSG_YELL", text, who) end }) do
+		reset()
+		for _ = 1, 40 do say("port to tb inv pls", "Makro"); settle(); decline("Makro"); clock = clock + 30 end
+		expect(1, "declines, and says 'port to tb inv pls' to everybody every 30 s for 20 minutes")
+	end
+	reset()
+	for _ = 1, 60 do whisper("inv", "Israrci"); settle(); decline("Israrci"); clock = clock + 5 end
+	expect(2, "whispers 'inv' and declines, 60 times in 5 minutes")
+	row("Israrci", "declined", "whispers 'inv' and declines")
+	Core.invite(Core.findByName("Israrci"))
+	expect(3, "the Invite button after that")
+	joins("Israrci"); groupEnds(); settle()
+	whisper("inv", "Israrci"); decline("Israrci"); whisper("inv", "Israrci")
+	if #invites ~= 3 then error("invites: joining does not start the count of two anew: " .. #invites) end
+
+	-- the same name in our realm and in another one: their "inv" is theirs alone
+	reset()
+	trade("WTB port to TB", "Eshane"); decline("Eshane"); whisper("inv", "Eshane-Uzak"); wait(60); whisper("inv", "Eshane-Uzak")
+	if #invites ~= 1 then error("invites: another realm's player ends no hold of ours: " .. #invites) end
+	if Core.findByName("Eshane").name ~= "Eshane" or Core.held(Core.findByName("Eshane")) ~= "declined" then error("invites: our realm's player is still held") end
+	-- a late decline while another player of that first name is in our group
+	reset()
+	trade("WTB port to TB", "Tekad Birinci"); wait(95); trade("WTB port to TB", "Tekad Ikinci"); joins("Tekad Ikinci"); decline("Tekad Birinci")
+	trade("WTB port to TB", "Tekad Birinci"); clock = clock + 130; trade("WTB port to TB", "Tekad Birinci")
+	local first2 = 0
+	for _, n in ipairs(invites) do if n == "Tekad Birinci" then first2 = first2 + 1 end end
+	if first2 ~= 1 then error("invites: a late decline counts beside another player of that name: " .. first2) end
+	groupEnds()
+	-- served, left, and says thanks; and asks politely
+	reset()
+	whisper("ty for the port", "Sagol"); whisper("great port, thanks", "Sagol")
+	expect(0, "thanks for the portal")
+	whisper("can i have a port to tb", "Kibar")
+	expect(1, "can i have a port to tb")
+	-- away, then lines that do not say they came
+	for i, text in ipairs({ "you here now?", "almost here now", "ill whisper when im here", "im in uc tomorrow", "so im in uc?" }) do
+		reset()
+		local who = "Yolda" .. ("abcde"):sub(i, i)
+		whisper("port to tb, im in org", who); whisper(text, who); whisper("port to tb pls", who)
+		expect(0, "away, then '" .. text .. "'")
+	end
+	reset()
+	whisper("port to tb, im in org", "Varan"); whisper("im in uc where r u?", "Varan"); whisper("port to tb pls", "Varan")
+	expect(1, "away, then 'im in uc where r u?'")
+
+	-- 15. who never answers and asks again every `gap` seconds for half an hour
+	local function unanswered(say, text, gap, most, what)
+		reset()
+		for _ = 1, 1800 / gap do say(text, "Sessiz"); settle(); wait(gap) end
+		print("  no answer, " .. what .. " for 30 minutes: " .. #invites .. " invites, " .. whispers("Sessiz") .. " whispers")
+		if #invites > most then error("invites: too many to a player who never answers: " .. #invites) end
+	end
+	unanswered(trade, "WTB port to TB", 60, 2, "the same line in Trade every minute")
+	unanswered(trade, "WTB port to TB", 300, 2, "the same line in Trade every 5 minutes")
+	unanswered(whisper, "port to tb pls", 60, 2, "a whispered request every minute")
+
+	-- 17. who declines: the mage is asked once, then nothing goes out for the time of the setting (5 minutes)
+	local box = function() return _G.PortalForeverAgain end
+	local function shown() return box() and box()._shown and true or false end
+	local key = _G.PortalForeverActionButton
+	local function press() ns.UI.applyAction(); key._PostClick(key, "LeftButton", true); ns.UI.applyAction(); key._PostClick(key, "LeftButton", false) end
+	db.declineWait = nil
+	if ns.DEFAULTS.declineWait ~= 5 or ns.DEFAULTS.askDeclined ~= true or Core.declineWait() ~= 300 then error("decline: 5 minutes and the question are the defaults") end
+	reset()
+	db.declineWait = 5
+	trade("WTB port to TB", "Redci"); settle()
+	if shown() then error("decline: no question before a decline") end
+	decline("Redci")
+	if not shown() or not box().text._text:find("Redci declined the invite. Invite again?", 1, true) then error("decline: the mage should be asked") end
+	if not box()._pt or box()._pt[2] ~= _G.PortalForeverBar and box()._pt[2] ~= UIParent then error("decline: the question sits by the bar") end
+	says("Declined, 5 min", "the wait in the row")
+	box().yes._OnClick(box().yes)
+	expect(2, "declined, the mage says yes")
+	if shown() then error("decline: the question goes with the answer") end
+	decline("Redci")
+	if shown() or Core.askedAgain() then error("decline: the second decline is not asked about") end
+	row("Redci", "declined", "declined twice")
+	for _ = 1, 4 do wait(60); trade("WTB port to TB", "Redci"); whisper("port to tb", "Redci") end
+	expect(2, "declined twice, asks on for 4 minutes")
+	wait(65)
+	row("Redci", "limit", "declined twice, the wait over")
+	trade("WTB port to TB", "Redci"); whisper("port to tb", "Redci")
+	expect(2, "declined twice, the wait over: the limit of two invites holds")
+	-- "no", no answer, and a question that cannot be shown: all the same
+	for i, how in ipairs({ "no", "silence", "combat" }) do
+		reset()
+		local who = "Hayir" .. ("abc"):sub(i, i)
+		trade("WTB port to TB", who)
+		local combat = InCombatLockdown
+		if how == "combat" then InCombatLockdown = function() return true end end
+		decline(who)
+		if shown() ~= (how ~= "combat") then error("decline: asked out of combat only: " .. how) end
+		if how == "no" then box().no._OnClick(box().no) elseif how == "silence" then wait(25) end
+		InCombatLockdown = combat
+		ns.UI.refresh()
+		if shown() then error("decline: the question should be gone: " .. how) end
+		for _ = 1, 4 do wait(60); trade("WTB port to TB", who); Core.onRoster() end
+		expect(1, "declined, " .. how .. ", asks on for 4 minutes")
+		if shown() then error("decline: not asked again") end
+		wait(65)
+		trade("WTB port to TB", who)
+		expect(2, "declined, " .. how .. ", asks after 5 minutes")
+	end
+	-- in combat while it is up: gone, and the fight's clicks do nothing
+	reset()
+	trade("WTB port to TB", "Savas"); decline("Savas")
+	local calm = InCombatLockdown
+	InCombatLockdown = function() return true end
+	handlers.tick()
+	if shown() then error("decline: the question closes in combat") end
+	Core.answerAgain(true)
+	InCombatLockdown = calm
+	expect(1, "a fight starts while the question is up")
+	-- one question at a time; the row gone, invited by hand, "stop", the service off: no question left
+	reset()
+	trade("WTB port to TB", "Birinci"); trade("WTB port to TB", "Ikinci"); decline("Birinci"); decline("Ikinci")
+	if Core.askedAgain().short ~= "Birinci" then error("decline: one question at a time") end
+	Core.answerAgain(false)
+	if Core.askedAgain() then error("decline: the second one is not kept for later") end
+	for i, how in ipairs({ "stop", "are you a bot?", "row", "button", "off" }) do
+		reset()
+		local who = "Soru" .. ("abcde"):sub(i, i)
+		trade("WTB port to TB", who); decline(who)
+		if not shown() then error("decline: asked first: " .. how) end
+		if how == "row" then Core.clear() elseif how == "button" then Core.invite(Core.findByName(who)) elseif how == "off" then Core.setEnabled(false) else whisper(how, who) end
+		ns.UI.refresh()
+		if shown() then error("decline: the question should go: " .. how) end
+		Core.answerAgain(true)
+		expect(how == "button" and 2 or 1, "the question is up, then " .. how)
+		db.enabled = true
+	end
+	-- words and an ignore: no question, 30 minutes, whatever the setting says
+	for i, how in ipairs({ "stop", "dont invite me", "bot?", "reported", "ignoring" }) do
+		reset()
+		db.declineWait = 1
+		local who = "Kizan" .. ("abcde"):sub(i, i)
+		trade("WTB port to TB", who)
+		if how == "ignoring" then event("CHAT_MSG_SYSTEM", who .. " is ignoring you.") else whisper(how, who) end
+		if shown() then error("decline: no question after '" .. how .. "'") end
+		decline(who)
+		if shown() then error("decline: no question after '" .. how .. "' and a decline") end
+		for _ = 1, 5 do wait(300); trade("WTB port to TB", who) end
+		expect(1, "'" .. how .. "', asks on for 25 minutes")
+		wait(305); trade("WTB port to TB", who)
+		expect(2, "'" .. how .. "', asks after 30 minutes")
+	end
+	-- the setting alone says how long: changed while they wait
+	reset()
+	db.declineWait = 10
+	trade("WTB port to TB", "Ayar"); decline("Ayar"); Core.answerAgain(false); wait(360)
+	trade("WTB port to TB", "Ayar")
+	expect(1, "10 minutes set, asks after 6")
+	says("Declined, 4 min", "10 minutes set, 6 over")
+	db.declineWait = 5
+	trade("WTB port to TB", "Ayar")
+	expect(2, "then 5 minutes set")
+	for _, v in ipairs({ { 0, 60 }, { 999, 3600 }, { "x", 300 } }) do
+		db.declineWait = v[1]
+		if Core.declineWait() ~= v[2] then error("decline: 1 to 60 minutes: " .. tostring(v[1])) end
+	end
+	db.declineWait, db.askDeclined = 5, false
+	reset()
+	trade("WTB port to TB", "Sorma"); decline("Sorma")
+	if shown() or Core.askedAgain() then error("decline: the question can be switched off") end
+	db.askDeclined = true
+	-- an "inv" whispered in the wait counts once
+	reset()
+	trade("WTB port to TB", "Isteyen"); decline("Isteyen"); whisper("inv", "Isteyen")
+	expect(2, "declined, then whispers 'inv'")
+	decline("Isteyen"); whisper("inv", "Isteyen")
+	expect(2, "and declines, whispers 'inv' again")
+	-- the question finds its place by the bar wherever that is
+	reset()
+	do
+		local bar = _G.PortalForeverBar
+		local pw, ph, vis = rawget(UIParent, "GetWidth"), rawget(UIParent, "GetHeight"), rawget(bar, "IsVisible")
+		local gl, gr, gt, gb = rawget(bar, "GetLeft"), rawget(bar, "GetRight"), rawget(bar, "GetTop"), rawget(bar, "GetBottom")
+		UIParent.GetWidth, UIParent.GetHeight = function() return 1600 end, function() return 900 end
+		bar.IsVisible = function() return true end
+		local win, snap = _G.PortalForeverChat, db.ui.chatSnap
+		if win then win:Hide() end
+		trade("WTB port to TB", "Yer"); decline("Yer")
+		for _, t in ipairs({ { 500, 1100, 400, 280, "BOTTOM" }, { 500, 1100, 890, 770, "TOP" }, { 100, 700, 890, 10, "LEFT" }, { 900, 1500, 890, 10, "RIGHT" }, { 10, 1590, 890, 10, "TOP" } }) do
+			bar.GetLeft, bar.GetRight, bar.GetTop, bar.GetBottom = function() return t[1] end, function() return t[2] end, function() return t[3] end, function() return t[4] end
+			ns.UI.placeAgain()
+			if box()._pt[1] ~= t[5] then error("decline: the question's place: " .. tostring(box()._pt[1]) .. " instead of " .. t[5]) end
+		end
+		UIParent.GetWidth, UIParent.GetHeight, bar.IsVisible = pw, ph, vis
+		bar.GetLeft, bar.GetRight, bar.GetTop, bar.GetBottom = gl, gr, gt, gb
+		db.ui.chatSnap = snap
+	end
+
+	-- 18. the mage's key invites (autoInvite off)
+	if ns.DEFAULTS.autoInvite ~= true or ns.DEFAULTS.askFirst ~= false or ns.DEFAULTS.sameCity ~= false or ns.DEFAULTS.noTipWhisper ~= false then error("instant invites should be the default, the questions off") end
+	reset()
+	db.autoInvite = false
+	trade("WTB port to TB", "Kanal"); event("CHAT_MSG_SAY", "WTB port to TB", "Soyleyen"); whisper("port to tb pls", "Fisilti"); Core.onRoster(); wait(10)
+	expect(0, "requests wait for the key")
+	local a = Core.nextAction()
+	if a.kind ~= "invite" or not a.text:find("Invite: Kanal", 1, true) then error("key invite: the oldest request is next: " .. tostring(a.kind) .. " " .. tostring(a.text)) end
+	press()
+	expect(1, "one press, one invite")
+	if invites[1] ~= "Kanal" then error("key invite: the one the button named: " .. invites[1]) end
+	clock = clock + 1; press()
+	expect(2, "the next press, the next one")
+	if not (Core.nextAction().text or ""):find("Fisilti", 1, true) and not (Core.nextAction().text or ""):find("Soyleyen", 1, true) then error("key invite: the rest follows") end
+	reset()
+	whisper("inv", "Acik")
+	expect(1, "whispers 'inv': invited by itself")
+	reset()
+	trade("port to tb inv pls", "Makro"); event("CHAT_MSG_YELL", "port to tb inv pls", "Makro")
+	expect(0, "'inv' to everybody waits for the key")
+	reset()
+	trade("WTB port to TB", "Eski"); wait(310)
+	if Core.nextAction().kind == "invite" then error("key invite: a request of 5 minutes ago is not offered") end
+	trade("WTB port to TB", "Eski")
+	if Core.nextAction().kind ~= "invite" then error("key invite: asked again, offered again") end
+	decline("Eski"); wait(5)
+	reset()
+	trade("WTB port to TB", "Redci"); press(); decline("Redci"); wait(25)
+	if Core.nextAction().kind == "invite" then error("key invite: who declined is not offered") end
+	wait(300)
+	if Core.nextAction().kind == "invite" then error("key invite: nor once the wait is over, before they ask again") end
+	trade("WTB port to TB", "Redci")
+	if Core.nextAction().kind ~= "invite" then error("key invite: they asked again after the wait") end
+	expect(1, "declined under the key")
+	-- the customers in the group come first; a place that gets free waits for the key too
+	reset()
+	whisper("port to tb pls", "Gruptaki"); joins("Gruptaki"); trade("WTB port to TB", "Yeni")
+	a = Core.nextAction()
+	if a.kind == "invite" then error("key invite: the portal of who is in the group comes first") end
+	Core.findByName("Gruptaki").ported, Core.findByName("Gruptaki").tip, Core.findByName("Gruptaki").tipTraded = true, 100, true
+	a = Core.nextAction()
+	if a.kind ~= "invite" or a.entry.short ~= "Yeni" then error("key invite: then the next request: " .. tostring(a.text)) end
+	reset()
+	joins("Bir", "Iki", "Uc", "Dort"); trade("WTB port to TB", "Sirada")
+	if Core.nextAction().kind == "invite" then error("key invite: not with a full group") end
+	joins("Bir", "Iki", "Uc")
+	expect(0, "a place got free: nobody is invited by itself")
+	if Core.nextAction().kind ~= "invite" then error("key invite: the key offers the free place") end
+	reset()
+	joins("Bir", "Iki", "Uc", "Dort"); trade("WTB port to TB", "Basilan"); Core.invite(Core.findByName("Basilan")); joins("Bir", "Iki", "Uc")
+	if #invites ~= 1 then error("key invite: who was pressed for and waited for room is invited: " .. #invites) end
+	db.autoInvite = true
+	-- one whisper: city, price and the map pin in it, at most 255 bytes, no half link
+	reset()
+	do
+		local api, price, mine, mark, pinMsg, tipFirst = C_Map, db.price, db.msg.invite, db.selfMark, db.msg.mapPin, db.tipFirst
+		local link = "|cffffff00|Hworldmap:1458:6612:4401|h[|A:Waypoint-MapPin-ChatIcon:13:13:0:0|a Map Pin Location]|h|r"
+		local mapPin = Core.mapPinLink
+		Core.mapPinLink = function() return link end
+		local function one(who)
+			for s = #sent, 1, -1 do sent[s] = nil end
+			whisper("port to tb pls", who); settle()
+			local e = Core.findByName(who)
+			joins(who); settle(); groupEnds()
+			local list = {}
+			for _, s in ipairs(sent) do if s:find("WHISPER " .. who .. ":", 1, true) then list[#list + 1] = s:match("^WHISPER [^:]+: (.*)$") end end
+			for _, s in ipairs(list) do
+				if #s > 255 then error("one whisper: " .. #s .. " bytes") end
+				if s:find("|H", 1, true) and not s:find(link, 1, true) then error("one whisper: half a link: " .. s) end
+			end
+			Core.clear()
+			return list
+		end
+		db.selfMark = true
+		local near = CheckInteractDistance
+		CheckInteractDistance = function() return false end
+		local l = one("Tekfisilti")
+		print("  one whisper (" .. #l .. ", " .. #(l[1] or "") .. " bytes): " .. tostring(l[1]))
+		if #l ~= 1 or not (l[1]:find("Undercity", 1, true) and l[1]:find(db.price, 1, true) and l[1]:find(link, 1, true)) then error("one whisper: city, price and pin") end
+		db.price = "1g per portal, " .. ("water and food are free with it, "):rep(6)
+		l = one("Uzunfiyat")
+		print("  a long price (" .. #l .. ", " .. #(l[1] or "") .. " bytes): " .. tostring(l[1]))
+		if #l ~= 1 or not (l[1]:find("1g per portal", 1, true) and l[1]:find(link, 1, true)) then error("one whisper: the price is shortened, the pin stays") end
+		db.price = price
+		db.msg.invite = "Benim metnim {name}, {service}."
+		l = one("Kendimetin")
+		if l[1] ~= "Benim metnim Kendimetin, a portal to Thunder Bluff. " .. Core.fill(pinMsg, nil, { pin = link }) then error("one whisper: the player's own text stays: " .. tostring(l[1])) end
+		db.msg.invite = ("uzun metin "):rep(21)
+		l = one("Uzunmetin")
+		if #l ~= 2 or l[1]:find("|H", 1, true) or not l[2]:find(link, 1, true) then error("one whisper: no room for the pin: whispered on joining") end
+		db.msg.invite = ("ğüşi "):rep(60)
+		l = one("Harfler")
+		if #l[1] > 255 or l[1]:byte(-1) >= 192 then error("one whisper: cut inside a letter") end
+		-- in our group before the invite's whisper (1.5 s): one whisper with the tip first or the price, and the pin
+		db.msg.invite, db.price = mine, price
+		local function quick(who, say)
+			for s = #sent, 1, -1 do sent[s] = nil end
+			whisper(say or "port to tb pls", who); joins(who); settle(); groupEnds()
+			local list = {}
+			for _, s in ipairs(sent) do if s:find("WHISPER " .. who .. ":", 1, true) then list[#list + 1] = s:match("^WHISPER [^:]+: (.*)$") end end
+			for _, s in ipairs(list) do if #s > 255 or s:find("|H", 1, true) and not s:find(link, 1, true) then error("quick: " .. s) end end
+			Core.clear()
+			return list, #list .. ": " .. table.concat(list, " // ")
+		end
+		local all
+		db.tipFirst = true
+		l, all = quick("Hizli")
+		print("  joined before the whisper: " .. all)
+		if #l ~= 1 or all:find("Inviting", 1, true) or not (l[1]:find("tip first", 1, true) and l[1]:find(link, 1, true) and l[1]:find(price, 1, true)) then error("quick: " .. all) end
+		db.tipFirst = false
+		l, all = quick("Hizlib")
+		if #l ~= 1 or all:find("Inviting", 1, true) or not (l[1]:find(price, 1, true) and l[1]:find(link, 1, true)) then error("quick, no tip first: " .. all) end
+		l, all = quick("Hizlic", "inv pls")
+		if #l ~= 1 or not (l[1]:find("Where do you want to go", 1, true) and l[1]:find(link, 1, true)) then error("quick, no city: " .. all) end
+		db.msg.invite = "Benim metnim {name}."
+		l, all = quick("Hizlid")
+		if #l ~= 1 or l[1] ~= Core.fill(pinMsg, nil, { pin = link }) then error("quick, an own text without a price: " .. all) end
+		db.msg.invite, db.tipFirst, db.price = mine, true, ("long price "):rep(12)
+		l, all = quick("Hizlie")
+		if #l ~= 2 or not l[2]:find(link, 1, true) then error("quick, too long for one: " .. all) end
+		db.price = price
+		db.autoWhisper = false
+		l, all = quick("Hizlif")
+		if #l ~= 0 then error("quick, whispers off: " .. all) end
+		db.autoWhisper = true
+		CheckInteractDistance = near
+		Core.mapPinLink, db.price, db.msg.invite, db.selfMark, db.tipFirst = mapPin, price, mine, mark, tipFirst
+		-- cutting: never inside a link
+		local cut = Core.cutChat(("x"):rep(220) .. " " .. link .. " son")
+		if #cut > 255 or cut:find("|", 1, true) then error("cut: half a link: " .. cut) end
+		if Core.cutChat(("x"):rep(100) .. link) ~= ("x"):rep(100) .. link then error("cut: a short line stays") end
+	end
+
+	-- The customer is in a group: we ask to join it once the game has closed the group our refused invite left us in
+	do
+		local asks, grp = {}, "%s is already in a group."
+		local function refused(who) event("CHAT_MSG_SYSTEM", grp:format(who)) end
+		local function told(who, what) local n = 0 for _, s in ipairs(sent) do if s:find("WHISPER " .. who .. ":", 1, true) and s:find(what, 1, true) then n = n + 1 end end return n end
+		local kickWas, instWas = db.autoKick, IsInInstance
+		C_PartyInfo = { InviteUnit = InviteUnit, RequestInviteFromUnit = function(n) asks[#asks + 1] = n end }
+		local function start() reset(); asks = {} end
+		start()
+		trade("WTB port to TB", "Gruplu"); grouped = true; refused("Gruplu") -- (a group of one: ours, for 3 seconds)
+		handlers.tick(); settle()
+		if #asks ~= 0 then error("ask to join: not while the refused invite's group stands") end
+		grouped = false; Core.onRoster(); clock = clock + 1; handlers.tick(); settle()
+		if #asks ~= 1 or asks[1] ~= "Gruplu" then error("ask to join: asked once the group closed: " .. #asks) end
+		print("  ask to join: asked=" .. #asks .. " told=" .. told("Gruplu", "asked to join") .. " other whispers=" .. whispers("Gruplu") - told("Gruplu", "asked to join"))
+		if told("Gruplu", "asked to join") ~= 1 or whispers("Gruplu") ~= 1 then error("ask to join: one whisper, about the request") end
+		for _ = 1, 20 do clock = clock + 1; handlers.tick() end
+		refused("Gruplu"); handlers.tick(); settle()
+		if #asks ~= 1 or whispers("Gruplu") ~= 1 then error("ask to join: once per request") end
+		-- a second one meanwhile hears the old text: one request at a time
+		trade("WTB port to TB", "Ikinci"); refused("Ikinci"); handlers.tick(); settle()
+		if #asks ~= 1 or told("Ikinci", "already in a group") ~= 1 then error("ask to join: one at a time") end
+		-- their yes: the invite window is announced, then we are in their group
+		local alerts, alert = {}, Core.alert
+		Core.alert = function(s) alerts[#alerts + 1] = s end
+		event("PARTY_INVITE_REQUEST", "Lider")
+		Core.alert = alert
+		if #alerts ~= 1 then error("ask to join: the invite should be announced") end
+		UnitIsGroupLeader = function() return false end
+		joins("Gruplu", "Lider"); settle()
+		if Core.findByName("Gruplu").state ~= "grouped" then error("ask to join: they are our customer in their group") end
+		-- served without a tip: the key leaves their group, nobody is "removed"
+		local left = 0
+		C_PartyInfo.LeaveParty = function() left = left + 1; groupEnds() end
+		local e = Core.findByName("Gruplu")
+		db.autoKick = true
+		e.ported, e.gone, e.kickDue = true, true, true
+		for _ = 1, 10 do clock = clock + 1; handlers.tick() end
+		if left ~= 0 then error("ask to join: no leaving by itself without a tip") end
+		local near, seen, mark = CheckInteractDistance, UnitIsVisible, db.selfMark
+		CheckInteractDistance, UnitIsVisible, db.selfMark = function() return false end, function() return false end, false -- (they went through)
+		local a = Core.nextAction()
+		print("  served in their group, no tip: " .. tostring(a.text))
+		if not (a.kind == "kick" or a.kickWith) or not a.text:lower():find("leave the group: gruplu", 1, true) then error("their group: the key should leave it: " .. tostring(a.text)) end
+		Core.kickDue(a.entry)
+		CheckInteractDistance, UnitIsVisible, db.selfMark = near, seen, mark
+		if left ~= 1 then error("their group: the key press leaves") end
+		UnitIsGroupLeader = function() return true end
+		-- somebody is with us: no request, the old text
+		start(); joins("Yolcu"); trade("WTB port to TB", "Dolu"); refused("Dolu"); handlers.tick(); settle()
+		if #asks ~= 0 or told("Dolu", "already in a group") ~= 1 then error("ask to join: not with a customer in our group") end
+		-- their group of one does not close, or somebody joins us first: the old text
+		start(); trade("WTB port to TB", "Bekler"); grouped = true; refused("Bekler")
+		for _ = 1, 12 do clock = clock + 1; handlers.tick() end settle()
+		if #asks ~= 0 or told("Bekler", "already in a group") ~= 1 then error("ask to join: given up after 10 s") end
+		-- "stop" before it goes out
+		start(); trade("WTB port to TB", "Vazgec"); grouped = true; refused("Vazgec"); whisper("stop", "Vazgec")
+		grouped = false; for _ = 1, 5 do clock = clock + 1; handlers.tick() end settle()
+		if #asks ~= 0 then error("ask to join: not after a 'stop'") end
+		-- whatever they write, a leader gets at most two requests in 30 minutes
+		start()
+		for _ = 1, 20 do trade("WTB port to TB", "Israr"); refused("Israr"); handlers.tick(); settle(); wait(60) end
+		print("  ask to join: 20 minutes of requests in Trade: asked=" .. #asks)
+		if #asks > 2 then error("ask to join: at most two in 30 minutes: " .. #asks) end
+		-- switched off with an empty text; and where the game has no such request
+		start(); local was = db.msg.joinAsked; db.msg.joinAsked = ""
+		trade("WTB port to TB", "Kapali"); refused("Kapali"); handlers.tick(); settle()
+		if #asks ~= 0 or told("Kapali", "already in a group") ~= 1 then error("ask to join: an empty text switches it off") end
+		db.msg.joinAsked = was
+		start(); C_PartyInfo.RequestInviteFromUnit = nil
+		trade("WTB port to TB", "Era"); refused("Era"); handlers.tick(); settle()
+		if told("Era", "already in a group") ~= 1 then error("ask to join: without the request the old text goes out") end
+		-- another mage's raid: our request brings us in, and they sell their own portals there
+		do
+			local lead, class, left, closed, clean = nil, {}, 0, 0, { UnitClass, UnitIsGroupLeader, StaticPopup_Hide, StaticPopup_Visible, C_FriendList, GetPlayerInfoByGUID, DeclineGroup }
+			UnitIsGroupLeader = function(u) return u ~= "player" and lead ~= nil and UnitName(u) == lead end
+			UnitClass = function(u) local c = class[UnitName(u)]; return c, c end
+			C_PartyInfo.RequestInviteFromUnit = function(n) asks[#asks + 1] = n end
+			C_PartyInfo.LeaveParty = function() left = left + 1; groupEnds() end
+			local function askIn(who) trade("WTB port to TB", who); refused(who); handlers.tick(); settle() end
+			local function quiet() for i = #sent, 1, -1 do sent[i] = nil end end
+			start(); lead, class = "Rakip", { Rakip = "MAGE", Musteri = "PRIEST", Bekleyen = "WARRIOR" }
+			askIn("Musteri"); trade("WTB port to TB", "Bekleyen"); settle(); quiet()
+			joins("Rakip", "Musteri", "Bekleyen"); settle(); handlers.tick(); settle()
+			local e = Core.findByName("Musteri")
+			print("  another mage's group: left=" .. left .. " whispers=" .. #sent .. " row=" .. tostring(e and e.state) .. " " .. tostring(e and Core.heldText(Core.held(e))))
+			if left ~= 1 then error("mage's group: left at once, once: " .. left) end
+			if #sent ~= 0 then error("mage's group: nobody there hears our price: " .. sent[1]) end
+			if not e or e.state ~= "new" or Core.held(e) ~= "mage" then error("mage's group: the row stays, held") end
+			-- they ask again: an invite may go out, but we never ask to join them again
+			invites = {}; local n = #asks
+			wait(60); trade("WTB port to TB", "Musteri"); settle(); refused("Musteri"); handlers.tick(); settle()
+			if #asks ~= n then error("mage's group: not asked to join again") end
+			-- the class comes a moment later: nothing is said until then
+			start(); left, class.Rakip = 0, nil
+			askIn("Baska"); class.Baska = "PRIEST"; quiet()
+			joins("Rakip", "Baska"); settle()
+			if #sent ~= 0 or left ~= 0 then error("mage's group: wait for the leader's class") end
+			class.Rakip = "MAGE"; clock = clock + 1; handlers.tick(); settle()
+			if #sent ~= 0 or left ~= 1 then error("mage's group: left once the class is known: " .. left) end
+			-- it never comes: after 5 seconds they are our customer as usual
+			start(); left, class.Rakip = 0, nil
+			askIn("Ucuncu"); joins("Rakip", "Ucuncu")
+			for _ = 1, 7 do clock = clock + 1; handlers.tick() end settle()
+			if left ~= 0 or Core.findByName("Ucuncu").state ~= "grouped" then error("mage's group: an unknown class counts as a customer's group") end
+			-- their raid, however we got in: left
+			groupEnds(); start(); left, lead, class = 0, "Yabanci", { Yabanci = "MAGE", Uye = "ROGUE" }
+			joins("Yabanci", "Uye"); settle()
+			if left ~= 1 then error("mage's group: left, however we got in: " .. left) end
+			-- a group from before the service was switched on is not touched
+			db.enabled = false; left = 0; joins("Yabanci", "Uye"); db.enabled = true; Core.onRoster(); handlers.tick()
+			if left ~= 0 then error("mage's group: not the one from before the service") end
+			-- somebody we wrote to: we stay, its members are no customers
+			groupEnds(); start(); left, lead, class = 0, "Dost", { Dost = "MAGE", Uye = "ROGUE" }
+			event("CHAT_MSG_WHISPER_INFORM", "inv pls", "Dost")
+			joins("Dost", "Uye"); event("CHAT_MSG_RAID", "port to TB pls", "Uye"); settle(); handlers.tick(); settle()
+			if left ~= 0 or #sent ~= 0 or Core.findByName("Uye") then error("mage's group: with a friend we stay and serve nobody") end
+			-- the leader is a mage who asked us: a customer
+			groupEnds(); start(); left = 0; askIn("Dost"); joins("Dost", "Uye"); settle()
+			if left ~= 0 or Core.findByName("Dost").state ~= "grouped" then error("mage's group: a mage may be a customer") end
+
+			-- their invites
+			local declined, popup, seen, friend = 0, true, "MAGE", false
+			StaticPopup_Visible = function(w) return w == "PARTY_INVITE" and popup or nil end
+			StaticPopup_Hide = function(w) if w == "PARTY_INVITE" then closed = closed + 1 end end
+			DeclineGroup = function() declined = declined + 1 end
+			GetPlayerInfoByGUID = function() return seen, seen end
+			C_FriendList = { IsFriend = function() return friend end }
+			local function invited(who) declined = 0; event("PARTY_INVITE_REQUEST", who, false, false, false, true, false, false, "Player-1-0000" .. who, false); return declined end
+			start(); lead = nil
+			if invited("Rakip") ~= 1 or closed == 0 then error("mage's invite: declined") end
+			seen = "PRIEST"; if invited("Rahip") ~= 0 then error("mage's invite: another class is not declined") end
+			seen = "MAGE"; friend = true; if invited("Dost") ~= 0 then error("mage's invite: not a friend's") end
+			friend = false; trade("WTB port to TB", "Alici"); if invited("Alici") ~= 0 then error("mage's invite: not a customer's") end
+			event("CHAT_MSG_WHISPER_INFORM", "inv pls", "Yazilan"); if invited("Yazilan") ~= 0 then error("mage's invite: not of who we wrote to") end
+			clock = clock + 700; if invited("Yazilan") ~= 1 then error("mage's invite: 10 minutes later it is declined") end
+			db.enabled = false; if invited("Rakip") ~= 0 then error("mage's invite: not with the service off") end
+			db.enabled = true; db.refuseMages = false; if invited("Rakip") ~= 0 then error("mage's invite: switched off") end
+			db.refuseMages = true; settle()
+			seen = nil; if invited("Gec") ~= 0 then error("mage's invite: not before the class is known") end
+			seen = "MAGE"; settle(); if declined ~= 1 then error("mage's invite: declined once the class is known") end
+			print("  another mage's invite: declined; friend, customer, who we wrote to: not")
+			UnitClass, UnitIsGroupLeader, StaticPopup_Hide, StaticPopup_Visible, C_FriendList, GetPlayerInfoByGUID, DeclineGroup = unpack(clean, 1, 7)
+			UnitIsGroupLeader = function() return true end
+		end
+		C_PartyInfo, db.autoKick, IsInInstance = nil, kickWas, instWas
+		reset()
+	end
+
+	-- 19. the service off: nothing of it goes out later
+	reset()
+	for i = 1, 20 do whisper("port to tb pls", "Yirmi" .. string.char(96 + i)) end
+	for _ = 1, 1 do local due = {}; while #timers > 0 do due[#due + 1] = table.remove(timers, 1) end; for _, f in ipairs(due) do f() end end
+	local before = #sent
+	Core.setEnabled(false); settle()
+	local late = 0
+	for i = before + 1, #sent do if sent[i]:find("^WHISPER") then late = late + 1 end end
+	print("  service off with whispers waiting: " .. late .. " went out after it")
+	if late > 0 then error("service off: whispers went out after it: " .. late) end
+	reset()
+	db.enabled = true
+	joins("Musteri"); whisper("port to tb", "Musteri"); joins("Musteri", "Iki", "Uc", "Dort"); trade("WTB port to TB", "Bekler"); settle()
+	Core.setEnabled(false)
+	if Core.findByName("Bekler") or not Core.findByName("Musteri") then error("service off: the waiting rows go, the group's stay") end
+	joins("Musteri"); Core.setEnabled(true); Core.onRoster()
+	settle()
+	if #invites ~= 0 then error("service off: an old request was invited once it was on again") end
+
+	-- 19b. the place of who does not say it (Ask.lua): the question, its answers, and the look with /who
+	do
+		local Ask, list, found = ns.Ask, C_FriendList, {}
+		local searches = {}
+		C_FriendList = { SetWhoToUi = function() end, GetNumWhoResults = function() return #found, #found end,
+			GetWhoInfo = function(i) return found[i] end, SendWho = function(text) searches[#searches + 1] = text end }
+		local function check(ok, what) if not ok then error("ask: " .. what) end end
+		local function questions() local n = 0; for _, s in ipairs(sent) do if s:find("Are you in Undercity too?", 1, true) then n = n + 1 end end; return n end
+		local function fresh() reset(); db.holds = {}; searches = {}; clock = clock + 100 end
+		local function state(who) local e = Core.findByName(who); return e and e.state end
+		db.autoInvite, db.askFirst, db.sameCity, db.citiesOnly = true, false, false, true
+		local keep = { db.keepWater, db.keepFood, db.sellWater, db.sellFood }
+		db.keepWater, db.keepFood = 0, 0 -- nothing to conjure: the key shows what it waits for
+
+		-- both off: invited at once, with no question
+		fresh(); trade("wtb port to tb", "Ali"); settle()
+		check(#invites == 1 and questions() == 0 and state("Ali") == "invited", "with both off the invite goes at once")
+
+		-- the question: one per player, no invite before the answer
+		db.askFirst = true
+		fresh(); trade("wtb port to tb", "Ali"); settle()
+		check(#invites == 0 and questions() == 1, "asked first: " .. #invites .. " invites, " .. questions() .. " questions")
+		check(sent[#sent]:find("WHISPER Ali", 1, true) and sent[#sent]:find("a portal to Thunder Bluff", 1, true), "what the question says")
+		check(Core.nextAction().kind == "idle" and Core.nextAction().text:find("Ali", 1, true), "the key waits for the answer: " .. Core.nextAction().kind .. " " .. tostring(Core.nextAction().text))
+		trade("wtb port to tb pls", "Ali"); wait(10); settle()
+		check(questions() == 1 and #invites == 0, "asked once")
+		whisper("yes", "Ali"); settle()
+		check(#invites == 1 and state("Ali") == "invited", "a yes is invited")
+
+		-- no answer: the key offers it, and nothing goes by itself
+		fresh(); trade("wtb port to tb", "Ali"); settle(); wait(20); settle()
+		check(#invites == 0 and questions() == 1 and Core.nextAction().kind == "invite", "no answer: on the key")
+
+		-- the answers
+		for text, want in pairs({ ["Yes!"] = 1, ["yep im at the bank"] = 1, ["im here"] = 1, ["y"] = 1, ["ok"] = 1, ["+"] = 1, ["да"] = 1, ["yes pls"] = 1, ["undercity"] = 1,
+			["yes im in uc"] = 1, ["inv"] = 1, ["sure, tb pls"] = 1,
+			["no"] = 0, ["nope sorry"] = 0, ["im in org"] = 0, ["org"] = 0, ["no im in org"] = 0, ["yes in 5 min"] = 0, ["not yet"] = 0, ["omw"] = 0, ["stop"] = 0,
+			["no thanks"] = 0, ["how much?"] = 0, ["bot?"] = 0, ["yes?"] = 0, ["who are you"] = 0, ["yes but im in org"] = 0, ["ok no"] = 0 }) do
+			fresh(); trade("wtb port to tb", "Ali"); settle(); whisper(text, "Ali"); settle(); wait(5); settle()
+			check(#invites == want, "'" .. text .. "': " .. #invites .. " invites")
+		end
+		-- "no" says where they are, not that they want nothing: not kept for good
+		fresh(); db.refused = {}
+		trade("wtb port to tb", "Ali"); settle(); whisper("no, im in org", "Ali")
+		local e = row("Ali", "elsewhere", "a no to the question")
+		check(next(db.refused) == nil and select(2, Core.held(e)) == "OG", "a no to the question is a place")
+		whisper("im in uc now", "Ali"); whisper("inv", "Ali"); settle()
+		check(#invites == 1, "here now, and asks")
+
+		-- no question: who says where they are, /yell, with the whispers off, AFK, in somebody's group, a held player
+		fresh(); trade("im in uc wtb port to tb", "Ali"); settle(); check(#invites == 1 and questions() == 0, "said they are here")
+		fresh(); event("CHAT_MSG_YELL", "wtb port to tb", "Ali"); settle(); check(#invites == 1 and questions() == 0, "yelled next to us")
+		fresh(); trade("im in org wtb port to tb", "Ali"); settle(); wait(30); check(#invites == 0 and questions() == 0, "said they are elsewhere")
+		fresh(); whisper("inv", "Ali"); settle(); check(#invites == 1 and questions() == 0, "a whispered inv needs no question")
+		db.autoWhisper = false
+		fresh(); trade("wtb port to tb", "Ali"); settle(); check(#invites == 0 and #sent == 0 and Core.nextAction().kind == "invite", "whispers off: nobody can be asked, so it is on the key")
+		db.autoWhisper = true; local ask = db.msg.askPlace; db.msg.askPlace = ""
+		fresh(); trade("wtb port to tb", "Ali"); settle(); check(#invites == 0 and #sent == 0 and Core.nextAction().kind == "invite", "no text: on the key")
+		db.msg.askPlace = ask
+		db.autoWhisper = true
+		fresh(); Core.setEnabled(false); trade("wtb port to tb", "Ali"); settle(); check(#sent == 0 and #invites == 0, "service off"); Core.setEnabled(true); settle()
+		UnitIsGroupLeader = function() return false end
+		fresh(); joins("Veli"); trade("wtb port to tb", "Ali"); settle(); wait(10); check(questions() == 0, "not our group: nobody is asked"); groupEnds()
+		UnitIsGroupLeader = function() return true end
+		-- a whisper that asks for a portal is answered with the question too; after their tip the count starts anew
+		fresh(); whisper("port to tb", "Ali"); settle(); check(#invites == 0 and questions() == 1, "a whispered request is asked")
+		-- the questions keep their distance
+		fresh(); for i = 1, 5 do trade("wtb port to tb", "Musteri" .. i) end; settle(); check(questions() == 1, "one question at a time: " .. questions())
+		for _ = 1, 30 do clock = clock + 1; handlers.tick() end; settle(); check(questions() == 5, "the others follow: " .. questions())
+		-- "no thanks im in org": a refusal, and the place
+		fresh(); trade("wtb port to tb", "Ali"); settle(); whisper("no thanks im in org", "Ali"); settle()
+		check(db.holds.ali and db.holds.ali.refused and db.holds.ali.away and #invites == 0, "a refusal with a place in it"); db.refused = {}
+		-- who was next to us in another city is asked anew
+		fresh(); db.autoInvite = false; event("CHAT_MSG_YELL", "wtb port to tb", "Ali"); settle(); db.autoInvite = true
+		GetRealZoneText = function() return "Orgrimmar" end; trade("wtb port to tb", "Ali"); settle()
+		check(#invites == 0 and not Ask.isHere(Core.findByName("Ali")), "here was the city we left"); GetRealZoneText = function() return "Undercity" end
+		-- the mage left the city after the question
+		fresh(); trade("wtb port to tb", "Ali"); settle(); GetRealZoneText = function() return "Tirisfal Glades" end
+		whisper("yes", "Ali"); settle(); check(#invites == 0, "not once we left the city"); GetRealZoneText = function() return "Undercity" end
+		-- with auto-invite off the question is still asked, and a yes is as good as "inv"
+		db.autoInvite = false
+		fresh(); trade("wtb port to tb", "Ali"); settle(); whisper("yes", "Ali"); settle(); check(#invites == 1 and questions() == 1, "auto-invite off, a yes")
+		fresh(); event("CHAT_MSG_YELL", "wtb port to tb", "Ali"); settle(); check(#invites == 0 and questions() == 0, "auto-invite off, yelled: on the key")
+		db.autoInvite = true
+
+		-- /who: from the key only
+		db.askFirst, db.sameCity = false, true
+		local function person(name, area) return { fullName = name, area = area } end
+		local function press()
+			local a = Core.nextAction()
+			if a.kind == "who" then Ask.look(a.entry) end
+			return a.kind
+		end
+		fresh(); trade("wtb port to tb", "Ali"); settle(); wait(5); settle()
+		check(#invites == 0 and #searches == 0 and Core.nextAction().kind == "who", "/who waits for the key")
+		check(press() == "who" and searches[1] == 'n-"Ali"' and Core.nextAction().kind == "idle", "the search: " .. tostring(searches[1]))
+		found = { person("Alicia", "Orgrimmar"), person("Ali", "Undercity") }
+		event("WHO_LIST_UPDATE"); settle(); check(#invites == 1, "/who: here, invited")
+		fresh(); trade("wtb port to tb", "Ali"); press(); found = { person("Ali", "Orgrimmar") }; event("WHO_LIST_UPDATE"); settle()
+		e = row("Ali", "elsewhere", "/who: in Orgrimmar")
+		check(#invites == 0 and e.lookedAway.city == "OG" and Core.nextAction().kind == "idle", "/who: elsewhere")
+		Core.invite(e); settle(); check(#invites == 1, "the Invite button still works")
+		-- nothing found, and no answer at all: not locked, the mage's key invites
+		fresh(); trade("wtb port to tb", "Ali"); press(); found = {}; event("WHO_LIST_UPDATE"); settle()
+		check(#invites == 0 and Core.nextAction().kind == "invite", "/who: nobody found, the key invites")
+		fresh(); trade("wtb port to tb", "Ali"); press(); clock = clock + 7; settle()
+		check(#invites == 0 and Core.nextAction().kind == "invite", "/who: no answer, the key invites")
+		-- a second customer within five seconds: the key counts down, no search and no invite
+		fresh(); trade("wtb port to tb", "Ali"); trade("wtb port to tb", "Veli"); press(); found = { person("Ali", "Undercity") }; event("WHO_LIST_UPDATE"); settle()
+		check(Core.nextAction().kind == "idle" and Core.nextAction().text:find("Veli", 1, true) and #searches == 1, "the pause between two searches")
+		clock = clock + 5; check(press() == "who" and #searches == 2, "then the next one")
+		-- whispers "inv" after it: they ask for the invite themselves
+		fresh(); trade("wtb port to tb", "Ali"); press(); found = { person("Ali", "Orgrimmar") }; event("WHO_LIST_UPDATE"); settle(); clock = clock + 60
+		whisper("inv", "Ali"); settle(); check(#invites == 1, "/who: elsewhere, then whispers inv")
+		-- the game refuses the search
+		local send = C_FriendList.SendWho; C_FriendList.SendWho = function() error("refused") end
+		fresh(); trade("wtb port to tb", "Ali"); press(); settle(); check(Core.nextAction().kind == "invite", "/who: refused, the key invites"); C_FriendList.SendWho = send
+		-- the game's own pause, the player's own search, "stop" and the service switched off while we wait
+		WHO_COOLDOWN = "You must wait %d seconds before searching again."
+		fresh(); trade("wtb port to tb", "Ali"); press(); event("CHAT_MSG_SYSTEM", "You must wait 12 seconds before searching again.")
+		check(ns.Who.wait() == 12 and Core.nextAction().kind == "idle", "the game's pause: " .. ns.Who.wait())
+		clock = clock + 12; check(Core.nextAction().kind == "who", "looked up after it"); WHO_COOLDOWN = nil
+		fresh(); trade("wtb port to tb", "Ali"); press(); whisper("stop", "Ali"); found = { person("Ali", "Undercity") }; event("WHO_LIST_UPDATE"); settle()
+		check(#invites == 0, "stop while we look"); db.refused = {}
+		fresh(); trade("wtb port to tb", "Ali"); press(); Core.setEnabled(false); event("WHO_LIST_UPDATE"); settle()
+		check(#invites == 0 and #sent == 0, "service off while we look"); Core.setEnabled(true); settle()
+		-- switched off while two wait: the fresh one is invited, the old one stays on the key
+		fresh(); trade("wtb port to tb", "Eski"); wait(125); trade("wtb port to tb", "Ali"); settle(); check(#invites == 0, "/who: both wait")
+		db.sameCity = false; wait(5); settle(); check(#invites == 1 and invites[1] == "Ali" and state("Eski") == "new", "/who switched off: " .. #invites); db.sameCity = true
+		-- not out of the city, not while the answer is on its way, and the one who asked first comes first
+		do
+			local inCity, can, e = Core.inCity, Core.lib.invite, nil
+			fresh(); trade("wtb port to tb", "Bir"); wait(2); trade("wtb port to tb", "Iki"); settle()
+			e = Core.findByName("Bir"); check(e and e.placeWait, "/who off: waits")
+			e.looking = {}; db.sameCity = false; Core.inCity = function() return false end; wait(5); settle(); check(#invites == 0, "/who off: not from out in the world")
+			Core.inCity = inCity; wait(5); settle(); check(#invites == 0, "/who off: the look is on its way")
+			e.looking = nil; wait(5); settle(); check(#invites == 1 and invites[1] == "Bir", "/who off: then decided"); db.sameCity = true
+			local order = {}
+			fresh(); trade("wtb port to tb", "Bir"); wait(2); trade("wtb port to tb", "Iki"); settle()
+			Core.lib.invite = function(o) order[#order + 1] = o.short end; db.sameCity = false; wait(5); settle(); Core.lib.invite = can; db.sameCity = true
+			check(order[1] == "Bir" and order[2] == "Iki", "/who off: first come, first served: " .. table.concat(order, " "))
+		end
+		-- one choice of four: each one's first step for a customer who does not say where they are
+		for mode, want in pairs({ now = "1 0 idle", ask = "0 1 idle", who = "0 0 who", key = "0 0 invite" }) do
+			ns.Ask.setMode(mode); fresh(); trade("wtb port to tb", "Ali"); settle()
+			local a = Core.nextAction()
+			local got = #invites .. " " .. questions() .. " " .. (#invites + questions() > 0 and "idle" or a.kind)
+			check(ns.Ask.mode() == mode and got == want, "the choice " .. mode .. ": " .. got)
+		end
+		-- never more than 4 whispers and 2 invites in half an hour, whatever they answer
+		ns.Ask.setMode("ask")
+		fresh()
+		for _ = 1, 20 do trade("wtb port to tb", "Ali"); settle(); whisper("yes", "Ali"); settle(); event("CHAT_MSG_SYSTEM", "Ali is already in a group."); settle(); wait(60); settle() end
+		check(#invites <= 2 and whispers("Ali") <= 4, "the limits: " .. #invites .. " invites, " .. whispers("Ali") .. " whispers")
+		print("  ask: the question, 28 answers and /who")
+		db.askFirst, db.sameCity, C_FriendList = false, false, list
+		db.keepWater, db.keepFood, db.sellWater, db.sellFood = keep[1], keep[2], keep[3], keep[4]
+		reset(); db.holds = {}
+	end
+
+	-- 19c. channels by their number, "uc > og", the player's own words, {from} and the two "Portal open" boxes
+	do
+		local Words, channel, info, chat = ns.Words, GetChannelName, C_ChatInfo, {}
+		local savedListen, savedAds = db.chanListen, db.adChannels
+		local function check(ok, what) if not ok then error("0.5.13: " .. what) end end
+		local function fresh() reset(); db.holds, db.refused = {}, {} end
+		local function line(name, zone, text, who) event("CHAT_MSG_CHANNEL", text, who, nil, name, nil, nil, zone, nil, name:gsub("^%d+%. ", "")) end
+		GetChannelName = function(i) local c = chat[i]; if c then return i, c[1] end return 0 end
+		C_ChatInfo = { GetChannelInfoFromIdentifier = function(name) for _, c in pairs(chat) do if c[1] == name then return { zoneChannelID = c[2] } end end end }
+		local function rows() local s = {}; for _, r in ipairs(Core.channelRows()) do s[#s + 1] = r.key end; return table.concat(s, ",") end
+
+		-- the Russian game: the numbers tell, and a saved setting of the old name is carried over once
+		chat = { { "Общий: Подгород", 1 }, { "Торговля: Город", 2 }, { "МагТакси", 0 }, { "ПоискСпутников", 26 } }
+		db.chanMoved, db.chanListen, db.adChannels = nil, { ["Общий: Подгород"] = false, ["Общий: Город"] = true }, { trade = true, ["Торговля: Город"] = false, ["Торговля: Подгород"] = true }
+		check(rows() == "say,yell,general,trade,МагТакси,lookingforgroup", "keys by number: " .. rows())
+		check(db.chanListen.general == false and not Core.listens("general") and db.chanListen["Общий: Подгород"] == nil, "a saved setting moves to the channel's key")
+		check(db.adChannels.trade == false and db.adChannels["Торговля: Город"] == nil, "the advert's too")
+		db.adChannels.trade = true
+		chat[2][1] = "Торговля: Подгород"; rows()
+		check(db.adChannels.trade == true and db.adChannels["Торговля: Подгород"] == nil, "carried once only")
+		db.chanListen = {}
+		fresh(); line("2. Торговля: Город", 2, "wtb port to tb", "Ali"); settle()
+		check(#invites == 1 and Core.findByName("Ali").source == "Trade", "Trade is read in every language")
+		fresh(); line("5. Торговля: Город", 0, "wtb port to tb", "Ali"); settle()
+		check(#invites == 0 and not Core.findByName("Ali"), "a channel of the players' own with such a name is not")
+		-- the English game: nothing changes, with the numbers or without them
+		chat = { { "General - Undercity", 1 }, { "Trade - City", 2 }, { "LocalDefense - Undercity", 22 }, { "LookingForGroup", 26 }, { "Trade (Services) - City", 42 }, { "Trade (Local) - City", 46 }, { "world", 0 } }
+		local with = rows(); C_ChatInfo = nil
+		check(with == rows(), "the English keys: " .. with .. " / " .. rows())
+		C_ChatInfo = { GetChannelInfoFromIdentifier = function() error("no such channel") end }
+		check(with == rows(), "an error of the game's")
+		GetChannelName, C_ChatInfo, db.chanListen, db.adChannels, db.chanMoved = channel, info, savedListen, savedAds, nil
+
+		-- "uc > og"
+		local function reads(text, here) return ns.Parser.parse(text, false, here and nil or nil, here) end
+		for _, text in ipairs({ "WTB UC > OG", "LF UC 2 OG", "wtb undercity -> orgrimmar pls", "wtb uc>og", "lf uc - og", "WTB UC > OG 50s", "need uc to og" }) do
+			local r = reads(text, "UC")
+			check(r and r.dest == "OG" and r.portal and r.here and not r.unsure, "a way: " .. text)
+			r = reads(text, "TB")
+			check(r and r.dest == "OG" and not r.here and ns.Parser.whereabouts(text, "TB") == "UC", "a way from another city: " .. text)
+			check(not reads(text, "OG"), "a way to our city: " .. text)
+		end
+		for _, text in ipairs({ "UC > OG", "uc to og", "uc->og", "UC > OG portal" }) do
+			local r = reads(text, "UC")
+			check(r and r.dest == "OG", "a bare way: " .. text)
+		end
+		check(reads("UC > OG", "UC").unsure and reads("uc to og", "UC").unsure, "a bare way is not sure")
+		for _, text in ipairs({ "UC > OG 50s", "Portals UC > OG TB 50s", "UC > OG / TB 50s each", "WTS UC > OG", "WTS uc 2 og", "running uc to og need healer", "lfg uc > og boat",
+			"uc to og open", "uc > uc", "og / tb", "anyone going uc to og by zeppelin", "uc > og > tb" }) do
+			check(not reads(text, "UC"), "no request: " .. text)
+		end
+		for _, text in ipairs({ "port to tb - uc", "lf port to tb > uc", "wtb port tb - uc" }) do check(not ns.Parser.route(text), "not a way: " .. text) end
+		fresh(); trade("UC > OG", "Ali"); settle(); wait(5)
+		row("Ali", "unsure", "a bare way"); check(#invites == 0 and #sent == 0, "a bare way gets nothing by itself")
+		fresh(); trade("LF UC > OG", "Ali"); settle(); check(#invites == 1, "a way with a word that asks")
+		fresh(); trade("LF OG > TB", "Ali"); settle(); row("Ali", "elsewhere", "a way from another city"); check(#invites == 0, "a way from another city")
+
+		for _, text in ipairs({ "wtb portt OG", "portt og", "LF protal to og", "any mage poort og pls", "wtb portall to org" }) do -- as seen in chat
+			local r = reads(text, "UC"); check(r and r.portal and r.dest == "OG", "a typing error: " .. text)
+		end
+		for text, want in pairs({ ["LF portal for  under"] = "UC", ["wtb port to under pls"] = "UC", ["wtb port tb under 50s"] = "TB",
+			["any mage portal for under 1g to tb"] = "TB", ["LF port to tb, portal for under 50s?"] = "TB" }) do
+			local r = reads(text, "OG"); check(r and r.dest == want, "under: " .. text)
+		end
+		for _, text in ipairs({ "wtb portal for under 1g", "need port for under a gold", "wts portal to under cost", "any port for under lvl 20" }) do
+			local r = reads(text, "OG"); check(not (r and r.dest), "a price, no city: " .. text)
+		end
+		check(not reads("LF prot for og", "UC") and not reads("wts portt og", "UC"), "no portal: prot, a seller")
+		-- own words: nothing saved, nothing changes (the parser itself is asked)
+		check(ns.Parser.parse == Words.parse and not ns.Parser.parse("куплю портал", false), "no own words: not read")
+		local function norm(s) return (Words.normalize(s)) end
+		check(norm("КУПЛЮ Портал, в Ёлку!") == " куплю портал в елку " and norm("ÇIĞ İstanbul IŞIK") == " çiğ istanbul işik " and norm("ΑΘΗΝΑ Žluť ŻÓŁW") == " αθηνα žluť żółw ", "small letters")
+		check(norm("|cff0070dd|Hspell:1|h[Портал: Подгород]|h|r?!") == " портал подгород ", "links and signs")
+		check(select(2, Words.normalize("Привет")) == 6, "letters are counted, not bytes")
+		local list, dropped = Words.split("портал,  ПОРТАЛ, a, и, x, 传送, the, куплю")
+		check(#list == 3 and list[1].word == "портал" and list[2].word == "传送" and #dropped == 4, "short and common words are left out: " .. #list .. "/" .. #dropped)
+		for _, bad in ipairs({ "x", 5, { portal = 7, cities = "no" }, { cities = { OG = true } } }) do
+			db.words = bad; Words.changed(); ns.Parser.parse("wtb port to tb", false); ns.Parser.refuses("ok")
+		end
+		db.words = {}; Words.changed(); Words.addPack(Words.PACKS[1])
+		local before = db.words.portal; Words.addPack(Words.PACKS[1]); check(db.words.portal == before, "a ready list is added once")
+		db.words.portal = db.words.portal .. ", 传送"; Words.changed()
+		local r = Words.parse("Куплю портал в Громовой Утёс", false, nil, "UC")
+		check(r and r.portal and r.dest == "TB" and r.ownWord and not r.wants, "Russian: a portal and the city")
+		r = Words.parse("wtb port Оргриммар", false, nil, "UC"); check(r and r.dest == "OG" and not r.ownWord, "an English request with an own city name")
+		check(not Words.parse("продам портал Громовой Утёс", false, nil, "UC") and not Words.parse("wts портал Громовой Утес", false, nil, "UC"), "sellers")
+		check(not Words.parse("куплю портал Штормград", false, { OG = true, TB = true }, "UC"), "a city we cannot open")
+		check(not Words.parse("wtb port Штормград", false, { OG = true, TB = true }, "UC"), "nor with an English request")
+		check(not Words.parse("куплю портал Подгород", false, nil, "UC"), "the city we stand in")
+		check(not Words.parse("наша группа прошла через портал и теперь все стоят в Громовой Утёс", false, nil, "UC"), "a story with a portal in it")
+		check(not Words.parse("куплю портал " .. ("ещё "):rep(40), false, nil, "UC") and Words.parse("куплю портал " .. ("ещё "):rep(30), false, nil, "UC"), "140 letters, not bytes")
+		r = Words.parse("有人传送吗?", false, nil, "UC"); check(r and r.portal, "words written without spaces")
+		check(not Words.parse("портальный камень где то рядом лежит", false, nil, "UC"), "whole words only")
+		-- by itself nothing goes out for them, whatever the settings
+		for _, s in ipairs({ { true, false, false }, { true, true, false }, { false, true, true } }) do
+			db.autoInvite, db.askFirst, db.sameCity = s[1], s[2], s[3]
+			fresh(); trade("куплю портал в тандер блафф", "Ali"); whisper("инв", "Veli"); settle(); wait(30); settle()
+			check(#invites == 0 and #sent == 0 and state == nil, "own words: " .. #invites .. " invites, " .. #sent .. " lines")
+			check(Core.findByName("Ali").dest == "TB" and Core.findByName("Veli"), "own words: they are on the list")
+		end
+		db.autoInvite, db.askFirst, db.sameCity = true, false, false
+		Core.invite(Core.findByName("Ali")); settle(); check(#invites == 1, "own words: the button invites")
+		fresh(); trade("куплю портал в тандер блафф", "Ali"); settle(); trade("wtb port to tb", "Ali"); settle(); check(#invites == 1, "asked again in English: as any request")
+		fresh(); trade("wtb port to tb", "Ali"); whisper("не пиши мне", "Ali"); settle()
+		check(Core.held(Core.findByName("Ali")) ~= nil and whispers("Ali") == 0, "an own word for stop"); db.refused = {}
+		fresh(); trade("UC > OG", "Ali"); trade("куплю портал", "Ali"); settle(); check(#invites == 0 and #sent == 0, "own words make no unsure row sure")
+		-- the window
+		ns.UI.wordsToggle(); local w = ns.UI.wordsWin
+		check(w and w.frame:IsShown(), "the window opens")
+		check(ns.UI.wordsTry("куплю портал в Громовой Утёс"):find("Thunder Bluff", 1, true) and ns.UI.wordsTry("куплю портал в Громовой Утёс"):find("on your key", 1, true), "trying a line")
+		check(ns.UI.wordsTry("продам портал"):find("Skipped", 1, true) and ns.UI.wordsTry("wtb port to tb"):find("by itself", 1, true) and ns.UI.wordsTry("hello") == "No request." and ns.UI.wordsTry("") == "", "what trying says")
+		check(#sent == 0 or whispers("Ali") == 0, "trying sends nothing")
+		ns.UI.wordsToggle(); check(not w.frame:IsShown(), "and closes")
+		db.words = nil; Words.changed()
+
+		-- {from} in a chat channel, and not in yell; left out by who does not want it
+		local target, msgAd, links, spell = Core.adTarget, db.msg.ad, db.adLinks, C_Spell
+		C_Spell = setmetatable({ GetSpellLink = function() return "|Hspell:1|h[P]|h" end }, { __index = spell })
+		Core.adTarget = function(kind) return kind == "yell" and "yell" or "trade" end
+		local all = Core.destList(true)
+		local linked = {}; for i = 1, #Core.offerDests() do linked[i] = "|Hspell:1|h[P]|h" end; linked = table.concat(linked, " ")
+		for _, c in ipairs({
+			{ "WTS {from}{dests}", false, nil, "WTS portals UC 2 " .. all }, { "WTS {from}{dests}", false, "yell", "WTS portals to " .. all },
+			{ "WTS {dests}", false, nil, "WTS portals to " .. all }, { "{from}mage: {dests}", false, nil, "UC 2 mage: portals to " .. all },
+			{ "WTS {from}{dests}", true, nil, "WTS UC 2 " .. linked }, { "WTS {from}{dests}", true, "yell", "WTS " .. linked }, { "WTS {dests}", true, nil, "WTS " .. linked },
+		}) do
+			db.msg.ad, db.adLinks = c[1], c[2]
+			local s = Core.adText(false, c[3])
+			check(s == c[4], "{from}: " .. s .. " instead of " .. c[4])
+		end
+		Core.adTarget, db.msg.ad, db.adLinks, C_Spell = target, msgAd, links, spell
+		-- the "Portal open" box
+		local standing = Core.openPortal; Core.openPortal = function() return "TB", 30 end
+		db.portalAdOn = true; check(Core.portalCalls() == "TB", "the horn calls for the open portal")
+		db.portalAdOn = false; check(Core.portalCalls() == nil, "switched off it does not")
+		fresh(); Core.portalAdvertise("TB"); check(#sent == 0, "nor does the countdown")
+		Core.openPortal, db.portalAdOn = standing, true
+
+		-- whisper to who joins the standing portal
+		for _, on in ipairs({ true, false }) do
+			db.portalUpWhisper = on
+			fresh(); trade("wtb port to tb", "Ali"); settle(); joins("Ali")
+			local open = Core.openPortal; Core.openPortal = function() return "TB", 30 end
+			fresh(); whisper("inv tb", "Veli"); settle(); joins("Veli"); settle()
+			local said = false; for _, s in ipairs(sent) do if s:find("is up, click it", 1, true) then said = true end end
+			Core.openPortal = open; groupEnds()
+			check(said == on, "the whisper to who joins the open portal: " .. tostring(on) .. " / " .. tostring(said))
+		end
+		db.portalUpWhisper = true
+		print("  0.5.13: channels by number, ways, own words, the boxes")
+		fresh()
+	end
+
+	-- 20. what one player gets by itself in 30 minutes: 2 invites, 4 whispers
+	reset()
+	for _ = 1, 8 do trade("WTB port to TB", "Giripcikan"); joins("Giripcikan"); groupEnds(); settle(); wait(130) end
+	print("  joins and leaves 8 times in 20 minutes: " .. #invites .. " invites, " .. whispers("Giripcikan") .. " whispers")
+	if #invites ~= 2 or whispers("Giripcikan") > 4 then error("limit: 2 invites, 4 whispers") end
+	trade("WTB port to TB", "Giripcikan")
+	row("Giripcikan", "limit", "the limit"); Core.invite(Core.findByName("Giripcikan"))
+	if #invites ~= 3 then error("limit: the mage's own press goes through") end
+	reset()
+	for _ = 1, 20 do trade("WTB port to TB", "Gruplu"); settle(); event("CHAT_MSG_SYSTEM", "Gruplu is already in a group."); settle(); wait(60) end
+	print("  in another group, asks every minute for 20 minutes: " .. #invites .. " invites, " .. whispers("Gruplu") .. " whispers")
+	if #invites > 2 or whispers("Gruplu") > 4 then error("limit: who is in another group") end
+	-- the price question is answered within the same four
+	reset()
+	for _ = 1, 10 do whisper("how much?", "Soran"); settle(); wait(65) end
+	if whispers("Soran") > 4 then error("limit: the price answer counts: " .. whispers("Soran")) end
+
+	-- 20b. found by the review of these rules
+	do
+		-- "stop" while the button already offers them: the very next press leaves them alone
+		reset(); db.autoInvite = false
+		trade("WTB port to TB", "Bekle"); ns.UI.applyAction(); whisper("stop", "Bekle")
+		key._PostClick(key, "LeftButton", true); key._PostClick(key, "LeftButton", false)
+		expect(0, "'stop' a moment before the press")
+		-- one press does one thing, however long it is held and whatever comes in between
+		reset()
+		trade("WTB port to TB", "Uzunbir"); trade("WTB port to TB", "Uzuniki")
+		ns.UI.applyAction(); key._PostClick(key, "LeftButton", true); clock = clock + 0.7; handlers.tick(); key._PostClick(key, "LeftButton", false)
+		expect(1, "the key held for 0.7 s over a tick")
+		key._PostClick(key, "LeftButton", true); key._PostClick(key, "LeftButton", false)
+		expect(2, "and pressed again")
+		reset()
+		whisper("water pls", "Alici"); joins("Alici"); trade("WTB port to TB", "Sonraki"); trade("WTB port to TB", "Sonraki")
+		local open, near, dist = InitiateTrade, CheckInteractDistance, Core.nextAction
+		local real = Core.nextAction
+		Core.nextAction = function() return { kind = "trade", entry = Core.findByName("Alici"), icon = 1, text = "trade" } end
+		InitiateTrade = function() end
+		ns.UI.applyAction(); key._PostClick(key, "LeftButton", true)
+		Core.nextAction = real; Core.findByName("Alici").water = false; Core.findByName("Alici").served = true; Core.findByName("Alici").tipTraded = true
+		ns.UI.applyAction(); clock = clock + 0.1; key._PostClick(key, "LeftButton", false)
+		InitiateTrade = open
+		if #invites ~= 0 then error("press: a trade opened by the press, then an invite nobody pressed for") end
+		-- the spell does not change under a held key
+		reset()
+		ns.UI.applyAction()
+		local spell, kind = key["@spell"], key["@type"]
+		key._PostClick(key, "LeftButton", true)
+		Core.nextAction = function() return { kind = "spell", spell = "Baska Bir Buyu", icon = 1, text = "x" } end
+		ns.UI.applyAction()
+		if key["@spell"] ~= spell or key["@type"] ~= kind then error("press: the spell changed under the held key") end
+		key._PostClick(key, "LeftButton", false)
+		if key["@spell"] ~= "Baska Bir Buyu" then error("press: after the release the button is set") end
+		Core.nextAction = real; ns.UI.applyAction()
+		-- 25 requests nobody pressed for: a whispered "inv" still gets its place
+		reset()
+		for i = 1, 25 do trade("WTB port to TB", "Dolu" .. string.char(96 + i)) end
+		whisper("inv", "Wanda")
+		expect(1, "a full queue, then a whispered 'inv'")
+		if invites[1] ~= "Wanda" or #Core.queue ~= 25 or Core.findByName("Dolua") then error("full queue: the oldest public row gives its place") end
+		trade("WTB port to TB", "Yenibiri")
+		if Core.findByName("Yenibiri") then error("full queue: another public one waits for a place") end
+		wait(310); trade("WTB port to TB", "Yenibiri")
+		if not Core.findByName("Yenibiri") then error("full queue: requests too old for the key give their place") end
+		-- a raid is made by the mage's press only
+		reset()
+		local raid, party, asked = db.autoRaid, C_PartyInfo, 0
+		db.autoRaid = true
+		C_PartyInfo = { ConvertToRaid = function() asked = asked + 1 end }
+		joins("Bir", "Iki", "Uc", "Dort"); whisper("inv", "Besinci"); settle()
+		if asked ~= 0 or whispers("Besinci") ~= 1 or Core.ourRaid then error("raid: not outside a press; they are told the group is full") end
+		local a2 = Core.nextAction()
+		if a2.kind ~= "invite" then error("raid: the key offers it: " .. tostring(a2.text)) end
+		press()
+		if asked ~= 1 then error("raid: the press makes it: " .. asked) end
+		C_PartyInfo, db.autoRaid = party, raid
+		-- the service off: whoever joins, is in another group, or was invited a moment ago hears nothing
+		reset(); db.tipFirst = true
+		for i, how in ipairs({ "joins", "grouped", "pressed" }) do
+			reset()
+			local who = "Kapan" .. ("abc"):sub(i, i)
+			trade("WTB port to TB", who); Core.invite(Core.findByName(who))
+			if how ~= "pressed" then settle() end
+			for s = #sent, 1, -1 do sent[s] = nil end
+			Core.setEnabled(false)
+			if how == "joins" then joins(who) elseif how == "grouped" then event("CHAT_MSG_SYSTEM", who .. " is already in a group.") end
+			settle()
+			if whispers(who) ~= 0 then error("service off: a whisper after it: " .. how) end
+			db.enabled = true
+		end
+		-- "tip first" is told once the city is known, when the invite could not say it
+		reset()
+		whisper("inv", "Eda"); settle(); whisper("tb", "Eda"); joins("Eda"); settle()
+		local first = 0
+		for _, s in ipairs(sent) do if s:lower():find("tip", 1, true) and s:find("WHISPER Eda", 1, true) and not s:find("Inviting", 1, true) then first = first + 1 end end
+		if first ~= 1 then error("tip first: asked " .. first .. " times") end
+		db.tipFirst = false
+		groupEnds()
+		-- the release that never came: the next press is right again, and a lone release (/click) works
+		reset(); ns.UI.applyAction()
+		key._PreClick(key, "LeftButton", true); key._PostClick(key, "LeftButton", true)
+		trade("WTB port to TB", "Yeniis"); ns.UI.applyAction()
+		key._PreClick(key, "LeftButton", true)
+		if key["@type"] then error("press: the old spell after a lost release") end
+		key._PostClick(key, "LeftButton", true)
+		expect(1, "a press after a lost release")
+		trade("WTB port to TB", "Yeniki"); clock = clock + 60; ns.UI.applyAction()
+		key._PreClick(key, "LeftButton", false); key._PostClick(key, "LeftButton", false)
+		expect(2, "/click a minute after a lost release")
+		-- the service off: the mage's own trade whisper and the thanks still go out, a decline takes the row off
+		reset()
+		whisper("inv", "Kapali"); settle(); Core.setEnabled(false)
+		event("CHAT_MSG_SYSTEM", "Kapali declines your group invitation.")
+		if Core.findByName("Kapali") or Core.askedAgain() then error("service off: the declined row goes, with no question") end
+		db.enabled = true
+		-- a full queue never drops the one the mage is being asked about
+		reset()
+		whisper("inv", "Sorulan"); settle(); event("CHAT_MSG_SYSTEM", "Sorulan declines your group invitation.")
+		if not Core.askedAgain() then error("full queue: the question is open") end
+		for i = 1, 26 do trade("WTB port to TB", "Dolar" .. string.char(96 + i)) end
+		if not (Core.askedAgain() and Core.findByName("Sorulan")) then error("full queue: the question lost its row") end
+		-- our mark: the game runs the button once per press, at the release for a mouse click, at the press for a key with
+		-- "cast on key down". Either way /tm runs once, alone or before a portal, and not again on a quick second press
+		for _, alone in ipairs({ true, false }) do
+			for _, onDown in ipairs({ true, false }) do
+				reset()
+				local ran, tried, markClicked = 0, false, Core.markClicked
+				Core.markClicked = function() tried = true end
+				Core.nextAction = function()
+					if alone then return not tried and { kind = "mark", marker = 1, icon = 1, text = "mark" } or { kind = "idle", icon = 1, text = "idle" } end
+					return { kind = "spell", spell = "Portal X", icon = 1, text = "portal", markWith = not tried and 1 or nil }
+				end
+				local function edge(down)
+					key._PreClick(key, "LeftButton", down)
+					if down == onDown and key["@type"] == "macro" and tostring(key["@macrotext"]):find("/tm", 1, true) then ran = ran + 1 end
+					key._PostClick(key, "LeftButton", down)
+				end
+				ns.UI.applyAction()
+				edge(true); clock = clock + 0.1; edge(false); clock = clock + 0.1; edge(true); clock = clock + 0.1; edge(false)
+				Core.markClicked, Core.nextAction = markClicked, real
+				if ran ~= 1 then error("mark: /tm ran " .. ran .. " times, alone " .. tostring(alone) .. ", on key down " .. tostring(onDown)) end
+			end
+		end
+		ns.UI.applyAction()
+		-- cut inside a colour code
+		for n = 235, 254 do
+			local cut = Core.cutChat(("x"):rep(n) .. "|cffffff00|Hworldmap:1:2:3|h[Pin]|h|r")
+			if cut:find("|", 1, true) then error("cut: half a code at " .. n .. ": " .. cut:sub(-12)) end
+		end
+		db.autoInvite = true
+	end
+
+	-- 16. after a /reload: the saved settings alone know who declined
+	reset()
+	trade("WTB port to TB", "Redci"); trade("WTB port to TB, im in org", "Uzakta"); decline("Redci"); trade("WTB port to TB", "Davetli")
+	whisper("inv", "Inatci"); decline("Inatci"); whisper("inv", "Inatci"); decline("Inatci")
+	expect(4, "before the /reload")
+	handlers.frame = nil
+	local again = {}
+	for _, f in ipairs({ "Data", "Parser", "Core", "../Who", "../Ask", "../Words", "UI", "../WordsUI" }) do assert(loadfile(dir .. "/" .. f .. ".lua"))("PortalForever", again) end
+	event("PLAYER_LOGIN")
+	again.Core.db().enabled = true
+	if #again.Core.queue ~= 0 then error("invites: the queue should be empty after a /reload") end
+	trade("WTB port to TB", "Redci"); whisper("port to tb pls", "Redci"); trade("WTB port to TB", "Uzakta")
+	whisper("stop spam inviting me", "Davetli"); trade("WTB port to TB", "Davetli")
+	whisper("inv", "Inatci"); trade("port to tb inv pls", "Inatci")
+	expect(4, "after a /reload")
+	if again.Core.held(again.Core.findByName("Redci")) ~= "declined" then error("invites: the decline should live through a /reload") end
+	clock = clock + 1801
+	handlers.frame = nil
+	again = {}
+	for _, f in ipairs({ "Data", "Parser", "Core", "../Who", "../Ask", "../Words", "UI", "../WordsUI" }) do assert(loadfile(dir .. "/" .. f .. ".lua"))("PortalForever", again) end
+	event("PLAYER_LOGIN")
+	if next(again.Core.db().holds) then error("invites: old holds should be forgotten at login") end
+
+	-- updated while the game was open: the new files are not there
+	do
+		local tick, said, show, part = handlers.tick, 0, print, {}
+		handlers.frame = nil
+		for _, f in ipairs({ "Data", "Parser", "Core", "Travel", "UI", "TravelUI" }) do
+			local chunk = loadfile(dir .. "/" .. f .. ".lua")
+			if chunk then chunk("PortalForever", part) end
+		end
+		print = function(s) if tostring(s):find("start it again", 1, true) then said = said + 1 end end
+		event("PLAYER_LOGIN"); SlashCmdList.PORTALFOREVER("")
+		print = show
+		if said ~= 2 or handlers.tick ~= tick then error("missing files: said " .. said .. " times") end
+	end
+
+	-- the texts: every version of every one of them, as another mage with this addon would hear it, and never twice in a row
+	do
+		local Core, P = ns.Core, ns.Parser
+		local db = Core.db()
+		local vary, msg, fill = db.varyText, db.msg, {}
+		local function check(ok, what) if not ok then error("texts: " .. what) end end
+		db.varyText, db.msg = true, {}
+		for k, v in pairs(ns.DEFAULTS.msg) do db.msg[k] = v end
+		local e = { short = "Aaaaaaaaaaaa Bbbbbbbbbbbb", name = "Aaaaaaaaaaaa Bbbbbbbbbbbb", portal = true, dest = "TB" }
+		local extra = { dests = "Org / UC / TB", gold = "20s", secs = "42", pin = "[Map Pin Location]", offer = "lvl 35 water", place = "Camp Mojache in Feralas", zone = "Feralas", from = "UC 2 ", route = "UC 2 Thunder Bluff" }
+		local n = 0
+		for key, default in pairs(ns.DEFAULTS.msg) do
+			local all = Core.versions(key)
+			check(#all >= 3 and all[1] == default, key .. " has " .. #all .. " versions")
+			for _, v in ipairs(all) do
+				n = n + 1
+				local want, got = {}, {}
+				for t in default:gmatch("{%a+}") do want[t] = true end
+				for t in v:gmatch("{%a+}") do got[t] = true end
+				for t in pairs(want) do check(got[t], key .. " without " .. t .. ": " .. v) end
+				for t in pairs(got) do check(want[t], key .. " with " .. t .. ": " .. v) end
+				local s = Core.fill(v, e, extra)
+				check(#s <= 255 and not s:find("[{}]"), key .. ": " .. #s .. " letters: " .. s)
+				-- what is said in public is no request for another mage's addon; a whisper is none where the default is none
+				local public = key == "ad" or key == "remoteAd" or key == "portalAd"
+				local known = { OG = true, UC = true, TB = true }
+				if P.parse(s, not public, known, "UC") and (public or not P.parse(Core.fill(default, e, extra), true, known, "UC")) then fill[#fill + 1] = key .. ": " .. s end
+			end
+		end
+		check(P.parse("LF port to TB /w me", false, { TB = true }, "UC"), "a customer who writes /w me")
+		check(#fill == 0, "read as a request:\n" .. table.concat(fill, "\n"))
+		-- by chance, never the one just sent, and all of them in the end
+		local seen, last, count = {}, nil, 0
+		for _ = 1, 200 do
+			local shown = Core.text("invite")
+			check(shown == Core.text("invite"), "the preview is what goes out")
+			local t = Core.takeText("invite")
+			check(t == shown and t ~= last, "the same text twice in a row")
+			if not seen[t] then seen[t], count = true, count + 1 end
+			last = t
+		end
+		check(count == #Core.versions("invite"), "only " .. count .. " of them are used")
+		-- the player's own: one is always that one, more with " // ", empty is not sent
+		db.msg.invite = "my own {name}"; check(Core.takeText("invite") == "my own {name}" and Core.takeText("invite") == "my own {name}", "an own text stays")
+		db.msg.invite = "one // two //  // /w me // "; check(table.concat(Core.versions("invite"), "|") == "one|two|/w me", "own versions: " .. table.concat(Core.versions("invite"), "|"))
+		local a, b = Core.takeText("invite"), Core.takeText("invite"); check(a ~= b, "own versions in turn")
+		for _, v in ipairs({ "", " // " }) do db.msg.invite = v; check(Core.takeText("invite") == "", "empty is not sent") end
+		db.msg.invite = nil; check(Core.takeText("invite") == "", "no text at all")
+		-- switched off: always the first
+		db.varyText, db.msg.invite = false, "one // two"
+		for _ = 1, 5 do check(Core.takeText("invite") == "one" and Core.takeText("thanks") == ns.DEFAULTS.msg.thanks, "switched off: the first one") end
+		-- the advert: what the preview shows is sent, and the next one is another
+		db.varyText = true
+		local said, send, target, sell, ready, lastSent = nil, SendChatMessage, Core.adTarget, db.sellPortals, Core.portalReady, nil
+		SendChatMessage = function(t) said = t end
+		Core.adTarget = function() return "yell" end
+		Core.portalReady = function() return true end
+		for _ = 1, 6 do
+			clock = clock + 40
+			local shown = Core.adText()
+			Core.advertise()
+			check(said == shown and said ~= lastSent, "the advert: " .. tostring(said) .. " / " .. tostring(shown))
+			lastSent = said
+		end
+		SendChatMessage, Core.adTarget, Core.portalReady, db.sellPortals = send, target, ready, sell
+		db.varyText, db.msg = vary, msg
+		print("  texts: " .. n .. " versions, never the same twice in a row")
+	end
+
+	-- 21. settings of 0.5.12: auto-invite stays as it was, the two questions about the place are off
+	local function login(change)
+		change(PortalForeverDB)
+		local lines, add = {}, DEFAULT_CHAT_FRAME.AddMessage
+		DEFAULT_CHAT_FRAME.AddMessage = function(_, m) lines[#lines + 1] = m end
+		handlers.frame = nil
+		local new = {}
+		for _, f in ipairs({ "Data", "Parser", "Core", "../Who", "../Ask", "../Words", "Travel", "UI", "../WordsUI", "TravelUI" }) do
+			local chunk = loadfile(dir .. "/" .. f .. ".lua")
+			if chunk then chunk("PortalForever", new) end
+		end
+		event("PLAYER_LOGIN")
+		DEFAULT_CHAT_FRAME.AddMessage = add
+		local said = 0
+		for _, m in ipairs(lines) do if m:find("no longer invited by themselves", 1, true) then said = said + 1 end end
+		return new.Core.db(), said
+	end
+	local old = { inv = db.msg.invite, where = db.msg.whereTo }
+	local d, said = login(function(p)
+		p.autoInvite, p.inviteByKey, p.askDeclined, p.declineWait, p.noTipWhisper = true, nil, nil, nil, nil
+		p.msg.invite, p.msg.whereTo = "Hi {name}! Inviting you for {service}. I'm in {city}. Tips are welcome :)", "my own {name}"
+	end)
+	if not d.autoInvite or d.askFirst or d.sameCity or said ~= 0 or not d.askDeclined or d.declineWait ~= 5 or d.noTipWhisper then error("update: invites stay on, no question first, 5 minutes, no 'no tip' whisper") end
+	if d.msg.invite ~= ns.DEFAULTS.msg.invite or d.msg.whereTo ~= "my own {name}" then error("update: the old default text is replaced, an own one stays") end
+	d = login(function(p) p.autoInvite = false end)
+	if d.autoInvite then error("update: who had switched it off keeps it off") end
+	d = login(function(p) p.autoInvite, p.inviteByKey = false, true end) -- a test build of 0.5.13 had switched it off
+	if not d.autoInvite or d.inviteByKey ~= nil then error("update: the test build's switch-off is taken back") end
+	d = login(function(p) p.autoInvite = false end)
+	if d.autoInvite then error("update: taken back once only") end
+	-- the invite is one choice: a new install, the test builds' two boxes, and the four buttons of the settings page
+	for want, set in pairs({ now = {}, who = { true, true, true }, key = { false, true, true }, ask = { true, true, false } }) do
+		d = login(function(p) p.autoInvite, p.askFirst, p.sameCity = set[1], set[2], set[3] end)
+		local got = d.autoInvite and (d.sameCity and not d.askFirst and "who" or d.askFirst and "ask" or "now") or not (d.askFirst or d.sameCity) and "key"
+		if got ~= want then error("update: the invite choice is " .. tostring(got) .. ", not " .. want) end
+	end
+	do
+		local create, radios = CreateFrame, {}
+		CreateFrame = function(kind, name, parent, template, ...)
+			local f = create(kind, name, parent, template, ...)
+			if template == "UIRadioButtonTemplate" then f.SetChecked = function(self, v) self.on = v end; radios[#radios + 1] = f end
+			return f
+		end
+		d = login(function(p) p.autoInvite, p.askFirst, p.sameCity = true, false, false end)
+		SlashCmdList.PORTALFOREVER("")
+		CreateFrame = create
+		if #radios ~= 4 then error("the settings page shows " .. #radios .. " invite choices") end
+		local seen = {}
+		for _, r in ipairs(radios) do
+			r._OnClick(r)
+			local on = {}
+			for _, o in ipairs(radios) do if o.on then on[#on + 1] = o.mode end end
+			seen[#seen + 1] = table.concat(on, "+") .. "=" .. tostring(d.autoInvite) .. "/" .. tostring(d.askFirst) .. "/" .. tostring(d.sameCity)
+		end
+		local all = table.concat(seen, " ")
+		if all ~= "now=true/false/false ask=true/true/false who=true/false/true key=false/false/false" then error("the invite choice: " .. all) end
+		print("  the invite: one choice of four")
+		d = login(function(p) p.autoInvite, p.askFirst, p.sameCity = true, false, false end)
+	end
+	-- the advert's {from}: once put in front of a saved {dests}, never again once the player took it out
+	local ad = db.msg.ad
+	for text, want in pairs({ [(ns.DEFAULTS.msg.ad:gsub("{from}", ""))] = ns.DEFAULTS.msg.ad, ["my {dests} here"] = "my {from}{dests} here", ["no city word"] = "no city word",
+		["{from}- {dests}"] = "{from}- {dests}" }) do
+		d = login(function(p) p.fromWord, p.msg.ad = nil, text end)
+		if d.msg.ad ~= want then error("update: the advert: " .. d.msg.ad) end
+		d = login(function(p) p.msg.ad = "my {dests} here" end)
+		if d.msg.ad ~= "my {dests} here" then error("update: who takes {from} out keeps it out: " .. d.msg.ad) end
+	end
+	db.msg.ad = ad
+	d = login(function(p) p.portalAdOn, p.portalUpWhisper, p.words = nil, nil, nil end)
+	if d.portalAdOn ~= true or d.portalUpWhisper ~= true or type(d.words) ~= "table" then error("update: the new boxes start as it was before") end
+	db.msg.invite, db.msg.whereTo = old.inv, old.where
+	print("  update from 0.5.12: auto-invite as it was")
+
+	handlers.frame, handlers.tick = saved.frame, saved.tick
+	C_PartyInfo, InviteUnit, IsInGroup, UnitExists, UnitName, C_Map.GetBestMapForUnit = saved.party, saved.invite, saved.group, saved.exists, saved.name, saved.map
+	GetRealZoneText, UnitIsGroupLeader, GetNumGroupMembers, time = saved.zone, saved.leader, saved.members, saved.time
+	db.autoInvite, db.enabled, db.remoteOn, db.autoWhisper = saved.auto, saved.enabled, saved.remote, saved.whisper
+	Core.clear()
 end

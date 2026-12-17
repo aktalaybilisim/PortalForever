@@ -70,10 +70,12 @@ crop("120726_110407", (39, 570, 98, 630), "ico_food", BIG)
 crop("121526_111148", (90, 652, 126, 688), "ico_chat", BIG)
 crop("121326_111600", (327, 694, 362, 729), "ico_horn", BIG)  # counts down to the next advert: 3:12
 crop(os.path.join(ROOT, "media", "shot_bar.png"), (279, 127, 321, 169), "ico_horn_due", BIG)  # time for it: a red "!"
+crop("121726_062807", (1343, 158, 1372, 187), "ico_scroll", BIG)  # Scroll of Liminal Passage
 crop("120326_143317", (813, 396, 1002, 522), "portal_open")  # a real portal to Orgrimmar, in Undercity
 crop(TAB, (592, 330, 1349, 621), "tab_portals")
 crop("120326_232954", (601, 189, 1338, 242), "tab_earned")
-crop(os.path.join(ROOT, "media", "shot_bar.png"), (11, 11, 480, 110), "bar_forever")
+# the Portal window over the bar; the players' names were covered before the picture came into the repo
+crop(os.path.join(SRC, "portal_window.png"), (2, 272, 417, 363), "bar_forever")
 crop(os.path.join(ROOT, "media", "shot_bar_classic.png"), (11, 11, 505, 113), "bar_era")
 crop(RETAIL % "121526_092150", (49, 447, 470, 537), "bar_retail")
 
@@ -90,7 +92,7 @@ CSS = """<style>
 .sq b{position:absolute;font-weight:400;color:#fff;line-height:1;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000,1px 1px 1px #000}
 .cap{display:inline-grid;place-items:center;background:#0c1a27;border:1.4px solid #5ca3d1;border-radius:3px;box-shadow:0 0 0 1px #05070a,inset 0 0 0 1px #05070a,inset 0 0 0 2px #24465d;color:#fff}
 .chat{background:#000000b8;border:2px solid #a58a4c;border-radius:6px;box-shadow:0 0 0 2px #05070a,0 18px 50px #000a;font-size:32px;line-height:1.3;text-shadow:2px 2px 0 #000;color:#fff}
-.w{color:#ff80ff}.p{color:#76c8ff}.a{color:#69ccf0}.t{color:#ffc0c0}.l{color:#71d5ff}
+.pin{color:#ff0}.w{color:#ff80ff}.p{color:#76c8ff}.a{color:#69ccf0}.t{color:#ffc0c0}.l{color:#71d5ff}
 .big{position:absolute;left:0;right:0;text-align:center;color:#ff5a1e;text-shadow:0 3px 0 #000,0 0 14px #000,0 0 30px #000}
 </style>"""
 
@@ -127,12 +129,11 @@ def bar(k, ico, title, line, part=1.0, col=GOLD, money="2g 30s", key="SHIFT-F", 
                '<div class=row style="gap:8px;justify-content:center;margin-top:10px">%s</div>' % buttons if buttons else "", more))
 
 
-def timer(city, ico, secs, size=40):
-    """The countdown over the bar while a portal stands."""
-    col = "#ff4d40" if secs <= 10 else "#ffd100" if secs <= 20 else "#73ff73"
-    return ('<div class="g row" style="gap:%dpx;justify-content:center;font-size:%dpx;color:%s;text-shadow:2px 2px 0 #000,0 0 8px #000">'
-            '<span class=sq style="width:%dpx;height:%dpx;background-image:url(%s.png)"></span>Portal to %s: %d s</div>'
-            % (size // 3, size, col, size * 1.2, size * 1.2, ico, city, secs))
+def under(at, secs, n=7):
+    """The countdown of an open portal, under its own button (the at-th of n, from 0)."""
+    return '<div class=row style="gap:8px;justify-content:center;margin-top:5px">%s</div>' % "".join(
+        '<span style="width:40px;display:grid;place-items:center"><span style="%s">%s</span></span>'
+        % ("font-size:19px;line-height:1.15;color:#fff5c7;background:#0a1018e6;border-radius:9px;padding:0 5px;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000" if i == at else "", secs if i == at else "") for i in range(n))
 
 
 def key(t, w, h, f):
@@ -184,20 +185,20 @@ C["02_requests"] = page("bg_fire", DARK, CSS + '''<div class=in><h1>It hears you
     + '</div>' + NOTE)
 
 C["03_whispers"] = page("bg_org", LEFT, CSS + '''<div class=in><div style="width:720px"><h1>Invited and answered for you</h1>
-<p class=s>The player is invited at once and gets a whisper. No city said? It asks. Group full? They are told, and invited when a place is free.</p>
+<p class=s>The player is invited at once, with one whisper: the city, your price and a map pin to you. No city said? It asks.</p>
 <p class=s>The whole talk is in a small window of its own, so your chat stays clean.</p>
-<p class=s>Every text can be changed.</p></div></div>
-<div class="chat g abs" style="left:850px;top:110px;width:980px;padding:18px 30px 30px;font-size:36px;line-height:1.34">
+<p class=s>The texts vary, so it never reads the same twice in a row. Every one can be changed.</p></div></div>
+<div class="chat g abs" style="left:850px;top:96px;width:980px;padding:18px 30px 30px;font-size:36px;line-height:1.34">
 <div class=row style="justify-content:space-between;color:#ffd100;font-size:30px;margin-bottom:12px"><span>Portal</span><span class=row style="gap:14px;font-size:28px">
 ''' + "".join('<span style="background:#6d0f0c;border:2px solid #777;border-radius:6px;padding:0 14px">%s</span>' % t for t in ("Copy", "A-", "A+")) + '''</span></div>
 <div><span class=a>Portal Forever:</span> [Priest]: Portal Undercity (Trade)</div>
-<div class=w>To [Priest]: Hi Priest! Inviting you for a portal to Undercity. I'm in Orgrimmar. Tips are welcome :)</div>
-<div class=w>To [Warrior]: Hi Warrior! Inviting you, I'm in Orgrimmar. Where do you want to go? (Undercity / Thunder Bluff)</div>
+<div class=w>To [Priest]: Hi Priest! Inviting you for a portal to Undercity. I'm in Orgrimmar. Free, tips welcome :) I'm here: <span class=pin>[Map Pin Location]</span></div>
+<div class=w>To [Warrior]: Hi Warrior! Inviting you, I'm in Orgrimmar. Where do you want to go? (Undercity / Thunder Bluff) Free, tips welcome :)</div>
 <div class=w>[Warrior] whispers: tb pls</div>
 <div class=p>[Party Leader] [Mage]: Portal to Undercity is up, click it! Safe travels :)</div>
 <div><span class=a>Portal Forever:</span> Priest tipped 1g</div>
 <div class=w>To [Priest]: Thank you for the 1g tip, Priest! Have fun :)</div>
-<div class=w>[Priest] whispers: thanks, that was fast!</div></div>
+</div>
 <div class=abs style="left:850px;top:722px">''' + bar(2.28, TB, "Portal: Thunder Bluff&nbsp; (Warrior)", "Next advert&nbsp; 3:12", .36) + '</div>' + NOTE)
 
 
@@ -217,14 +218,13 @@ C["04_one_key"] = page("bg_tb", ALL, CSS + '''<div class=in><h1>One key does wha
     + '</div>' + NOTE)
 
 C["05_portal"] = page("bg_uc", LEFT, CSS + '''<div class=in><div style="width:760px"><h1>Fill the portal before it closes</h1>
-<p class=s>A countdown shows how long your portal still stands.</p>
+<p class=s>An open portal counts down under its own button on the bar.</p>
 <p class=s>The green number on a city is how many in your group wait for it.</p>
 <p class=s>Places left? One click on the horn calls more customers for the seconds that remain.</p></div></div>
 <img class="shot abs" src=portal_open.png style="left:1100px;top:70px;width:540px;height:360px">
-<div class=abs style="left:940px;top:458px;width:860px">''' + timer("Orgrimmar", ORG, 42, 44) + '''</div>
-<div class=abs style="left:940px;top:530px">''' + bar(2, TB, "Portal: Thunder Bluff&nbsp; (Hunter)", "Portal to Org open 42 s: click the horn for customers", .7, GREEN,
-    buttons=HORDE(btn(ORG, 8, 3), btn(UC, off=True), btn(TB, 8, 1))) + '''</div>
-<div class="chat g abs t" style="left:940px;top:862px;width:860px;padding:14px 26px;font-size:34px">[Trade] [Mage]: Portal UC 2 Orgrimmar is open for 42 more sec! Want in? /w me 'inv Orgrimmar' :)</div>''' + NOTE)
+<div class=abs style="left:940px;top:462px">''' + bar(2, TB, "Portal: Thunder Bluff&nbsp; (Hunter)", "Portal to Org open 42 s: click the horn for customers", .7, GREEN,
+    buttons=HORDE(btn(ORG, 8, 3), btn(UC, off=True), btn(TB, 8, 1)), more=under(1, "42s")) + '''</div>
+<div class="chat g abs t" style="left:940px;top:868px;width:860px;padding:14px 26px;font-size:34px">[Trade] [Mage]: Portal UC 2 Orgrimmar is open for 42 more sec! Want in? /w me 'inv Orgrimmar' :)</div>''' + NOTE)
 
 
 def slots(items, n=4):
@@ -312,5 +312,83 @@ C["12_settings"] = page("bg_pond", TOP, CSS + '''<div class=in><h1>Your words, y
         ("Your keys", "One for the next thing, one for each city if you like."),
         ("Your language", "English or Turkish.")))
     + '</div>')
+
+
+
+# travel_*.png and portal_window.png: screenshots whose player names were covered before they came into the repo
+C["13_travel"] = page("bg_camp", LEFT, CSS + '''<div class=in><div style="width:590px"><h1>Travel to a far zone</h1>
+<p class=s>Pick a zone and see who is there, the players in a town with an inn first. One click asks one of them for a short invite.</p>
+<p class=s>Then it is your key, one press each: use the Scroll of Liminal Passage, accept the teleport, leave their group.</p>
+<p class=s style="color:#ffd24a">Only on WoW Forever</p>
+<p class=lab style="color:#cdbd9f">Screenshot, the players' names are covered.</p></div></div>
+<img class="shot abs" src=travel_ask.png style="left:730px;top:116px;width:1110px">''')
+
+C["18_travel_steps"] = page("bg_camp", ALL, CSS + '''<div class=in><h1>Pick a zone, ask in your own words</h1>
+<p class=s style="width:1700px">Each zone with its level and its inn towns. You write the whisper once; name, place and zone fill in by themselves.</p></div>
+<img class="shot abs" src=travel_pick.png style="left:96px;top:320px;width:846px">
+<img class="shot abs" src=travel_whisper.png style="left:978px;top:320px;width:846px">
+<div class=lab style="position:absolute;left:96px;top:996px;color:#cdbd9f">WoW Forever. Screenshots, the players' names are covered.</div>''')
+
+
+def mouse(right, z=150):
+    """A mouse with its left or right button lit."""
+    lit = '<path d="%s" fill=#ffd24a stroke=none />' % ("M52 8h8a28 28 0 0 1 28 28v10H52z" if right else "M48 8h-8a28 28 0 0 0-28 28v10h36z")
+    return ('<svg width=%d height=%d viewBox="0 0 100 130" fill=none stroke=#cdbd9f stroke-width=5 stroke-linejoin=round>%s'
+            '<rect x=12 y=8 width=76 height=114 rx=36 /><path d="M12 46h76M50 8v38"/></svg>' % (z, z * 1.3, lit))
+
+
+C["14_their_group"] = page("bg_tb", LEFT, CSS + '''<div class=in><div style="width:700px"><h1>In a group?<br>You join theirs</h1>
+<p class=s>Your invite cannot reach a player who is in a group. So you ask to join theirs, and they are told in a whisper.</p>
+<p class=s>They tipped and went through the portal? You leave their group by yourself, and the next customers are invited.</p>
+<p class=s style="color:#ffd24a">WoW Forever and retail</p></div></div>
+<div class="chat g abs" style="left:850px;top:110px;width:980px;padding:22px 30px 26px;background:#0c0906ea;font-size:36px;line-height:1.36">
+<div class=t>[Trade] [Priest]: WTB port to org</div>
+<div style="color:#ffff00">Priest is already in a group.</div>
+<div class=w>To [Priest]: Hi Priest! You are in a group already, so I asked to join it. Let me in for a portal to Orgrimmar :)</div>
+<div class=w>[Priest] whispers: sure, come in</div>
+<div><span class=a>Portal Forever:</span> Priest tipped 1g</div>
+<div class=w>To [Priest]: Thank you for the 1g tip, Priest! Have fun :)</div>
+<div><span class=a>Portal Forever:</span> Priest tipped and is served: leaving the group.</div></div>
+<div class=abs style="left:850px;top:722px">''' + bar(2.28, ORG, "Portal: Orgrimmar&nbsp; (Priest)", "Next advert&nbsp; 3:12", .36) + '''</div>''' + NOTE)
+
+
+def click(right, ico, count, t, s):
+    return ('<div class="plate row" style="width:838px;padding:38px 44px;gap:44px">%s%s<div style="flex:1"><div class=h2>%s</div><div class=lab style="margin-top:10px">%s</div></div></div>'
+            % (mouse(right, 120), btn(ico, count, z=160), t, s))
+
+
+C["15_stock"] = page("bg_pond", ALL, CSS + '''<div class=in><h1>Water on the left click, food on the right</h1>
+<p class=s style="width:1600px">While nobody waits, the bar fills your stock for the next customers. You choose with the click what is made first.</p></div>
+<div class=abs style="left:480px;top:330px">''' + bar(2.23, WATER, "Left water (40), right food (20)", "Next advert&nbsp; 3:12", .36) + '''</div>
+<div class="abs row" style="left:96px;top:640px;width:1728px;justify-content:space-between">'''
+    + click(False, WATER, 40, "Left click", "Or your key: water, in the best rank you know.")
+    + click(True, FOOD, 20, "Right click", "On the bar's icon or on the key next to it: food.")
+    + '''</div><div class=lab style="position:absolute;left:96px;top:948px;color:#cdbd9f">WoW Forever and Classic Era. In retail there is one for both: Mana Buns.</div>''' + NOTE)
+
+
+def new(art, t, s):
+    return ('<div class="plate row" style="width:842px;height:196px;padding:0 34px;gap:32px">%s<div style="flex:1"><div class=h2 style="font-size:38px">%s</div>'
+            '<div class=lab style="margin-top:6px;font-size:28px">%s</div></div></div>' % (art, t, s))
+
+
+JOIN = '<circle cx=34 cy=34 r=13 /><path d="M12 80c0-16 9-26 22-26s22 10 22 26M66 34h24M78 22v24"/>'
+TALK = '<path d="M14 20h72v44H46L28 82V64H14z"/><path d="M30 36h40M30 49h26" stroke-width=5 />'
+WORDS = '<path d="M16 82 36 20l20 62M23 62h26"/><path d="M62 48h28M76 40v8M86 48c-2 16-12 28-24 34M66 58c4 10 14 20 24 24" stroke-width=5 />'
+NO = '<circle cx=50 cy=50 r=34 /><path d="M26 26l48 48"/>'
+C["16_new"] = page("bg_beach", DARK, CSS + '''<div class=in><h1>New in 0.5.13</h1></div>
+<div class=abs style="left:96px;top:226px;width:1728px;display:flex;flex-wrap:wrap;gap:30px 44px">'''
+    + new(btn("ico_scroll", z=118), "Travel to a far zone", "Pick a zone, ask a player there for an invite, take the scroll. WoW Forever.")
+    + new(tile(JOIN, 118), "Customers in a group", "You ask to join theirs, and leave it once they tipped and went through.")
+    + new(tile(TALK, 118), "One whisper, not three", "City, price and map pin in one line, and not the same words each time.")
+    + new(tile(NO, 118), "A no is a no", "Who declines or says stop is left alone. At most 2 invites in 30 minutes.")
+    + new(tile(WORDS, 118), "Any language", "Add your own words for portal, water and the cities, or a ready list.")
+    + new(btn(WATER, 40, z=118), "Left water, right food", "Two clicks for the stock. An open portal counts down under its own button.")
+    + '''</div>''' + NOTE)
+
+C["17_window"] = page("bg_uc", LEFT, CSS + '''<div class=in><div style="width:690px"><h1>Your customers in one window</h1>
+<p class=s>Their whispers, the group chat and what the addon heard: in the Portal window, not in between your guild chat.</p>
+<p class=s>Below it the one-key bar: what comes next, how long your portal stands, and your runes, water and food.</p>
+<p class=s style="color:#cdbd9f;font-size:30px">A screenshot of WoW Forever. The players' names are covered.</p></div></div>
+<img class="shot abs" src=portal_window.png style="left:880px;top:72px;width:940px">''')
 
 render(C)

@@ -2,7 +2,7 @@
 ## Title: Portal Forever
 ## Notes: Mage portal and Mana Bun seller for retail WoW. Spots requests in city chat, invites the player, fills the trade window and tracks tips. One button (or key) does the next thing.
 ## Author: aktalaybilisim
-## Version: 0.5.12
+## Version: 0.5.13
 ## SavedVariables: PortalForeverDB
 ## IconTexture: Interface\AddOns\PortalForever\Media\Logo
 ## AddonCompartmentFunc: PortalForever_OnAddonCompartmentClick
@@ -12,4 +12,8 @@
 Retail\Data.lua
 Retail\Parser.lua
 Retail\Core.lua
+Who.lua
+Ask.lua
+Words.lua
 Retail\UI.lua
+WordsUI.lua

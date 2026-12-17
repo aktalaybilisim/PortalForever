@@ -227,6 +227,25 @@ local function edit(parent, w, x, y, get, set, numeric, onChange)
 	return e
 end
 
+-- A box with a text that is sent: several versions fit, and the tooltip lists what goes out in turn (Core.versions).
+function UI.versionBox(e, key, name, hint)
+	e:SetMaxLetters(1000)
+	e:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		tipLine(name)
+		if hint then GameTooltip:AddLine(T(hint), 0.8, 0.8, 0.8, true) end
+		local list = Core.versions(key)
+		if #list > 1 then
+			tipLine(L("Her seferinde bunlardan biri gider:", "Each time one of these is sent:"))
+			for _, v in ipairs(list) do GameTooltip:AddLine("- " .. v, 1, 1, 1, true) end
+		elseif db.varyText and #list == 1 then
+			GameTooltip:AddLine(T(L("Hep bu gider. Başka söyleyiş eklemek için araya \" // \" yaz.", "Always this one. Add other versions with \" // \" between them.")), 0.5, 1, 0.5, true)
+		end
+		GameTooltip:Show()
+	end)
+	e:SetScript("OnLeave", hideTip)
+end
+
 local function label(parent, s, x, y, fontObject)
 	local fs = text(parent, fontObject or F_WHITE)
 	at(fs, parent, x, y)
@@ -481,6 +500,13 @@ local portalKeys = {} -- city code -> hidden secure button for that city's key b
 
 -- Counts and greying every refresh; the spells themselves only out of combat and only when they change.
 local shownSig
+-- What a secure button does, for the log, when it changes after login. Every login wrote some 16 such lines, and the
+-- 400 the log keeps held nothing else.
+local function logChange(button, text)
+	if button.logged and button.logged ~= text then Core.log(text) end
+	button.logged = text
+end
+
 local function refreshSpells()
 	local combat = InCombatLockdown()
 	if not combat then
@@ -518,7 +544,7 @@ local function refreshSpells()
 		local sig = tostring(left) .. ":" .. tostring(right)
 		if not combat and b.sig ~= sig then
 			local leftName, rightName = left and Core.spellName(left), right and Core.spellName(right)
-			Core.log(L("Büyü butonu ayarı: ", "Spell button set: ") .. tostring(s.code or s.kind) .. " -> " .. tostring(leftName or "-"))
+			logChange(b, L("Büyü butonu ayarı: ", "Spell button set: ") .. tostring(s.code or s.kind) .. " -> " .. tostring(leftName or "-"))
 			b:SetAttribute("type1", leftName and "spell" or nil)
 			b:SetAttribute("spell1", leftName)
 			b:SetAttribute("type2", rightName and "spell" or nil)
@@ -537,7 +563,7 @@ local function refreshSpells()
 		local sig = tostring(left) .. ":" .. tostring(shift)
 		if mini.sig ~= sig then
 			mini.sig = sig
-			Core.log(L("Simge büyüsü: ", "Icon spells: ") .. tostring(left or "-") .. " / " .. tostring(shift or "-"))
+			logChange(mini, L("Simge büyüsü: ", "Icon spells: ") .. tostring(left or "-") .. " / " .. tostring(shift or "-"))
 			mini:SetAttribute("type1", left and "spell" or nil)
 			mini:SetAttribute("spell1", left)
 			mini:SetAttribute("shift-type1", shift and "spell" or nil)
@@ -549,7 +575,7 @@ local function refreshSpells()
 		local d = ns.DEST[code]
 		local name = code ~= here and Core.spellKnown(d.portal) and Core.spellName(d.portal) or nil
 		if not combat and b:GetAttribute("spell") ~= name then
-			Core.log(L("Şehir tuşu ayarı: ", "City key set: ") .. code .. " -> " .. tostring(name or "-"))
+			logChange(b, L("Şehir tuşu ayarı: ", "City key set: ") .. code .. " -> " .. tostring(name or "-"))
 			b:SetAttribute("type", name and "spell" or nil)
 			b:SetAttribute("spell", name)
 		end
@@ -625,7 +651,7 @@ local function buildAdButton(parent, x, y, size)
 	b.icon:SetTexture(AD_ICON)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:SetScript("OnClick", function(self, mouse)
-		if Core.openPortal() then
+		if Core.portalCalls() then
 			-- our portal stands: call customers to it ("open for 42 more sec")
 			Core.portalAdvertise(mouse == "RightButton" and "yell" or nil)
 		else
@@ -712,7 +738,7 @@ local function refreshAdButtons()
 	elseif state == "ago" then
 		label = L("Son reklam ", "Last advert ") .. clock(secs) .. L(" önce", " ago")
 	end
-	local pcode, pleft = Core.openPortal()
+	local pcode, pleft = Core.portalCalls()
 	if pcode then
 		value, r, g, b = pleft / (ns.PORTAL_SECONDS or 60), 0.3, 0.8, 0.4
 		label = string.format(L("%s portalı açık %d sn: borazana tıkla, müşteri çağır", "Portal to %s open %d s: click the horn for customers"),
@@ -734,7 +760,7 @@ local function actionTooltip(self)
 	tipLine(L("Tıkla ya da atadığın tuşa bas: sıradaki portalı açar,", "Click or press your bound key: opens the next portal,"), 0.8, 0.8, 0.8)
 	tipLine(L("Mana Bun yapar ya da trade açar.", "conjures Mana Buns or opens a trade."), 0.8, 0.8, 0.8)
 	tipLine(L("Tuş atama: Esc > Options > Keybindings > AddOns > Portal Forever", "Key binding: Esc > Options > Keybindings > AddOns > Portal Forever"), 0.8, 0.8, 0.8)
-	tipLine(L("Makro: /click PortalForeverActionButton", "Macro: /click PortalForeverActionButton"), 0.8, 0.8, 0.8)
+	tipLine(L("Makro: /click PortalForeverActionButton LeftButton 1", "Macro: /click PortalForeverActionButton LeftButton 1"), 0.8, 0.8, 0.8)
 	if self == bar.panel then
 		tipLine(db.ui.barLocked and L("Konum kilitli   Sağ tık: ana pencere", "Position locked   Right click: main window")
 			or L("Sürükle: taşı   Sağ tık: ana pencere", "Drag: move   Right click: main window"), 0.8, 0.8, 0.8)
@@ -758,7 +784,16 @@ end
 -- After a click on a one-key button (a key press is a click too). The trade step is not a spell: it runs here. A key
 -- press clicks twice (down and up), hence the half second guard.
 local lastMarkClick, lastKickClick = 0, 0
-local function afterClick(_, _, down)
+local function afterClick(b, _, down)
+	-- Both edges of one press come here, and the action may change between them (a trade opens, a second passes): only
+	-- the first edge does something. Until the second one the button keeps its spell (UI.pressOpen in applyAction).
+	local since = b.pressedAt
+	b.pressedAt = down and GetTime() or nil
+	UI.heldAt = b.pressedAt
+	if not down and since and GetTime() - since < 30 then
+		UI.applyAction()
+		return
+	end
 	local a = currentAction
 	if not a then return end
 	Core.log(L("Tuşa basıldı (", "Key pressed (") .. (down and L("aşağı", "down") or L("yukarı", "up")) .. "): " .. tostring(a.kind) .. " - " .. tostring(a.text))
@@ -766,6 +801,12 @@ local function afterClick(_, _, down)
 		lastMarkClick = GetTime()
 		Core.markClicked()
 	end
+	if a.kind == "invite" then
+		local next = Core.nextInvite() -- they may have said no since the button was set
+		if next and next.entry == a.entry then Core.invite(a.entry) end
+		Core.changed()
+	end
+	if a.kind == "who" then ns.Ask.look(a.entry) end
 	if a.kind == "trade" and GetTime() - lastTradeClick > 0.5 then
 		lastTradeClick = GetTime()
 		Core.openTrade(a.entry)
@@ -777,9 +818,15 @@ local function afterClick(_, _, down)
 	end
 end
 
--- Before the secure click: a key press clicks twice (down and up), and /tm a second time could take the icon off
--- again. Out of combat the second click gets the macro without its /tm line (applyAction puts it back later).
-local function beforeClick(b)
+-- Before the secure click: /tm a second time could take the icon off again, so out of combat a second quick press gets
+-- the macro without its /tm line (applyAction puts it back later). The release of a press keeps the line: the game runs
+-- the button once per press, and for a mouse click (or with "cast on key down" off) that is at the release.
+local function beforeClick(b, _, down)
+	if down and UI.heldAt then -- the release of the press before never came (the mouse left the button)
+		UI.heldAt = nil
+		UI.applyAction()
+	end
+	if not down and b.pressedAt then return end
 	local m = b:GetAttribute("type") == "macro" and b:GetAttribute("macrotext")
 	if not m or InCombatLockdown() or GetTime() - lastMarkClick > 0.5 then return end
 	local rest = m:match("^/tm[^\n]*\n(.*)$")
@@ -873,10 +920,11 @@ local function mover(getFrame, key, after)
 	movers[#movers + 1] = m
 	return m.start, m.stop
 end
-local startBarMove, stopBarMove = mover(function() return bar end, "bar")
+local startBarMove, stopBarMove = mover(function() return bar end, "bar", function() UI.placeChat() end)
 
 -- Hidden in combat (setting hideInCombat). The bar and the window hold secure buttons, so only the game's secure state
--- driver may hide them in combat: both sit in this full-screen holder, which the driver hides while in combat. The
+-- driver may hide them in combat: both sit in this full-screen holder, which the driver hides while in combat (with
+-- the Portal chat window and the portals' countdowns, which hold nothing secure and sit on the bar). The
 -- driver can be set only out of combat; UI.refresh sets it when the setting and the driver differ.
 local combatHolder, combatHideSet
 local function getCombatHolder()
@@ -942,8 +990,10 @@ local function placeBarButtons(buttons)
 		if b.wait then b.wait:SetFontObject(F_BAR_QUEUE) end
 		b:ClearAllPoints()
 		at(b, bar.full, left(inLine * step - barGap(), 3) + col * step, -(S.h + 8) - line * step)
+		b.rowsBelow = (lines - 1 - line) * step -- what is under it: an open portal's countdown goes below the last row
 	end
 	if not bar.isMini then bar:SetSize(bar.fullW, bar.fullH) end
+	UI.placeChat() -- the Portal window on the bar takes its width
 end
 
 -- Lays the bar out again after a change on the Bar tab. Returns false in combat (the game blocks it).
@@ -1043,12 +1093,14 @@ function UI.resetBarPosition()
 		return false
 	end
 	restorePosition(bar, "bar", BAR_DEFAULT_POS)
+	UI.placeChat()
 	return true
 end
 
 local function buildBar()
 	bar = CreateFrame("Frame", "PortalForeverBar", getCombatHolder())
 	bar:SetFrameStrata("LOW") -- under every window until the bar is clicked (see the end of buildBar)
+	bar.parts = { [bar] = true } -- what counts as the bar for such a click: the portals' countdowns too
 	bar:SetClampedToScreen(true)
 	bar:SetMovable(true)
 	-- before 0.5.6 the bar was scaled (50 to 150%): the nearest size takes its place, and the saved position, kept in
@@ -1235,11 +1287,13 @@ local function buildBar()
 		local strata = on and "HIGH" or "LOW"
 		if bar:GetFrameStrata() ~= strata then bar:SetFrameStrata(strata) end
 		if on then bar:Raise() end
+		UI.layerPortalTimers(on)
 	end
 	local clicks = CreateFrame("Frame")
+	bar.clicks = clicks
 	if pcall(clicks.RegisterEvent, clicks, "GLOBAL_MOUSE_DOWN") then
 		-- the frame under the mouse, not just the area: where the two overlap only the one on top gets the click
-		local function under(root)
+		local function under(parts)
 			local fns = { GetMouseFoci, GetMouseFocus }
 			local f
 			if fns[1] then
@@ -1250,13 +1304,13 @@ local function buildBar()
 				f = ok and one or nil
 			end
 			while f do
-				if f == root then return true end
+				if parts[f] then return true end
 				f = f.GetParent and f:GetParent() or nil
 			end
 			return false
 		end
 		clicks:SetScript("OnEvent", function()
-			if bar:IsVisible() and under(bar) then
+			if bar:IsVisible() and under(bar.parts) then
 				setFront(true)
 			else
 				setFront(false)
@@ -1303,8 +1357,12 @@ function UI.applyShape(quiet)
 		savePosition(bar, "bar")
 	end
 	if on then bar:SetSize(S.icon + 2 * S.pad, S.icon + 2 * S.pad) else bar:SetSize(bar.fullW, bar.fullH) end
+	UI.placeChat()
 	if not quiet then Core.log(on and L("Çubuk küçültüldü", "Bar minimized") or L("Çubuk açıldı", "Bar opened")) end
 end
+
+-- A one-key button is held down (its release may never come: the bar was hidden, the mouse left it).
+function UI.pressOpen() return UI.heldAt ~= nil and GetTime() - UI.heldAt < 5 end
 
 -- What the one-key button does now, for the log line of a blocked call.
 function UI.actionText()
@@ -1345,7 +1403,8 @@ function UI.applyAction()
 		end
 	end
 	if bar.mini then -- the small bar shows the same icon: in colour when a press would do something
-		local icon = a.icon or ns.ICON_IDLE
+		-- (with the service off a click on it conjures: then not the icon of a journey's step, which the key does)
+		local icon = db.enabled and a.icon or ns.ICON_IDLE
 		bar.mini.icon:SetTexture(icon)
 		bar.mini.icon:SetDesaturated(not ready and icon ~= ns.LOGO)
 		if icon == ns.LOGO then bar.mini.icon:SetTexCoord(0, 1, 0, 1) else bar.mini.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
@@ -1353,7 +1412,7 @@ function UI.applyAction()
 	refreshSpells()
 	refreshAdButtons()
 	refreshChatButtons()
-	if InCombatLockdown() then return end
+	if InCombatLockdown() or UI.pressOpen() then return end
 	-- a spell (portal, conjure) or an item on a group member (the scroll to a stuck customer)
 	-- or our own mark, through the secure /tm command (the client blocks a mark set by addon code)
 	local kind = (a.kind == "spell" and a.spell and "spell") or (a.kind == "item" and a.item and "item")
@@ -1439,11 +1498,12 @@ local function tabsFallback(host, defs, parent)
 	selectTab = choose
 end
 
-local function makeChrome(frame)
+local function makeChrome(frame, title)
+	title = T(title or ("Portal Forever v" .. ns.VERSION))
 	local ok, content = pcall(CreateFrame, "Frame", nil, frame, "PortraitFrameTemplateNoCloseButton")
 	if ok and content then
 		content:SetAllPoints(frame)
-		if content.SetTitle then content:SetTitle("Portal Forever v" .. ns.VERSION) end
+		if content.SetTitle then content:SetTitle(title) end
 		if content.SetPortraitToAsset then pcall(content.SetPortraitToAsset, content, WINDOW_ICON) end
 		return content
 	end
@@ -1459,7 +1519,7 @@ local function makeChrome(frame)
 	fill:SetColorTexture(0.05, 0.05, 0.07, 0.94)
 	local t = text(content, F_HEAD, "CENTER")
 	t:SetPoint("TOP", content, "TOP", 0, -14)
-	t:SetText("Portal Forever v" .. ns.VERSION)
+	t:SetText(title)
 	return content
 end
 
@@ -1499,9 +1559,22 @@ local function stateText(e)
 	if e.state == "grouped" and not e.ported and Core.isAway(e) then
 		return "|cffff8800" .. L("Uzakta: ", "Away: ") .. (Core.zoneOf(e.unit) or "?") .. "|r"
 	end
+	if e.state == "invited" and e.joinAskedAt then return "|cffffff00" .. L("Katılma istendi", "Asked to join") .. "|r" end
 	if e.state == "waiting" and e.notLeader then
 		return "|cffff8800" .. L("Sırada (lider değilsin)", "Waiting (not leader)") .. "|r"
 	end
+	local held, city, left = nil, nil, nil
+	if e.state == "new" then held, city, left = Core.held(e) end
+	if held then -- not invited by itself: the Invite button does it
+		local time = left and (left > 60 and string.format(L(", %d dk", ", %d min"), math.ceil(left / 60)) or string.format(L(", %d sn", ", %d s"), math.ceil(left))) or ""
+		return "|cffff8800" .. (held == "declined" and L("Reddetti", "Declined") .. time
+			or held == "limit" and L("2 kez davet", "Invited twice") .. time
+			or held == "elsewhere" and (city and ns.DEST[city] and L("Şehri: ", "In ") .. (#ns.DEST[city].name > 14 and ns.DEST[city].short or ns.DEST[city].name)
+				or e.lookedAway and L("Yeri: ", "At: ") .. e.lookedAway.name or L("Başka yerde?", "Elsewhere?"))
+			or held == "ignored" and L("Yok sayılıyor", "Ignored") or L("Emin değil", "Not sure")) .. "|r"
+	end
+	local place = e.state == "new" and ns.Ask.stateText(e)
+	if place then return (ns.Ask.isHere(e) and "|cff00ff00" or "|cffffff00") .. place .. "|r" end
 	return stateTexts()[e.state] or e.state
 end
 
@@ -1734,10 +1807,11 @@ local function buildPortalsPage(p)
 
 	label(p, "Portal", 0, -172, F_HEAD)
 	check(p, L("Portal açılınca grup sohbetine yaz:", "On portal, say in group chat:"), 0, -190, "partyAnnounce")
-	check(p, L("Portal müşterisine tip için trade aç", "Open a tip trade after the portal"), 300, -190, "tipTrade")
-	edit(p, 600, 30, -214, function() return db.msg.portalUp end, function(v) db.msg.portalUp = v end)
-	check(p, L("Portaldan önce tip iste", "Ask for a tip before the portal"), 0, -236, "tipFirst")
-	check(p, L("İşi biten müşteriyi gruptan çıkar", "Kick served customers from group"), 300, -236, "autoKick")
+	check(p, L("Açık portala sonradan katılana da fısılda", "Whisper it to who joins the open portal"), 300, -190, "portalUpWhisper")
+	UI.versionBox(edit(p, 600, 30, -214, function() return db.msg.portalUp end, function(v) db.msg.portalUp = v end), "portalUp", L("Portal açılınca", "When the portal is up"))
+	check(p, L("Önce tip iste", "Tip before the portal"), 0, -236, "tipFirst")
+	check(p, L("Sonra tip için trade aç", "Tip trade after it"), 180, -236, "tipTrade")
+	check(p, L("İşi biteni gruptan çıkar", "Kick who is served"), 385, -236, "autoKick")
 
 	label(p, "Mana Buns", 0, -270, F_HEAD)
 	numberSetting(p, L("Müşteri başına (stack, 20'lik)", "Per customer (stacks of 20)"), "foodStacks", 0, -290, 0, 6, 200)
@@ -1874,8 +1948,8 @@ end
 
 local function buildAdvertPage(p)
 	label(p, L("Reklam mesajın", "Your advert"), 0, -2, F_HEAD)
-	edit(p, 520, 6, -22, function() return db.msg.ad end, function(v) db.msg.ad = v end, false,
-		function(v) db.msg.ad = v; UI.refreshAdvert() end)
+	UI.versionBox(edit(p, 520, 6, -22, function() return db.msg.ad end, function(v) db.msg.ad = v end, false,
+		function(v) db.msg.ad = v; UI.refreshAdvert() end), "ad", L("Reklam mesajın", "Your advert"))
 	local fillBtn = button(p, L("Otomatik doldur", "Auto-fill"), 116, 22, function()
 		db.msg.ad = ns.DEFAULTS.msg.ad
 		UI.loadSettings()
@@ -1883,8 +1957,8 @@ local function buildAdvertPage(p)
 	end)
 	at(fillBtn, p, 540, -21)
 	main.adCount = label(p, "", 6, -48, F_SMALL)
-	label(p, L("{dests} açabildiğin şehirler, {price} fiyat. Satır 255 karakteri geçemez.",
-		"{dests} cities you can open, {price} the price. A line takes max 255 characters."), 80, -48, F_SMALL)
+	label(p, L("{from} kanalda yön (\"UC 2\"), {dests} açabildiğin şehirler, {price} fiyat. En çok 255 karakter.",
+		"{from} the direction in channels (\"UC 2\"), {dests} your cities, {price} the price. Max 255 characters."), 80, -48, F_SMALL)
 
 	check(p, L("Şehir adlarını tıklanabilir portal linki yap ({dests})", "Make city names clickable portal links ({dests})"), 0, -70, "adLinks")
 
@@ -1904,16 +1978,11 @@ local function buildAdvertPage(p)
 	end, true)
 
 	-- sent from the horn (or the countdown) while our portal stands
-	label(p, L("Portal açıkken", "Portal open"), 4, -170)
+	check(p, L("Portal açıkken", "Portal open"), 0, -164, "portalAdOn")
 	local portalAd = edit(p, 520, 126, -166, function() return db.msg.portalAd end, function(v) db.msg.portalAd = v end)
-	portalAd:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		tipLine(L("Açık portal reklamı", "Open-portal advert"))
-		GameTooltip:AddLine(T(L("Portalın açıkken borazana ya da ekrandaki geri sayıma tıklayınca gider (sol tık kanala, sağ tık yell). {dest} portalın şehri, {secs} kalan saniye, {route} portalın yönü (kanalda \"UC 2 Orgrimmar\", yell'de \"to Orgrimmar\"). Gelen oyuncu açık portala katılır, ikinci portal açılmaz.",
-			"Sent while your portal stands, by a click on the horn or the countdown on screen (left: the channel, right: yell). {dest} the portal's city, {secs} seconds left, {route} its direction (\"UC 2 Orgrimmar\" in the channel, \"to Orgrimmar\" when yelled). Who comes joins the open portal, no second one is cast.")), 0.8, 0.8, 0.8, true)
-		GameTooltip:Show()
-	end)
-	portalAd:SetScript("OnLeave", hideTip)
+	UI.versionBox(portalAd, "portalAd", L("Açık portal reklamı", "Open-portal advert"),
+		L("Portalın açıkken borazana ya da ekrandaki geri sayıma tıklayınca gider (sol tık kanala, sağ tık yell). {dest} portalın şehri, {secs} kalan saniye, {route} portalın yönü (kanalda \"UC 2 Orgrimmar\", yell'de \"to Orgrimmar\"). Gelen oyuncu açık portala katılır, ikinci portal açılmaz. Kutunun işareti kalkınca bu reklam gitmez, borazan normal reklamı gönderir.",
+			"Sent while your portal stands, by a click on the horn or the countdown on screen (left: the channel, right: yell). {dest} the portal's city, {secs} seconds left, {route} its direction (\"UC 2 Orgrimmar\" in the channel, \"to Orgrimmar\" when yelled). Who comes joins the open portal, no second one is cast. With the box unticked this advert is not sent, and the horn sends the normal one."))
 
 	local send = button(p, L("Kanala gönder", "Send to channel"), 160, 26, function() Core.advertise() end)
 	at(send, p, 0, -196)
@@ -2049,26 +2118,137 @@ function UI.askReload(lang)
 	StaticPopup_Show("PORTALFOREVER_RELOAD")
 end
 
--- After our portal is cast: how long it stays open, counting down on screen right above the bar (at the top of the
--- screen when the bar is hidden): "Portal to Undercity: 45 s", yellow from 20 s, red from 10 s. A plain frame, so
--- it shows and hides in combat too; the next portal starts it again.
-local portalTimers = {} -- one line per portal that stands, the soonest to close at the bottom
+-- After our portal is cast: how long it stays open, counting down under the portal's own icon on the bar. Where that
+-- icon is not on screen (the small bar, a hidden bar, no room under the buttons) the countdown brings a small icon of
+-- its own. Plain frames, so they show and hide in combat too; they follow the bar's size, layer and place.
+local chatWin -- the Portal chat window: { frame, lines, side = "top" / "bottom" while it sits on the bar }
+local portalTimers = {} -- one countdown per portal that stands: { under = its button on the bar, or false }
+local COUNT_FONT = "Fonts\\FRIZQT__.TTF"
+local COUNT_GAP = 5 -- between the bar's buttons and a countdown
+local PILL_X, PILL_Y = 10, 4 -- how far the dark pill goes past the numbers
+local timersBelow = 0 -- the room the countdowns take under the bar (the Portal window under the buttons moves down by it)
+local timersLaid = {} -- where the bar was when they were placed
 
--- Stacks the countdown lines that show, right above the bar (or at the top of the screen when the bar is hidden).
-local function layoutPortalTimers()
-	local shown = {}
-	for _, f in ipairs(portalTimers) do
-		if f:IsShown() then shown[#shown + 1] = f end
+local function countFont() return math.max(15, math.floor(20 * S.ratio + 0.5)) end
+local function countHeight() return countFont() + 2 + 2 * PILL_Y end
+
+-- The bar's button of this city, when it is on screen with room under it for the numbers.
+local function portalButton(code)
+	if not (bar and bar.rowButtons and not bar.isMini and bar:IsVisible()) then return nil end
+	local bottom = tonumber(bar:GetBottom() or nil)
+	if bottom and bottom < COUNT_GAP + countHeight() then return nil end
+	for _, b in ipairs(bar.rowButtons) do
+		if b.slot and b.slot.kind == "portal" and b.slot.code == code and b:IsVisible() then return b end
 	end
-	table.sort(shown, function(a, b) return (a.closesAt or 0) < (b.closesAt or 0) end)
-	for i, f in ipairs(shown) do
-		f:ClearAllPoints()
-		if bar and bar:IsVisible() then
-			f:SetPoint("BOTTOM", bar, "TOP", 0, 8 + (i - 1) * 32)
-		else
-			f:SetPoint("TOP", UIParent, "TOP", 0, -150 - (i - 1) * 32)
+	return nil
+end
+
+-- A countdown's look: big seconds on a soft dark pill, as in Spell Forever (cream numbers with a thick outline), under
+-- the portal's icon or right next to a small icon of its own. The frame is as big as what it shows.
+local function shapePortalTimer(f, under)
+	local h, pill = countHeight(), f.pillW * countFont() / 20
+	f.under, f.shownText = under or false, nil
+	f.box:SetShown(not under)
+	f.text:ClearAllPoints()
+	if under then
+		f:SetSize(math.max(barBtn() + barGap(), 44), h)
+		f.text:SetPoint("CENTER", f, "CENTER", 0, 0)
+		f.text:SetJustifyH("CENTER")
+		f:SetClampRectInsets(-PILL_X, PILL_X, 0, 0)
+	else
+		f.box:SetSize(h - 6, h - 6) -- its gold frame goes 3 pixels past it
+		f:SetSize(h + pill, h)
+		f.text:SetPoint("LEFT", f.box, "RIGHT", 3 + PILL_X, 0)
+		f.text:SetJustifyH("LEFT")
+		f:SetClampRectInsets(0, 0, 0, 0)
+	end
+end
+
+-- The countdowns are on the bar's layer: under every window, and in front together with the bar once it is clicked.
+function UI.layerPortalTimers(front)
+	local strata = bar and bar:IsVisible() and bar:GetFrameStrata() or "LOW"
+	for _, f in ipairs(portalTimers) do
+		if f:GetFrameStrata() ~= strata then f:SetFrameStrata(strata) end
+		if front then f:Raise() end
+	end
+end
+
+-- Puts each countdown under its portal's icon on the bar, and the ones with an icon of their own
+--   next to the small bar, at most as tall as it: on its right, or on its left when the screen ends there;
+--   over the whole bar (over the Portal window when that sits on it), or under it when the screen ends there;
+--   at the top of the screen when the bar is hidden.
+local function layoutPortalTimers()
+	local own, below = {}, 0
+	for _, f in ipairs(portalTimers) do
+		if f:IsShown() then
+			local b = portalButton(f.code)
+			shapePortalTimer(f, b)
+			f:ClearAllPoints()
+			if b then
+				f:SetPoint("TOP", b, "BOTTOM", 0, -COUNT_GAP - (b.rowsBelow or 0))
+				below = COUNT_GAP + countHeight()
+			else
+				own[#own + 1] = f
+			end
 		end
 	end
+	table.sort(own, function(a, b) return (a.closesAt or 0) < (b.closesAt or 0) end)
+	local n = #own
+	if n > 0 then
+		local h, gap = countHeight(), 4
+		local w = h + own[1].pillW * countFont() / 20
+		local sw, sh = tonumber(UIParent:GetWidth() or nil), tonumber(UIParent:GetHeight() or nil)
+		if bar and bar:IsVisible() and bar.isMini then
+			local size, left = S.icon + 2 * S.pad, tonumber(bar:GetLeft() or nil)
+			local rows = math.max(1, math.floor((size + gap) / (h + gap)))
+			local cols = math.ceil(n / rows)
+			local near = S.pad - 6 -- the icon is smaller than the bar's frame: this much of the frame is crossed
+			local total = cols * (w + gap) - gap
+			local onLeft = left and sw and left + size - near + total > sw and left + near - total >= 0
+			for i, f in ipairs(own) do
+				local col, row = math.floor((i - 1) / rows), (i - 1) % rows
+				local inCol = math.min(rows, n - col * rows)
+				local x, y = col * (w + gap) - near, ((inCol - 1) / 2 - row) * (h + gap)
+				if onLeft then f:SetPoint("RIGHT", bar, "LEFT", -x, y) else f:SetPoint("LEFT", bar, "RIGHT", x, y) end
+			end
+		elseif bar and bar:IsVisible() then
+			local on = chatWin and chatWin.side == "top" and chatWin.frame:IsShown() and chatWin.frame or bar
+			local top = tonumber(on:GetTop() or nil)
+			local over = not (top and sh) or top + COUNT_GAP + h <= sh
+			local bottom = tonumber(bar:GetBottom() or nil)
+			local under = not over and (on == bar or not bottom or bottom >= below + COUNT_GAP + h)
+			for i, f in ipairs(own) do
+				local x = (i - (n + 1) / 2) * (w + gap)
+				if over then
+					f:SetPoint("BOTTOM", on, "TOP", x, COUNT_GAP)
+				elseif under then
+					f:SetPoint("TOP", bar, "BOTTOM", x, -COUNT_GAP - below)
+				else -- the bar and the Portal window fill the height of the screen: on the window's top edge
+					f:SetPoint("TOP", on, "TOP", x, -COUNT_GAP)
+					f:Raise()
+				end
+			end
+			if under then below = below + COUNT_GAP + h end
+		else
+			for i, f in ipairs(own) do f:SetPoint("TOP", UIParent, "TOP", (i - (n + 1) / 2) * (w + gap), -150) end
+		end
+	end
+	UI.layerPortalTimers()
+	if below ~= timersBelow then
+		timersBelow = below
+		if chatWin and chatWin.side then UI.placeChat() end
+	end
+end
+
+-- The bar was dragged, shown, hidden, made small or given another size since the countdowns were placed.
+local function barChanged()
+	local on = bar and bar:IsVisible() or false
+	local now = { on, on and bar.isMini or false, on and bar:GetLeft() or 0, on and bar:GetBottom() or 0, S,
+		UIParent:GetWidth() or 0, UIParent:GetHeight() or 0 }
+	local same = true
+	for i, v in ipairs(now) do same = same and timersLaid[i] == v end
+	timersLaid = now
+	return not same
 end
 
 local function updatePortalTimer(f)
@@ -2079,41 +2259,54 @@ local function updatePortalTimer(f)
 		layoutPortalTimers()
 		return
 	end
-	local secs = math.ceil(left)
-	if f.shownSecs == secs then return end
-	f.shownSecs = secs
-	f.text:SetText(string.format(L("%s portalı: %d sn", "Portal to %s: %d s"), f.destName, secs))
-	if secs <= 10 then
-		f.text:SetTextColor(1, 0.3, 0.25)
-	elseif secs <= 20 then
-		f.text:SetTextColor(1, 0.82, 0)
-	else
-		f.text:SetTextColor(0.45, 1, 0.45)
-	end
+	if barChanged() or (portalButton(f.code) or false) ~= f.under then layoutPortalTimers() end
+	-- the last ten seconds in tenths, red and a little bigger
+	local tenths, urgent = math.ceil(left * 10), left < 10
+	local line = urgent and string.format("%d.%ds", math.floor(tenths / 10), tenths % 10) or string.format("%ds", math.ceil(left))
+	if f.shownText == line then return end
+	f.shownText = line
+	f.text:SetFont(COUNT_FONT, countFont() + (urgent and 2 or 0), "THICKOUTLINE")
+	f.text:SetShadowColor(0, 0, 0, 1)
+	f.text:SetShadowOffset(2, -2)
+	if urgent then f.text:SetTextColor(1, 0.25, 0.18) else f.text:SetTextColor(1, 0.96, 0.78) end
+	f.text:SetText(line)
 end
 
 local function newPortalTimer()
 	local n = #portalTimers + 1
-	local f = CreateFrame("Button", "PortalForeverPortalTimer" .. (n == 1 and "" or n), UIParent)
-	f:SetSize(300, 30)
+	local f = CreateFrame("Button", "PortalForeverPortalTimer" .. (n == 1 and "" or n), getCombatHolder())
+	f:SetClampedToScreen(true)
 	f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	-- calls customers to this line's portal
+	-- calls customers to this portal
 	f:SetScript("OnClick", function(self, mouse) Core.portalAdvertise(mouse == "RightButton" and "yell" or nil, self.code) end)
 	f:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		tipLine(L("Müşteri çağır", "Call customers"))
+		GameTooltip:SetOwner(self, self.under and "ANCHOR_BOTTOM" or "ANCHOR_TOP")
+		if not db.portalAdOn then
+			tipLine(string.format(L("%s portalı açık", "Portal to %s is open"), self.destName or "?"))
+			tipLine(L("Açık portal reklamı kapalı (Reklam sekmesi).", "The open-portal advert is off (Advert tab)."), 0.8, 0.8, 0.8)
+			GameTooltip:Show()
+			return
+		end
+		tipLine(string.format(L("%s portalı açık: müşteri çağır", "Portal to %s is open: call customers"), self.destName or "?"))
 		tipLine(L("Sol tık: açık portal reklamı reklam kanalına", "Left click: the open-portal advert to the advert channel"), 0.8, 0.8, 0.8)
 		tipLine(L("Sağ tık: yell", "Right click: yell it"), 0.8, 0.8, 0.8)
 		GameTooltip:Show()
 	end)
 	f:SetScript("OnLeave", hideTip)
-	f:SetFrameStrata("HIGH")
-	f.icon = f:CreateTexture(nil, "ARTWORK")
-	f.icon:SetSize(26, 26)
-	f.icon:SetPoint("RIGHT", f, "CENTER", -70, 0)
-	f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	f.box = CreateFrame("Frame", nil, f)
+	f.box:SetPoint("LEFT", f, "LEFT", 3, 0)
+	iconFrame(f.box)
+	f.icon = f.box.icon
 	f.text = text(f, F_TIMER, "LEFT")
-	f.text:SetPoint("LEFT", f.icon, "RIGHT", 8, 0)
+	-- the widest the numbers get, at the large bar's size
+	f.text:SetFont(COUNT_FONT, 22, "THICKOUTLINE")
+	f.text:SetText("0.0s")
+	f.pillW = math.max(50, math.ceil(tonumber(f.text:GetStringWidth() or nil) or 0)) + 2 * PILL_X
+	f.pill = f:CreateTexture(nil, "BACKGROUND")
+	f.pill:SetTexture("Interface\\AddOns\\PortalForever\\Media\\Timer_Pill")
+	f.pill:SetPoint("TOPLEFT", f.text, "TOPLEFT", -PILL_X, PILL_Y)
+	f.pill:SetPoint("BOTTOMRIGHT", f.text, "BOTTOMRIGHT", PILL_X, -PILL_Y)
+	f.pill:SetVertexColor(1, 1, 1, 0.8)
 	local acc = 0
 	f:SetScript("OnUpdate", function(self, elapsed)
 		acc = acc + (elapsed or 0)
@@ -2123,6 +2316,7 @@ local function newPortalTimer()
 	end)
 	f:Hide()
 	portalTimers[n] = f
+	if bar then bar.parts[f] = true end -- a click on it is a click on the bar
 	return f
 end
 
@@ -2145,7 +2339,6 @@ function UI.showPortalTimer(code, seconds)
 	f.code, f.destName = code, d.name
 	f.icon:SetTexture(d.icon)
 	f.closesAt = GetTime() + (tonumber(seconds) or 60)
-	f.shownSecs = nil
 	f:Show()
 	layoutPortalTimers()
 	updatePortalTimer(f)
@@ -2155,7 +2348,6 @@ end
 -- one of the game's chat windows, so it never lands in the chat dock and making it needs no /reload. Dragged from
 -- anywhere on it, sized by its corner, scrolled with the wheel (Shift: to the end); a click on a name whispers them.
 -- Core shows it while the service is on (Core.openChatTab).
-local chatWin
 local CHAT_FONT_MIN, CHAT_FONT_MAX, CHAT_FONT_DEFAULT = 9, 26, 14
 
 -- The Portal window's lines as plain text (colours, links and icons taken out), the last 500, and the box they are
@@ -2237,7 +2429,7 @@ end
 function UI.chatWindow()
 	if chatWin then return chatWin.lines end
 	if not db then return nil end
-	local f = CreateFrame("Frame", "PortalForeverChat", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	local f = CreateFrame("Frame", "PortalForeverChat", getCombatHolder(), BackdropTemplateMixin and "BackdropTemplate" or nil)
 	f:SetFrameStrata("LOW")
 	f:SetClampedToScreen(true)
 	f:SetMovable(true)
@@ -2246,7 +2438,7 @@ function UI.chatWindow()
 	local size = type(db.ui.chatSize) == "table" and db.ui.chatSize or {}
 	f:SetSize(tonumber(size.w) or 430, tonumber(size.h) or 150)
 	if f.SetResizeBounds then f:SetResizeBounds(240, 80, 1000, 700) elseif f.SetMinResize then f:SetMinResize(240, 80) end
-	-- above the main chat window until it is moved
+	-- where it was left, or (with no bar to sit on, see UI.placeChat) above the main chat window
 	local chat = DEFAULT_CHAT_FRAME or ChatFrame1
 	restorePosition(f, "chat", (chat and chat.GetWidth) and { "BOTTOMLEFT", chat, "TOPLEFT", 0, 44 }
 		or { "BOTTOMLEFT", UIParent, "BOTTOMLEFT", 40, 320 })
@@ -2338,7 +2530,6 @@ function UI.chatWindow()
 	f:SetScript("OnMouseUp", function(_, mouse)
 		if mouse == "RightButton" then openMenu() end
 	end)
-	f:SetScript("OnHide", closeMenu)
 
 	local lines = CreateFrame("ScrollingMessageFrame", nil, f)
 	lines:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -22)
@@ -2379,17 +2570,61 @@ function UI.chatWindow()
 		if SetItemRef then pcall(SetItemRef, link, linkText, mouse, DEFAULT_CHAT_FRAME or ChatFrame1) end
 	end)
 
-	local function drop()
-		f:StopMovingOrSizing()
-		savePosition(f, "chat")
+	local function saveSize()
 		local w, h = f:GetWidth(), f:GetHeight()
 		if tonumber(w) and tonumber(h) then db.ui.chatSize = { w = math.floor(w + 0.5), h = math.floor(h + 0.5) } end
 	end
+	-- Moved by hand rather than with StartMoving, so the bar can pull the window in while it is still being dragged:
+	-- near the bar it jumps to its place above or under it, and comes off again when the mouse goes on.
+	local drag
+	local function dragTo()
+		if not drag then return end
+		local x, y = GetCursorPosition()
+		if not (tonumber(x) and tonumber(y)) then return end
+		local left, top = drag.left + x / drag.scale - drag.x, drag.top + y / drag.scale - drag.y
+		local side = UI.chatSnapSide(left, top, drag.w, drag.h)
+		if side then
+			if side ~= drag.side then UI.dockChat(side) end
+		else
+			-- never off the screen
+			local sw, sh = tonumber(UIParent:GetWidth() or nil), tonumber(UIParent:GetHeight() or nil)
+			if sw then left = math.max(0, math.min(sw - drag.w, left)) end
+			if sh then top = math.max(drag.h, math.min(sh, top)) end
+			if drag.side then UI.undockChat() end
+			f:SetSize(drag.w, drag.h)
+			f:ClearAllPoints()
+			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+		end
+		drag.side = side
+	end
+	local function stopDrag()
+		if not drag then return end
+		local side = drag.side
+		drag = nil
+		f:SetScript("OnUpdate", nil)
+		db.ui.chatSnap = side or false
+		if not side then savePosition(f, "chat") end
+		saveSize()
+		if side then UI.placeChat() end -- a countdown that began or ended during the drag may have used the old side
+	end
+	local function startDrag()
+		local scale = tonumber(f:GetEffectiveScale() or nil)
+		local cx, cy = GetCursorPosition()
+		local left, top, w, h = f:GetLeft(), f:GetTop(), f:GetWidth(), f:GetHeight()
+		if not (scale and scale > 0 and tonumber(cx) and tonumber(cy) and tonumber(left) and tonumber(top)
+			and tonumber(w) and tonumber(h)) then return end
+		drag = { scale = scale, x = cx / scale, y = cy / scale, left = left, top = top, w = w, h = h, side = chatWin.side }
+		f:SetScript("OnUpdate", function()
+			if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then return stopDrag() end -- let go outside the game window
+			dragTo()
+		end)
+	end
 	for _, part in ipairs({ f, lines }) do
 		part:RegisterForDrag("LeftButton")
-		part:SetScript("OnDragStart", function() f:StartMoving() end)
-		part:SetScript("OnDragStop", drop)
+		part:SetScript("OnDragStart", startDrag)
+		part:SetScript("OnDragStop", stopDrag)
 	end
+
 	local grip = CreateFrame("Button", nil, f)
 	grip:SetSize(16, 16)
 	grip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
@@ -2397,39 +2632,124 @@ function UI.chatWindow()
 	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
 	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
 	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-	-- Sized by hand: while the button is held on the corner, the corner follows the mouse and the top left stays
-	-- where it is. (The game's own StartSizing made the window grow by itself on a click here.)
+	-- above the bar the window's bottom is held by the bar, so its top edge sets the height instead of the corner
+	local edge = CreateFrame("Button", nil, f)
+	edge:SetPoint("TOPLEFT", f, "TOPLEFT", 4, 4)
+	edge:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -4, -3)
+	edge:SetFrameLevel((lines:GetFrameLevel() or 1) + 2)
+	edge:SetHighlightTexture(WHITE8)
+	local glow = edge:GetHighlightTexture()
+	if glow then glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.6) end
+	edge:Hide()
+	-- Sized by hand: while the button is held, the corner (or the top edge) follows the mouse and the other side stays
+	-- where it is. (The game's own StartSizing made the window grow by itself on a click here.) On the bar only the
+	-- height changes: the width is the bar's.
 	local sizing
 	local function stopSizing()
 		if not sizing then return end
+		local b = sizing.by
 		sizing = nil
-		grip:SetScript("OnUpdate", nil)
-		drop()
+		b:SetScript("OnUpdate", nil)
+		if not chatWin.side then savePosition(f, "chat") end
+		saveSize()
 	end
-	grip:SetScript("OnMouseDown", function(_, mouse)
+	local function startSizing(b, mouse)
 		if mouse and mouse ~= "LeftButton" then return end
 		local scale = f:GetEffectiveScale()
 		local cx, cy = GetCursorPosition()
 		local left, top = f:GetLeft(), f:GetTop()
 		if not (tonumber(scale) and scale > 0 and tonumber(cx) and tonumber(cy) and tonumber(left) and tonumber(top)) then return end
-		f:ClearAllPoints()
-		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-		sizing = { x = cx / scale, y = cy / scale, w = f:GetWidth(), h = f:GetHeight() }
-		grip:SetScript("OnUpdate", function()
+		if not chatWin.side then
+			f:ClearAllPoints()
+			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+		end
+		sizing = { by = b, x = cx / scale, y = cy / scale, w = f:GetWidth(), h = f:GetHeight() }
+		b:SetScript("OnUpdate", function()
 			if not sizing then return end
 			if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then return stopSizing() end -- let go outside the game window
 			local x, y = GetCursorPosition()
 			if not (tonumber(x) and tonumber(y)) then return end
-			local w = sizing.w + (x / scale - sizing.x)
-			local h = sizing.h - (y / scale - sizing.y)
+			local dx, dy = x / scale - sizing.x, y / scale - sizing.y
+			local w = chatWin.side and sizing.w or (sizing.w + dx)
+			local h = sizing.h + (b == edge and dy or -dy)
 			f:SetSize(math.max(240, math.min(1000, w)), math.max(80, math.min(700, h)))
 		end)
+	end
+	for _, b in ipairs({ grip, edge }) do
+		b:SetScript("OnMouseDown", startSizing)
+		b:SetScript("OnMouseUp", stopSizing)
+	end
+	f:SetScript("OnHide", function()
+		closeMenu()
+		stopDrag()
+		stopSizing()
 	end)
-	grip:SetScript("OnMouseUp", stopSizing)
 
 	f:Hide()
-	chatWin = { frame = f, lines = lines }
+	chatWin = { frame = f, lines = lines, grip = grip, edge = edge }
+	UI.placeChat()
 	return lines
+end
+
+-- The magnet. On the bar, the Portal window is as wide as the bar's panel and sits right above it ("top") or right
+-- under the buttons ("bottom"); it moves and resizes with the bar. db.ui.chatSnap keeps the side, false = free.
+-- The window hangs on the bar, never the other way round: the bar holds secure buttons, and a frame they hang on
+-- could not be moved in combat.
+local CHAT_GAP, CHAT_PULL = 6, 24 -- pixels between the two, and how near the window must come to be pulled in
+
+-- The side a window at this place would be pulled to, or nil: it overlaps the bar or is at most CHAT_PULL away, and
+-- at least half of the narrower one is over the other.
+function UI.chatSnapSide(left, top, w, h)
+	if not (bar and bar:IsVisible()) then return nil end
+	local bl, bt, bb = tonumber(bar:GetLeft() or nil), tonumber(bar:GetTop() or nil), tonumber(bar:GetBottom() or nil)
+	if not (bl and bt and bb) then return nil end
+	local bw = bar.isMini and (S.icon + 2 * S.pad) or S.w
+	if not bar.isMini then bl = bl + (bar.panelX or 0) end
+	local over = math.min(left + w, bl + bw) - math.max(left, bl)
+	if over < math.min(w, bw) / 2 then return nil end
+	if top - h > bt + CHAT_GAP + CHAT_PULL or top < bb - timersBelow - CHAT_GAP - CHAT_PULL then return nil end
+	return (top - h / 2 >= (bt + bb) / 2) and "top" or "bottom"
+end
+
+-- Puts the window on the bar. With no room on that side (the bar is at the edge of the screen) the other side is used.
+function UI.dockChat(side)
+	if not (chatWin and bar) then return end
+	local f = chatWin.frame
+	local h = tonumber(f:GetHeight() or nil) or 150
+	local bt, bb, sh = tonumber(bar:GetTop() or nil), tonumber(bar:GetBottom() or nil), tonumber(UIParent:GetHeight() or nil)
+	if bt and bb and sh then
+		local above, below = bt + CHAT_GAP + h <= sh, bb - timersBelow - CHAT_GAP - h >= 0
+		if side == "top" and not above and below then side = "bottom"
+		elseif side == "bottom" and not below and above then side = "top" end
+	end
+	local x = bar.isMini and 0 or (bar.panelX or 0)
+	f:ClearAllPoints()
+	f:SetSize(S.w, h)
+	if side == "top" then
+		f:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", x, CHAT_GAP)
+	else
+		f:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", x, -CHAT_GAP - timersBelow) -- under an open portal's countdown
+	end
+	chatWin.side = side
+	chatWin.grip:SetShown(side ~= "top")
+	chatWin.edge:SetShown(side == "top")
+	layoutPortalTimers()
+end
+
+function UI.undockChat()
+	if not chatWin then return end
+	chatWin.side = nil
+	chatWin.grip:Show()
+	chatWin.edge:Hide()
+	layoutPortalTimers()
+end
+
+-- On the bar again after the bar moved, changed its size or shape, or the window was just made. Until it is moved for
+-- the first time the window opens on top of the bar; one placed by hand before this existed stays where it was.
+function UI.placeChat()
+	if not bar then return end
+	if chatWin and db.ui.chatSnap == nil then db.ui.chatSnap = type(db.ui.chat) ~= "table" and "top" end
+	if chatWin and db.ui.chatSnap then UI.dockChat(db.ui.chatSnap) else layoutPortalTimers() end
 end
 
 -- A chat tab made by an addon leaves the chat box marked as touched by an addon until the next reload.
@@ -2454,15 +2774,19 @@ end
 function UI.chatLines() return chatWin and chatWin.lines or nil end
 
 function UI.showChatWindow(on)
-	if chatWin then chatWin.frame:SetShown(on and true or false) end
+	if not chatWin then return end
+	chatWin.frame:SetShown(on and true or false)
+	layoutPortalTimers()
 end
 
 -- A customer left without a tip: a popup asks whether to blacklist them. More of them wait their turn, one popup
 -- at a time.
 local blackAsks = {}
+local blackShown -- the one on screen
 local function nextBlackAsk()
 	if not (StaticPopupDialogs and StaticPopup_Show) then return end
 	local item = table.remove(blackAsks, 1)
+	blackShown = item
 	if not item then return end
 	StaticPopupDialogs.PORTALFOREVER_BLACKLIST = {
 		text = T(L("Portal Forever: %s tip vermeden gitti.\nKara listeye alınsın mı?",
@@ -2476,6 +2800,17 @@ local function nextBlackAsk()
 	StaticPopup_Show("PORTALFOREVER_BLACKLIST", item.name, nil, item)
 end
 
+-- They paid after all: no question about them (match: key -> is it them).
+function UI.dropBlackAsk(match)
+	for i = #blackAsks, 1, -1 do
+		if match(blackAsks[i].key) then table.remove(blackAsks, i) end
+	end
+	if blackShown and match(blackShown.key) then
+		blackShown = nil
+		if StaticPopup_Hide then StaticPopup_Hide("PORTALFOREVER_BLACKLIST") end -- the next one follows from OnHide
+	end
+end
+
 function UI.askBlacklist(key, name)
 	for _, item in ipairs(blackAsks) do
 		if item.key == key then return end
@@ -2485,24 +2820,155 @@ function UI.askBlacklist(key, name)
 	if not shown then nextBlackAsk() end
 end
 
+-- "X declined the invite. Invite them again?" A small box next to the bar, for 20 seconds (Core.askedAgain says for
+-- whom and how long). No popup of the game's and no keyboard focus: nothing the player is doing is interrupted.
+local again = { w = 300, h = 66 } -- and .box once it was needed
+function UI.placeAgain()
+	local f = again.box
+	local w, h, gap = again.w, again.h, 8
+	f:ClearAllPoints()
+	if not (bar and bar:IsVisible()) then
+		f:SetPoint("TOP", UIParent, "TOP", 0, -200) -- under the place of the countdowns with the bar hidden
+		return
+	end
+	-- the bar with what hangs on it: the countdowns and the Portal window
+	local l, r, t, b = bar:GetLeft(), bar:GetRight(), bar:GetTop(), bar:GetBottom()
+	local sw, sh = tonumber(UIParent:GetWidth() or nil), tonumber(UIParent:GetHeight() or nil)
+	if not (l and r and t and b and sw and sh) then
+		f:SetPoint("BOTTOM", bar, "TOP", 0, gap)
+		return
+	end
+	local top, low, left, right = t, b, l, r
+	local function with(o)
+		if not o:IsShown() then return end
+		local ol, oR, ot, ob = o:GetLeft(), o:GetRight(), o:GetTop(), o:GetBottom()
+		if ol and oR and ot and ob then
+			top, low, left, right = math.max(top, ot), math.min(low, ob), math.min(left, ol), math.max(right, oR)
+		end
+	end
+	for _, o in ipairs(portalTimers) do with(o) end
+	if chatWin and chatWin.side then with(chatWin.frame) end
+	if top + gap + h <= sh then
+		f:SetPoint("BOTTOM", bar, "TOP", 0, top - t + gap)
+	elseif low - gap - h >= 0 then
+		f:SetPoint("TOP", bar, "BOTTOM", 0, low - b - gap)
+	elseif right + gap + w <= sw then
+		f:SetPoint("LEFT", bar, "RIGHT", right - r + gap, 0)
+	elseif left - gap - w >= 0 then
+		f:SetPoint("RIGHT", bar, "LEFT", left - l - gap, 0)
+	else
+		f:SetPoint("TOP", UIParent, "TOP", 0, -200)
+	end
+end
+
+-- From UI.refresh and UI.tick: the box is there as long as the question stands.
+function UI.refreshAgain()
+	local e, left = Core.askedAgain()
+	if not e then
+		if again.box then again.box:Hide() end
+		return
+	end
+	if not again.box then
+		local f = CreateFrame("Frame", "PortalForeverAgain", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+		again.box = f
+		f:SetSize(again.w, again.h)
+		f:SetFrameStrata("MEDIUM")
+		f:SetClampedToScreen(true)
+		f:EnableMouse(true)
+		if f.SetBackdrop then
+			f:SetBackdrop(BACKDROP_THIN)
+			f:SetBackdropColor(0, 0, 0, 0.9)
+			f:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.9)
+		end
+		f.text = text(f, F_WHITE, "CENTER")
+		f.text:SetPoint("TOP", f, "TOP", 0, -10)
+		f.text:SetWidth(284)
+		if f.text.SetMaxLines then f.text:SetMaxLines(1) end
+		f.yes = button(f, L("Davet et", "Invite"), 110, 22, function() Core.answerAgain(true) end)
+		f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -4, 10)
+		f.no = button(f, L("Hayır", "No"), 110, 22, function() Core.answerAgain(false) end)
+		f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 4, 10)
+		if bar then bar.parts[f] = true end -- a click on it is a click on the bar
+	end
+	again.box.text:SetText(string.format(L("%s daveti reddetti. Yeniden davet edelim mi?", "%s declined the invite. Invite again?"), e.short))
+	again.box.no:SetText(string.format(L("Hayır (%d)", "No (%d)"), math.max(1, math.ceil(left))))
+	UI.placeAgain()
+	again.box:Show()
+end
+UI.showAgain = UI.refreshAgain
+
 -- ---------------------------------------------------------------------------------------------
 -- Settings and Messages pages
 
 local function buildSettingsPage(p)
 	label(p, L("Otomatik işler", "Automation"), 0, -2, F_HEAD)
+	-- the invite: one choice of four (Ask.MODES)
+	local modes = {}
+	for i, item in ipairs({
+		{ "now", L("Anında davet et (tuş istemez)", "Invite at once (no key needed)"),
+			L("İstek görünür görünmez davet gider: hızlı olan müşteriyi alır. Başka şehirde olduğunu yazan, daveti reddeden ya da \"dur\" diyen davet edilmez.",
+				"The invite goes out as soon as a request is seen, the quick mage gets the customer. Not to who says they are in another city, declined or said \"stop\".") },
+		{ "ask", L("Önce fısıltıyla sor: burada mısın?", "Ask first in a whisper: are you here?"),
+			L("Yerini yazmayana davetten önce bir kez \"Ben Orgrimmar'dayım, sen de burada mısın?\" diye fısıldanır. Evet diyen kendiliğinden davet edilir. 15 saniyede cevap gelmezse davet tek tuşunda çıkar. Beklerken müşteriyi başka bir mage alabilir.",
+				"Who does not say where they are is whispered once before the invite: \"I'm in Orgrimmar, are you here too?\" A yes is invited by itself. Without an answer in 15 seconds the invite is on your one key. Another mage may take the customer while you wait.") },
+		{ "who", L("Önce /who ile şehrine bak (tuş ister)", "Look them up with /who first (needs your key)"),
+			L("Yerini yazmayan her müşteri için tek tuşuna bir kez basman gerekir: oyun /who aramasına yalnız tuşla, 5 saniyede bir izin verir. Aynı şehirdeyse davet kendiliğinden gider, başka yerdeyse gitmez. Bulunamazsa davet tek tuşunda çıkar.",
+				"Needs one press of your key for each customer who does not say where they are: the game allows a /who search only from a key press, 5 s apart. In your city: invited by itself. Somewhere else: not. Not found: the invite is on your one key.") },
+		{ "key", L("Her daveti tuşumla ben gönderirim", "I send every invite with my key"),
+			L("Hiçbir istek kendiliğinden davet edilmez, sıradaki davet tek tuşunda çıkar. \"inv\" fısıldayan yine kendiliğinden davet edilir.",
+				"No request is invited by itself, the next invite is on your one key. Who whispers you \"inv\" is still invited by itself.") },
+	}) do
+		local c = CreateFrame("CheckButton", nil, p, "UIRadioButtonTemplate")
+		c:SetSize(16, 16)
+		at(c, p, 4, -20 - (i - 1) * 15)
+		c:SetHitRectInsets(0, -280, 0, 0) -- the words are part of it
+		local t = text(c, F_WHITE)
+		t:SetPoint("LEFT", c, "RIGHT", 6, 0)
+		t:SetText(item[2])
+		c.mode = item[1]
+		c.load = function() c:SetChecked(ns.Ask.mode() == item[1]) end
+		c:SetScript("OnClick", function()
+			ns.Ask.setMode(item[1])
+			Core.log(L("Davet seçimi: ", "Invite choice: ") .. item[1])
+			for _, m in ipairs(modes) do m.load() end
+			Core.changed()
+		end)
+		c:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:AddLine(T(item[3]), 0.8, 0.8, 0.8, true)
+			GameTooltip:Show()
+		end)
+		c:SetScript("OnLeave", hideTip)
+		modes[i] = c
+		checks[#checks + 1] = c -- refreshed with the check boxes
+	end
 	local left = {
-		{ "autoInvite", L("İstek görünce otomatik davet et", "Auto-invite on a request") },
 		{ "autoWhisper", L("Otomatik fısıltı gönder", "Send auto whispers") },
 		{ "citiesOnly", L("Genel kanalları sadece ana şehirde dinle", "Listen to public channels only in capitals") },
 		{ "autoRaid", L("Grup dolunca raide çevir", "Convert to raid when the group is full") },
-		{ "sound", L("Yeni istekte ve tipte ses çal", "Play a sound on new requests and tips") },
+		{ "askDeclined", L("İlk rette bana sor: yeniden davet?", "Ask me on the first decline: invite again?") },
 	}
-	for i, item in ipairs(left) do check(p, item[2], 0, -22 - (i - 1) * 26, item[1]) end
-	numberSetting(p, L("Gruptan çıkarma süresi (sn)", "Kick delay (s)"), "kickDelay", 4, -158, 5, 600, 190)
+	local hints = {
+		askDeclined = L("Davetini reddeden için bir kez sorulur. Kapalıyken, \"Hayır\"da ya da cevap vermezsen aşağıdaki süre kadar davet gitmez.",
+			"Asked once about who declines your invite. When off, on \"No\" or without an answer, they are not invited for the time below."),
+	}
+	for i, item in ipairs(left) do
+		local c = check(p, item[2], 0, -78 - (i - 1) * 20, item[1])
+		if hints[item[1]] then
+			c:SetScript("OnEnter", function(self)
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:AddLine(T(hints[item[1]]), 0.8, 0.8, 0.8, true)
+				GameTooltip:Show()
+			end)
+			c:SetScript("OnLeave", hideTip)
+		end
+	end
+	numberSetting(p, L("Reddedeni yeniden davet: bekle (dk)", "Wait after a decline (min)"), "declineWait", 4, -160, 1, 60, 250)
+	numberSetting(p, L("Gruptan çıkarma süresi (sn)", "Kick delay (s)"), "kickDelay", 4, -181, 5, 600, 250)
 
-	label(p, L("Ne satıyorsun", "What you sell"), 0, -196, F_HEAD)
-	check(p, L("Portal", "Portals"), 0, -216, "sellPortals")
-	check(p, "Mana Buns", 130, -216, "sellFood")
+	label(p, L("Ne satıyorsun", "What you sell"), 0, -203, F_HEAD)
+	check(p, L("Portal", "Portals"), 0, -220, "sellPortals")
+	check(p, "Mana Buns", 130, -220, "sellFood")
 
 	label(p, L("Görünüm", "Look"), 0, -276, F_HEAD)
 	check(p, L("Tek tuş çubuğunu göster", "Show the one-key bar"), 0, -294, nil,
@@ -2517,7 +2983,7 @@ local function buildSettingsPage(p)
 		GameTooltip:Show()
 	end)
 	letters:SetScript("OnLeave", hideTip)
-	check(p, L("Savaşta çubuğu ve pencereyi gizle", "Hide the bar and window in combat"), 0, -342, "hideInCombat")
+	check(p, L("Savaşta çubuğu ve pencereleri gizle", "Hide the bar and windows in combat"), 0, -342, "hideInCombat")
 	-- the minimap icon, under the language button (Ctrl+left click on the icon hides it too)
 	check(p, L("Minimap simgesi", "Minimap icon"), 206, -318, nil,
 		function() return not db.ui.minimapHidden end, function(v) UI.setMinimapShown(v) end)
@@ -2549,10 +3015,12 @@ local function buildSettingsPage(p)
 	local chanBtn = button(p, L("Kanallar...", "Channels..."), 150, 22, function(self) UI.toggleChannels(self) end)
 	at(chanBtn, p, x + 4, -24)
 	check(p, L("Fısıltı (her yerde)", "Whisper (anywhere)"), x + 190, -22, "listenWhisper")
-	label(p, L("Her kanal için: dinle / reklam yap", "For each chat: listen / advertise"), x + 4, -52, F_SMALL)
+	at(button(p, L("Kendi kelimelerim...", "My own words..."), 150, 22, function() UI.wordsToggle() end), p, x + 4, -49)
+	label(p, L("başka dil, kısaltma", "other languages"), x + 164, -54, F_SMALL)
 
-	label(p, L("Yok sayılanlar ve kara liste", "Ignored and blacklist"), x, -104, F_HEAD)
-	check(p, L("Tip vermeden gideni sor: kara listeye alayım mı?", "Ask about who leaves without a tip"), x, -120, "blacklistAsk")
+	label(p, L("Yok sayılanlar ve kara liste", "Ignored and blacklist"), x, -76, F_HEAD)
+	check(p, L("Tip vermeden gideni sor: kara listeye alayım mı?", "Ask about who leaves without a tip"), x, -94, "blacklistAsk")
+	check(p, L("Tip vermeden gidene fısılda", "Whisper to who leaves without a tip"), x, -116, "noTipWhisper")
 	main.ignored = at(text(p, F_SMALL), p, x, -147)
 	main.ignored:SetWidth(PAGE_W - x)
 	main.ignored:SetJustifyV("TOP")
@@ -2581,6 +3049,7 @@ local function buildSettingsPage(p)
 	end)
 	tab:HookScript("OnLeave", hideTip)
 	check(p, L("General'de de kalsın", "Also keep in General"), x + 150, -218, "chatKeep")
+	check(p, L("Yeni istekte ve tipte ses çal", "Play a sound on new requests and tips"), x, -244, "sound")
 	check(p, L("Sessiz fısıltı sekmesini kapat, sn:", "Close quiet whisper tabs after s:"), x, -270, "closeWhispers")
 	edit(p, 40, x + 250, -270, function() return db.closeWhisperDelay end, function(v)
 		local n = tonumber(v)
@@ -2592,6 +3061,14 @@ local function buildSettingsPage(p)
 		db.selfMark = v
 		Core.changed()
 	end)
+	local mages = check(p, L("Başka mage'in grubuna girme", "Stay out of other mages' groups"), x, -344, "refuseMages")
+	mages:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:AddLine(T(L("Servis açıkken başka bir mage'in grup daveti reddedilir. Arkadaşın, loncan, müşterin ve az önce yazdığın oyuncu hariç. Lideri başka bir mage olan gruba ya da raide girersen hemen çıkarsın.",
+			"While the service is on, a group invite from another mage is declined. Not from friends, your guild, a customer or who you just wrote to. A group or raid led by another mage is left at once.")), 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	mages:SetScript("OnLeave", hideTip)
 	local marks = {}
 	for i = 1, 8 do
 		local b = CreateFrame("Button", nil, p)
@@ -2631,8 +3108,8 @@ local function buildSettingsPage(p)
 
 	local note = at(text(p, F_SMALL), p, 0, -366)
 	note:SetWidth(PAGE_W)
-	note:SetText(L("Portal ve büyüler oyun kuralı gereği senin tıklamanla (ya da tuşunla) yapılır; davet, fısıltı, trade ve tip otomatiktir.",
-		"By game rule, portals and spells need your click (or key); invites, whispers, the trade and tips are automatic."))
+	note:SetText(L("Portal ve büyüler oyun kuralı gereği senin tıklamanla (ya da tuşunla) yapılır; fısıltı, trade ve tip otomatiktir, davet yukarıdaki ayara bağlıdır.",
+		"By game rule, portals and spells need your click (or key); whispers, the trade and tips are automatic, invites as set above."))
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -2707,18 +3184,23 @@ end
 local function messageList()
 	-- { key, short label, explanation (tooltip, optional) }
 	return {
-		{ "invite", L("Davet", "Invite"), L("Davet edilen oyuncuya fısıltı.", "Whisper to the invited player.") },
+		{ "invite", L("Davet", "Invite"), L("Davet edilen oyuncuya tek fısıltı. Sonuna \"Gruba girene yerin\" satırı eklenir; 255 harfe sığmazsa önce fiyat kısalır.",
+			"The one whisper to the invited player. \"Your spot, on join\" is added to it; past 255 letters the price is shortened first.") },
+		{ "askPlace", L("Burada mısın?", "Are you here?"), L("Yerini yazmayana davetten önce, bir kez. Boş = sorma, davet tek tuşunda kalır.", "Once, before the invite, to who does not say where they are. Empty = don't ask, the invite stays on your key.") },
 		{ "whereTo", L("Davet, şehir belirsiz", "Invite, no city"), L("Davet, oyuncu nereye gideceğini söylemediyse.", "Invite, when the player did not say where to.") },
 		{ "full", L("Grup dolu", "Group full") },
 		{ "tipFirst", L("Önce tip", "Tip first"), L("Portallar sekmesinde açıksa, portaldan önce.", "When on in the Portals tab, before the portal.") },
 		{ "priceAnswer", L("Fiyat sorana", "Price question"), L("\"50s?\", \"how much?\" gibi fısıltılara. Boş = cevap yok.", "To whispers like \"50s?\" or \"how much?\". Empty = no answer.") },
 		{ "blacklisted", L("Kara listedeki", "Blacklisted player"), L("Kara listedeki oyuncu fısıldayınca. Boş = cevap yok.", "When a blacklisted player whispers. Empty = no answer.") },
-		{ "noTip", L("Tipsiz gidene", "Left without a tip"), L("Portaldan geçip (ya da su, yemek alıp) tip vermeden gruptan çıkana, bir kez. Şehir söylemeyen oyuncuya ancak başka haritada görüldüyse gider. Boş = gönderme.",
-			"Once, to who took the portal (or water, food) and left the group without a tip. A player who named no city gets it only when seen on another map. Empty = don't send.") },
-		{ "inGroup", L("Başka grupta olana", "Already in a group"), L("Davet \"zaten grupta\" diye gitmeyince, bir kez. Boş = gönderme.", "Once, when the invite fails because they are in a group already. Empty = don't send.") },
+		{ "noTip", L("Tipsiz gidene", "Left without a tip"), L("Portaldan geçip (ya da su, yemek alıp) tip vermeden gruptan çıkana, bir kez. Şehir söylemeyen oyuncuya ancak başka haritada görüldüyse gider. Ayarlar'da açılır.",
+			"Once, to who took the portal (or water, food) and left the group without a tip. A player who named no city gets it only when seen on another map. Switched on in Settings.") },
+		{ "joinAsked", L("Grubuna katılma", "Asking to join"), L("Müşteri başka gruptaysa grubuna katılma isteği gönderilir, ona da bu fısıldanır. Boş = istek gönderme.",
+			"When the customer is in a group already, you ask to join it and they are told this. Empty = don't ask.") },
+		{ "inGroup", L("Başka grupta olana", "Already in a group"), L("Davet \"zaten grupta\" diye gitmeyince ve katılma isteği de gönderilemeyince, bir kez. Boş = gönderme.", "Once, when the invite fails because they are in a group already. Empty = don't send.") },
 		{ "trade", L("Trade açılırken", "Opening the trade") },
 		{ "thanks", L("Tip teşekkürü", "Thanks for the tip") },
-		{ "mapPin", L("Gruba girene yerin", "Your spot, on join"), L("Gruba girene: {pin} harita pini, {mark} başındaki işaret. Boş = gönderme.", "To who joins: {pin} map pin, {mark} your head mark. Empty = don't send.") },
+		{ "mapPin", L("Gruba girene yerin", "Your spot, on join"), L("Davet fısıltısının sonuna eklenir (sığmazsa gruba girince gider): {pin} harita pini, {mark} başındaki işaret. Boş = gönderme.",
+			"Added to the invite whisper (sent on joining when it does not fit): {pin} map pin, {mark} your head mark. Empty = don't send.") },
 		{ "added", L("Gruptakinin ek isteği", "Extra request in group"), L("Gruptaki oyuncu sonradan bir şey isteyince (\"buy water\"): sorduğu yere, grup sohbetine ya da fısıltıya. Boş = cevap yok.",
 			"When a player already in the group asks for more (\"buy water\"): back where they asked, group chat or whisper. Empty = no answer.") },
 	}
@@ -2726,8 +3208,21 @@ end
 
 local function buildMessagesPage(p)
 	local MESSAGES = messageList()
-	label(p, L("Fısıltılar (portal ve reklam kendi sekmesinde). Açıklama: kutunun üzerine gelin.",
-		"Whispers (portal and advert messages: their own tabs). Hover a box for details."), 0, -2, F_SMALL)
+	if not Core.joinFn() then -- Classic Era has no request to join
+		for i = #MESSAGES, 1, -1 do if MESSAGES[i][1] == "joinAsked" then table.remove(MESSAGES, i) end end
+	end
+	local vary = check(p, L("Her seferinde başka söyleyiş", "Say it differently each time"), 0, 4, "varyText", nil, function(v)
+		db.varyText = v
+		UI.refreshAdvert()
+	end)
+	vary:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(T(L("Hazır metinlerin her birinin birkaç söyleyişi vardır, aynısı arka arkaya iki kez gitmez. Reklamlar için de geçerli. Kendi yazdığın metne dokunulmaz: ona da söyleyiş eklemek için araya \" // \" yaz, örneğin: Merhaba {name}! // Selam {name}! Kapalıyken hep ilk söyleyiş gider. Ne kadar mesaj gittiğini değiştirmez.",
+			"Each ready text has a few versions, and the same one is never sent twice in a row. For the adverts too. A text of your own is left as it is: write \" // \" between its versions, for example: Hi {name}! // Hello {name}! Off: always the first version. It does not change how many messages go out.")), 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	vary:SetScript("OnLeave", hideTip)
+	label(p, L("Açıklama: kutunun üzerine gel", "Hover a box for details"), 250, -2, F_SMALL)
 	-- one row per message: the short label on the left, the box on its right (twelve rows of 28 px in the 380 px page)
 	local LABEL_W = 150
 	for i, item in ipairs(MESSAGES) do
@@ -2737,13 +3232,7 @@ local function buildMessagesPage(p)
 		l:SetWidth(LABEL_W)
 		l:SetJustifyH("LEFT")
 		local e = edit(p, PAGE_W - LABEL_W - 12, LABEL_W + 8, y, function() return db.msg[key] end, function(v) db.msg[key] = v end)
-		e:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			tipLine(name)
-			if hint then GameTooltip:AddLine(T(hint), 0.8, 0.8, 0.8, true) end
-			GameTooltip:Show()
-		end)
-		e:SetScript("OnLeave", hideTip)
+		UI.versionBox(e, key, name, hint)
 	end
 	-- the header line: the {tokens} list as a tooltip, and the reset (twelve messages leave no room below)
 	local tokens = button(p, "{ }", 44, 20, function() end)
@@ -2895,12 +3384,14 @@ function UI.refresh()
 	end
 	UI.applyAction()
 	refreshMain()
+	UI.refreshAgain()
 end
 
 function UI.tick()
 	if not db then return end
 	UI.applyAction()
 	refreshMain()
+	UI.refreshAgain()
 end
 
 function UI.toggle()
@@ -3085,6 +3576,10 @@ local function buildMinimapButton()
 	placeMinimapButton()
 	b:SetShown(not db.ui.minimapHidden)
 end
+
+-- What WordsUI.lua builds its window from.
+UI.kit = { at = at, label = label, button = button, tipLine = tipLine, hideTip = hideTip, edit = edit, mover = mover, restorePosition = restorePosition,
+	chrome = makeChrome, highestLevel = highestLevel, holder = getCombatHolder, F_SMALL = F_SMALL }
 
 function UI.init(savedDb)
 	db = savedDb

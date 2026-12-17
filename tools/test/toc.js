@@ -2,10 +2,14 @@
 // which the game picks over the plain one). Checks that each lists its own build and the two carry the same version.
 const fs = require("fs"), path = require("path");
 const dir = process.argv[2];
-const FILES = ["Data.lua", "Parser.lua", "Core.lua", "UI.lua"];
+// files without a folder of their own are one copy for both builds
+const SHARED = ["Who.lua", "Ask.lua", "Words.lua"];
+const RETAIL = ["Retail\\Data.lua", "Retail\\Parser.lua", "Retail\\Core.lua", ...SHARED, "Retail\\UI.lua", "WordsUI.lua"];
+// travel with Scroll of Liminal Passage: WoW Forever only, so not in the retail build
+const FOREVER = ["Data.lua", "Parser.lua", "Core.lua", ...SHARED, "Travel.lua", "UI.lua", "WordsUI.lua", "TravelUI.lua"];
 const TOCS = {
-	"PortalForever.toc": { interface: "16001, 11509", files: FILES, bindings: "Bindings.xml" },
-	"PortalForever_Standard.toc": { interface: "120107", files: FILES.map((f) => "Retail\\" + f), bindings: "Bindings_Standard.xml" },
+	"PortalForever.toc": { interface: "16001, 11509", files: FOREVER, bindings: "Bindings.xml" },
+	"PortalForever_Standard.toc": { interface: "120107", files: RETAIL, bindings: "Bindings_Standard.xml" },
 };
 let failed = false;
 const check = (ok, what) => { console.log((ok ? "OK   " : "FAIL ") + what); if (!ok) failed = true; };

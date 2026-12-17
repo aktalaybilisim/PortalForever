@@ -4,8 +4,8 @@
 
 **English** | [Türkçe](README.tr.md)
 
-A mage's shop for World of Warcraft. Portal Forever watches city chat for people who want a portal, water, food or a lockbox opened. It invites them, whispers them and fills the trade window. It keeps
-track of every tip. One button (or one key) always does the next thing: open the right portal, conjure, open the
+A mage's shop for World of Warcraft. Portal Forever watches city chat for people who want a portal, water, food or a lockbox opened. It invites them at once, whispers them and
+fills the trade window, and keeps track of every tip. One button (or one key) always does the next thing: open the right portal, conjure, open the
 trade or use a scroll.
 
 **Works with all three games:**
@@ -16,7 +16,7 @@ trade or use a scroll.
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
 | **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>.zip`, see [Retail](#retail-midnight) |
 
-Version 0.5.12. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.13. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -46,8 +46,10 @@ Version 0.5.12. Everything runs inside the game. There is no desktop program and
   "WTB port to Org", "LF mage water", "need a portal to UC?", "stuck no hs", "LF lockpick"…
   It ignores adverts, group searches and warlock summons. It ignores cities you cannot open, such as an Alliance
   city when you are a Horde mage.
-- **Auto invite** with a whisper. If the player did not say a city, the whisper asks where they want to go. A
-  whisper that only asks the price ("50s?", "how much?") gets the price message.
+- **Instant invite**: a request is invited as soon as it is seen, and one whisper tells the player the city, the
+  price and where you stand. If they did not say a city, it asks where they want to go. One setting changes
+  that: ask in a whisper first whether the player is in your city, look them up with /who first, or send every invite with
+  your key. A whisper that only asks the price ("50s?", "how much?") gets the price message.
 - **One-key button**: the portal for the players in your group, conjuring when stock is low, opening the trade, or
   using a scroll. You bind it to a key, for example Space.
 - **Portal, water and food buttons.** The portal to the city you are standing in is disabled, so you cannot open it
@@ -55,7 +57,7 @@ Version 0.5.12. Everything runs inside the game. There is no desktop program and
 - **Trade filling**: water and food stacks go into the trade window by themselves.
 - **A mark over your head**: when a group forms while the service is on, the first press of the one-key button puts
   a raid target icon (a star by default) over your head, so customers find you in the crowd.
-- **Map pin**: a player who joins the group and is not next to you gets a whisper with a map pin to where you stand
+- **Map pin**: the invite whisper ends with a map pin to where you stand
   ("I'm here: [Map Pin Location] - look for the star over my head!"). A click on it puts the pin on their map.
 - **Options page**: Portal Forever is listed under Esc > Options > AddOns, with buttons into its own window.
 - **Tip tracking**: today, this session, all time, the last 14 days and the last tips with names.
@@ -64,6 +66,8 @@ Version 0.5.12. Everything runs inside the game. There is no desktop program and
 - **Water only for mana users**: warriors and rogues get food in place of water.
 - **Stuck players**: with *Scroll of Liminal Passage* you go to a player who has no hearthstone and open the portal
   next to them.
+- **Travel to a far zone** (WoW Forever): pick a zone, ask a player resting there for a short invite, and the one-key
+  button takes you to them with *Scroll of Liminal Passage*. See [Travel](#travel-to-a-far-zone-wow-forever).
 - **Lockboxes**: with *Scroll of Khadgar's Unlocking* you open lockboxes up to level 125 through the trade window.
 - **Adverts** with clickable portal links, a real countdown and a reminder. The city you stand in is left out of
   the list.
@@ -72,12 +76,14 @@ Version 0.5.12. Everything runs inside the game. There is no desktop program and
   comes joins the open portal, no second one is cast.
 - **On-screen alert** in big letters for every new request, and when a player names their city later.
 - **Portal chat window**: your customers' whispers (theirs and yours), group chat and the addon's own lines go to a
-  "Portal" window of the addon's own, so General stays clean. Other whispers stay where they were. It opens right
-  above the chat when the service goes on and closes when it goes off: drag it to move, size it by its corner,
+  "Portal" window of the addon's own, so General stays clean. Other whispers stay where they were. It opens
+  right above the bar, as wide as the bar, when the service goes on and closes when it goes off. Drag it anywhere; near
+  the bar it snaps on, above it or under the buttons, and moves with it. Size it by its corner (by its top edge above the bar),
   scroll with the wheel, click a name to whisper, **A-** / **A+** for the text size, **Copy** to copy the chat as plain text (Ctrl+C); right-click it for **Clear the chat**. The chat bubble on the bar switches the Portal chat on and off (grey: off, whispers stay in the game's chat). (Version 0.5.8 could also put it in the game's chat as a tab;
   that tab kept the game's "new whisper tab" from opening, so it is gone and the window is used.) Off in Settings or with `/pf chat`. With Chattynator, which shows
   the chat in windows of its own, the Portal window is not opened: these lines stay in Chattynator's windows.
-- **Housekeeping**: served players are removed from the group with your next key press after 45 seconds, and quiet whisper tabs are closed.
+- **Housekeeping**: served players are removed from the group with your next key press 10 seconds after they went through the portal (45 seconds after a trade), and quiet whisper tabs are closed. In a customer's own group, where you are not the leader, you leave by yourself 5 seconds after they tipped and went through, once nobody else in it waits for you; without a tip, your one key leaves it.
+- **Customers in a group**: an invite cannot reach a player who is in a group already, so the addon asks to join theirs (WoW Forever and retail) and whispers them that it did. Their leader decides; an invite that comes back is yours to accept. A group or raid led by another mage is left at once, and nobody there is whispered. While the service is on, group invites of other mages are declined too, except of friends, your guild, customers and who you just wrote to (Settings tab, "Stay out of other mages' groups").
 - **English and Turkish interface**: a new install is in English. Switch on the Settings tab or with `/pf lang tr`;
   a popup offers to reload the interface. In Turkish, the letters the game fonts lack (ş ğ ı) are written as s g i; `/pf harf` switches them
   back on.
@@ -133,7 +139,13 @@ Each line goes through the parser (`Parser.lua`):
   no hs" for a stuck player.
 - In a **whisper** the rules are looser: "inv", "sw pls" or "40 water" are enough.
 
-You can try any line with `/pf test <message>`.
+- **From one city to another**: "WTB UC > OG" (also "->", "-", "to", "2") is a portal to Orgrimmar for a player in
+  Undercity. "UC > OG" alone may be a mage's advert: it goes on the list with the Invite button only.
+- **Your own words**: Settings > **My own words...** adds words in any alphabet for a portal, water, food, asking, an
+  invite, "no", sellers' words to skip, and the names of the cities, with ready lists for Russian, Turkish, German, French
+  and Spanish. A request known only by them goes on the list; its invite is always on your key.
+
+You can try any line with `/pf test <message>`, and your own words at the bottom of their window.
 
 ### 2. The player joins the queue
 
@@ -148,15 +160,62 @@ The same player asking again in public within 2 minutes is ignored. The queue ho
 
 ### 3. Invite and whisper
 
-If **Auto invite** is on, the player is invited at once and gets a whisper:
+The request is invited at once: other mages read Trade too. These are not invited by themselves; their row stays, with its
+**Invite** button:
+
+- who declined, wrote "stop" or "bot?", or has you on ignore;
+- who says they are in another city ("im in org", "from uc", "UC > OG" while you are in Thunder Bluff);
+- who has had 2 invites in the last 30 minutes.
+
+One choice on the **Settings** tab changes this:
+
+| Choice | What it does |
+|---|---|
+| **Invite at once (no key needed)** (default) | The invite goes out as soon as the request is seen. The quick mage gets the customer. |
+| **Ask first in a whisper: are you here?** | One whisper before the invite (`askPlace`): "I'm in Orgrimmar ... Are you in Orgrimmar too?" A yes is invited by itself, a no or another city is not. Without an answer in 15 seconds the invite is on your key. Another mage may be quicker. |
+| **Look them up with /who first (needs your key)** | Your key searches the player first ("Look up the city: Ali"), one press for each customer: the game allows a search only from your click or key press, and one in 5 seconds. In your city: invited by itself. Somewhere else: not. Not found: the invite is on your key. |
+| **I send every invite with my key** | The next invite is on the one-key button, "Invite: Ali (a portal to Undercity)", after the work for the customers in your group. One older than 5 minutes is no longer offered. Who whispers you "inv" is still invited by itself. |
+
+Who says they are in your city, or asks in /say or /yell next to you, is not asked or looked up. With "Convert to raid when
+the group is full" ticked, your press on an invite also turns the full group into a raid.
+
+With the invite goes one whisper. It holds the city, your price and a map pin (the `mapPin` text) to where you stand:
 
 | Situation | Whisper |
 |---|---|
-| City known | `invite`: "Hi Ali! Inviting you for a portal to Undercity. I'm in Orgrimmar. Tips are welcome :)" |
-| No city | `whereTo`: "Hi Ali! Inviting you, I'm in Undercity. Where do you want to go? (Org / TB)" |
+| City known | `invite`: "Hi Ali! Inviting you for a portal to Undercity. I'm in Orgrimmar. Free, tips welcome :) I'm here: [Map Pin Location] - look for the star over my head!" |
+| No city | `whereTo`: "Hi Ali! Inviting you, I'm in Undercity. Where do you want to go? (Org / TB) Free, tips welcome :)", with the pin |
 | Stuck player | `remoteInvite`: asks them to wait in an inn and gives the price |
 | Lockbox only | `lockbox`: put the box in the bottom trade slot |
-| Group full | `full`; the player waits and is invited when a place frees up |
+| Group full | `full`; a player you pressed for waits and is invited when a place frees up |
+
+The game takes 255 bytes a line. When the whisper is longer, the mark's text goes first, then the price is shortened to
+its first words, then the pin is left out and whispered once they join. Texts you wrote yourself are sent as they are.
+
+**Who declines.** On the first decline a small box next to the bar asks "Ali declined the invite. Invite again?" It
+closes after 20 seconds or when a fight starts, and comes once per player. **Invite** sends one more. **No**, no answer
+or a second decline: they are not invited by themselves, nor offered on the key, for **5 minutes**. Settings has the time
+(**Wait after a decline**, 1 to 60 minutes) and the question (**Ask me on the first decline**).
+
+Their row stays in the queue and the **Invite** button is yours:
+
+- **Declined, 4 min**: they declined, and this much of the wait is left. Who wrote "stop", "nvm", "dont invite me" or
+  "bot?", or has you on ignore, is not asked about and waits 30 minutes, whatever the setting says.
+- **In Orgrimmar** (another city than yours): they said so ("im in org", "from uc"). **Elsewhere?**: they may be, the line
+  does not say it clearly. A stuck player you go to with the scroll is invited as before.
+- **Not sure**: the line has "invite" in it but may not ask for one ("what was that invite").
+- **Invited twice, 12 min**: the limit below is reached.
+
+The wait for another city is 30 minutes. All of them outlive a `/reload`. Apart from the limit they end sooner when the
+player whispers you "inv", joins your group, or (for the city) says they are in yours. "inv" in Trade, `/say` or `/yell`
+does not end a decline, and a whispered one does so once: who declines again waits for your click.
+
+**The limit.** One player gets at most 2 invites and 4 whispers in 30 minutes by itself, whatever the settings above
+say: also who never answers, is in another group, or joins and leaves. Your own press on **Invite** always goes through.
+A tip starts the count anew.
+
+**Service off** drops the whispers that still wait and the requests that are not in your group yet. Nobody is invited for
+an old request when you switch it on again.
 
 An invite that is not answered within 90 seconds is dropped. If a player who is already in your group asks for a
 portal without a city, the city is asked in a whisper too.
@@ -173,8 +232,9 @@ The row turns green (**In group**). Then:
   the other players (**Mark myself** on the Settings tab, where you also pick the icon). The game lets an addon set
   an icon only from a click, so the mark rides along with your next click instead of a press of its own. Only when
   there is nothing else to press does the bar say "Mark yourself: Star". It happens once per group;
-- if they are not next to you, they get the `mapPin` whisper with a clickable map pin to where you stand;
-- with **Ask for the tip before the portal** on, they get the `tipFirst` whisper;
+- if the map pin did not fit into the invite whisper and they are not next to you, they get it now (`mapPin`);
+- with **Ask for the tip before the portal** on, the invite whisper says so next to the price. When your own text has no
+  `{price}` in it, they get the `tipFirst` whisper;
 - once they stand next to you, the one-key button offers the trade ("Open trade: Ali" for water, food or a box,
   "Trade for the tip: Ali" for a portal). Until then the bar says "Waiting for them to come for the trade". The game
   lets an addon open a trade only from your click, so it never opens by itself.
@@ -185,13 +245,15 @@ The row turns green (**In group**). Then:
 
 | # | Step | The bar says |
 |---|---|---|
+| - | Your own journey ([Travel](#travel-to-a-far-zone-wow-forever), with the service on or off): use the scroll on the player who invited you, accept the teleport, leave their group | "Go to: Ali (Feralas) [scroll 3]", "Accept the teleport", "Leave the group: Ali" |
 | 0 | A lockbox is in the open trade window | "Open the box: click, then click the box in the trade" |
 | 1 | A portal for players in the group (not the city you are in, and only once the tip is in if you asked for it first) | "Portal: Orgrimmar (Ali, Veli)" |
 | 1b | A stuck player far away: use Scroll of Liminal Passage on them | "Go to: Ali (Tanaris) [scroll 3]" |
 | 2 | Not enough water or food for the players waiting: conjure | "Conjure water (20 / 40)" |
 | 3 | A water, food or lockbox customer is in the group: open the trade | "Open trade: Ali" |
 | 3b | A portal customer has not tipped: open the trade for the tip (after the portal, or before it if you ask for the tip first). Offered once per player. | "Trade for the tip: Ali" |
-| 4 | Keep the stock you set ready | "Conjure water for stock (20)" |
+| 3c | A request waits and your group has room: invite the player | "Invite: Veli (a portal to Orgrimmar)" |
+| 4 | Keep the stock you set ready | "Left water (20), right food (0)": the key or a left click makes water, a right click on the icon or the key food. "Water full (100), make food (0)" once the water you keep ready is there |
 | 5 | Waiting: on a tip, a city, a player who wants the city you are in, or a missing scroll | "Waiting for the tip: Ali" |
 
 Click the big icon, click the key cap on the bar, or press your key. All three do the same.
@@ -201,8 +263,9 @@ Click the big icon, click the key cap on the bar, or press your key. All three d
 When your portal spell goes off:
 
 - every player in the group who wanted that city is marked **Portal open**;
-- a countdown right above the bar shows how long the portal stays open ("Portal to Undercity: 45 s"), yellow
-  from 20 s and red from 10 s;
+- a countdown under that portal's icon on the bar shows how long it stays open ("45s"), red with tenths in the last
+  ten seconds; a click on it calls customers. Next to the small bar it is a small portal icon with the seconds beside
+  it;
 - if **Write in group chat when the portal is up** is on, one line goes to the group;
 - the portal is counted in today's numbers;
 - the one-key button then offers "Trade for the tip" to each of them who has not tipped (with **Trade portal
@@ -222,21 +285,22 @@ tip, Ali!").
 
 ### 8. Done
 
-When the player wants nothing more, their removal from the group is due after 45 seconds (with **Remove a served
-customer** on). The game lets an addon remove a player only from a click, so it happens with your next press of the
+A customer the game shows in the portal's city is due to leave the group 10 seconds later; anyone else who wants
+nothing more, after 45 seconds (with **Remove a served customer** on). The game lets an addon remove a player only from a click, so it happens with your next press of the
 one-key button: the bar adds "+ remove: Ali" to whatever that press does, or says "Remove from group: Ali" when
 there is nothing else to press. A press that opens a trade with that same player never removes them. Most players
 leave by themselves before that. The row leaves the queue when they leave the group.
 
-**Blacklist.** When a player who got a portal, water, food or a lockbox opened leaves the group without a tip, chat
-says "Ali left without a tip" and a popup asks **Blacklist** or **No**. Nobody is blacklisted without your yes. They
-also get the **Left without a tip** whisper once, a polite line that a small tip next time would be kind. It goes
-only to who got something for certain: water, food or a box in a trade, or a portal they were seen going through
-(empty the text to switch it off). A
+**Blacklist.** When a player who did not tip is seen in the portal's city, or got a portal, water, food or a lockbox
+opened and leaves the group, chat
+says "Ali left without a tip" and a popup asks **Blacklist** or **No**. Nobody is blacklisted without your yes. With
+**Whisper to who leaves without a tip** ticked in Settings (off by default) they also get the **Left without a tip**
+whisper once, a polite line that a small tip next time would be kind. It goes only to who got something for certain:
+water, food or a box in a trade, or a portal they were seen going through, and never with the service off. A
 blacklisted player's requests in public chat are passed over.
 When they whisper a request or ask the price, they get the **To a blacklisted player who whispers** message once
 every 10 minutes: "Sorry Ali, you left without a tip last time, so no service. A tip in a trade clears it." A tip
-from them in a trade takes them off the list. Turn the question off with **Ask about who leaves without a tip** on
+from them in a trade, in your group or not, takes them off the list. Turn the question off with **Ask about who leaves without a tip** on
 the Settings tab; `/pf black <name>` blacklists by hand, `/pf black` (or **Blacklist** on the Sales tab) shows the list, `/pf unblack <name>` forgives
 someone.
 
@@ -294,6 +358,25 @@ the food, and the other way round.
 These requests are ignored when the scroll is not in your bags. The game does not tell addons whether the other
 player is resting, so if the scroll fails, that is the usual reason. The price shown is `{rprice}`, "1g+ tip" by
 default.
+
+### Travel to a far zone (WoW Forever)
+The same scroll takes you anywhere a resting player lets you into their group. Open the Travel window with the scroll
+icon on the bar (next to the Portal chat button), **Travel to a zone...** on the Portals tab, Shift + left click on the minimap icon, or `/pf go`.
+
+1. Click a zone (or type `/pf go feralas`). The addon searches the players in it. Those in a town with an inn come
+   first, in green: only a resting player can be reached.
+2. **Ask** whispers that player: "Hi Ali! Are you resting at Camp Mojache in Feralas? Could you invite me briefly so I
+   can use Scroll of Liminal Passage to teleport to you? Thank you! :)" The text is under the list and can be changed.
+3. Accept their invite. If they answer but do not invite you, their button becomes **Invite**.
+4. Stand in an inn or a city and press your one-key button: the scroll is used on them. Press again to accept the
+   teleport.
+5. When you arrive they get a thank-you, and the next press leaves their group.
+
+It is kept fair to strangers: one click sends one whisper, at most 10 players are asked in an hour, and the same player
+not again for an hour. Who answers "no" or "stop" leaves the list and is never asked again, nor is who wrote that to an
+invite of yours or is on your ignore list or the game's. Nobody
+is asked while you have no scroll or are in a group. The search shows 50 players at most, and the game wants a few
+seconds between two searches. What we know about the scroll is in [docs/travel.md](docs/travel.md).
 
 ### Lockboxes (Scroll of Khadgar's Unlocking)
 *"Magically open a lock of difficulty 125 or lower."*
@@ -361,6 +444,7 @@ Messages) and a button that turns the service on or off.
 **Minimap icon.** The Portal Forever icon sits on the edge of the minimap:
 - left click opens or closes this window, right click opens the Settings tab;
 - **Ctrl + left click** hides the icon; **Minimap icon** on the Settings tab or `/pf minimap` brings it back;
+- **Shift + left click** opens the Travel window (WoW Forever);
 - drag it to move it round the minimap.
 
 <p align="center"><img src="media/shot_minimap.png" alt="Portal Forever in the addon menu next to the minimap"></p>
@@ -405,9 +489,10 @@ their own. Instead the addon does the following:
 
 - builds the text: `{dests}` becomes clickable portal links, or "portals to Orgrimmar / Thunder Bluff" when the
   links would not fit in 255 characters;
-- says where the portal starts when the advert goes to a chat channel, as Trade chat is read in every capital:
-  "UC 2 [Portal: Orgrimmar]", "portals UC 2 Orgrimmar / Thunder Bluff", "Portal UC 2 Orgrimmar is open for 42 more
-  sec!". A said or yelled advert is heard only around you and carries no direction;
+- says where the portal starts (the word `{from}`) when the advert goes to a chat channel, as Trade chat is read in every
+  capital: "UC 2 [Portal: Orgrimmar]", "portals UC 2 Orgrimmar / Thunder Bluff", "Portal UC 2 Orgrimmar is open for 42 more
+  sec!". A said or yelled advert is heard only around you and carries no direction. Take `{from}` out of the text if you
+  never want it;
 - leaves out the city you are standing in (in Undercity it offers only Orgrimmar and Thunder Bluff);
 - adds "+ lockbox opening (up to 125)" when you sell lockboxes and carry the scroll;
 - counts down to the next advert (5 minutes by default) and turns the horn red when it is due;
@@ -417,7 +502,7 @@ There are two adverts:
 
 | Advert | Default text | Send it with |
 |---|---|---|
-| Normal | `WTS {dests}{conj}{lockbox}! {price}. /w me 'inv' :)` | horn left click (right click: yell), **Send to channel**, `/pf ad` |
+| Normal | `WTS {from}{dests}{conj}{lockbox}! {price}. /w me 'inv' :)` | horn left click (right click: yell), **Send to channel**, `/pf ad` |
 | Stuck player | `Stuck somewhere without hearthstone? Wait in an inn, I come to you and open a portal to {dests}. {rprice}. /w me 'come' :)` | Shift + horn click (right: yell), **Send**, `/pf ad2` |
 
 ## Commands
@@ -430,6 +515,7 @@ There are two adverts:
 | `/pf on` / `/pf off` | Turn the service on or off |
 | `/pf ad` | Send the advert |
 | `/pf ad2` | Send the stuck-player advert |
+| `/pf go [zone]` | Open the Travel window; with a zone ("feralas") or an inn town ("gadgetzan"), search it too (WoW Forever) |
 | `/pf bar` | Hide or show the bar |
 | `/pf chat` | Switch the Portal chat on or off |
 | `/pf confirm` | Switch the second-click check on your own portal on or off |
@@ -448,7 +534,7 @@ There are two adverts:
 Key bindings (Esc > Key Bindings > Portal Forever): **Next action**, **Open / close the window**, and one
 per city (**Portal: Orgrimmar** and so on). A city's key opens that portal for the group (never the self teleport). It does nothing
 for a portal you have not learned, for the other faction's cities, or for the city you stand in. In a macro:
-`/click PortalForeverActionButton`, or `/click PortalForeverPortal_OG` (SW, IF, DN, OG, UC, TB).
+`/click PortalForeverActionButton LeftButton 1`, or `/click PortalForeverPortal_OG LeftButton 1` (SW, IF, DN, OG, UC, TB).
 
 ## Settings
 
@@ -456,7 +542,11 @@ All settings are saved per account in `PortalForeverDB`. The main defaults:
 
 | Setting | Default | Where |
 |---|---|---|
-| Auto invite / auto whisper | on / on | Settings |
+| How players are invited | at once | Settings |
+| Auto whisper | on | Settings |
+| "Portal open" advert / whisper to who joins the open portal | on / on | Advert / Portals |
+| Ask me on the first decline | on | Settings |
+| Wait after a decline | 5 min | Settings |
 | Listen to public channels only in a capital | on | Settings |
 | Remove a served customer after | 45 s | Settings / Portals |
 | Same player again after | 120 s | (saved setting) |
@@ -470,8 +560,9 @@ All settings are saved per account in `PortalForeverDB`. The main defaults:
 | Stuck players / tip on arrival / price | on / on / "1g+ tip" | Advert |
 | Lockboxes / level | on / 125 | Settings |
 | Ask about who leaves without a tip (blacklist?) | on | Settings |
+| Whisper to who leaves without a tip | off | Settings |
 | On-screen alerts | on | Settings |
-| Hide the bar and window in combat (your key still works) | on | Settings |
+| Hide the bar, the window and the Portal chat in combat (your key still works; customers' whispers show in the game's chat meanwhile) | on | Settings |
 | Mark myself (in a group, while the service is on) | on, star | Settings |
 | Portal chat (customer chat out of General, while the service is on) | on | Settings |
 | Portal chat as a tab in the game's chat instead of a window of its own | off | Settings |
@@ -481,13 +572,19 @@ All settings are saved per account in `PortalForeverDB`. The main defaults:
 
 ## Message templates
 
-Every whisper can be changed on the Messages tab, and **Back to default** restores them. The tokens are:
+Each ready whisper and advert has three to five versions, and the same one is never sent twice in a row. Hover its box to
+see them. **Say it differently each time** on the Messages tab switches this off.
+
+Every whisper can be changed on the Messages tab, and **Reset to default** restores them. A text of your own is sent as you
+wrote it. For several versions put ` // ` between them: `Hi {name}! // Hello {name}!`. Each one may be 255 letters long. The
+tokens are:
 
 | Token | Becomes |
 |---|---|
 | `{name}` | the player's first name |
 | `{dest}` | the city they asked for |
 | `{city}` | where you stand: the capital's name, elsewhere the zone's |
+| `{from}` | "UC 2 " in an advert that goes to a chat channel: the city you stand in. Empty in say and yell |
 | `{dests}` | the cities you can open (without the one you are in; every one in stuck-player messages) |
 | `{service}` | what they asked for, in English ("a portal to Undercity and water") |
 | `{price}` | your price |
@@ -497,9 +594,11 @@ Every whisper can be changed on the Messages tab, and **Back to default** restor
 | `{gold}` | the tip they gave |
 | `{pin}` | a map pin link to where you stand |
 | `{mark}` | " - look for the star over my head!" while **Mark myself** is on, nothing otherwise |
+| `{place}` / `{zone}` | in `travelAsk` only: where that player is ("Camp Mojache in Feralas") / the zone alone |
 
-Templates: `invite`, `whereTo`, `full`, `tipFirst`, `priceAnswer`, `blacklisted`, `noTip`, `inGroup`, `trade`, `thanks`, `portalUp`, `remoteInvite`, `remoteHere`,
-`lockbox`, `mapPin`, `ad`, `remoteAd`. An empty template is not sent: clear `mapPin` to stop the map pin whisper.
+Templates: `invite`, `askPlace`, `whereTo`, `full`, `tipFirst`, `priceAnswer`, `blacklisted`, `noTip`, `joinAsked`, `inGroup`, `trade`, `thanks`, `portalUp`, `remoteInvite`, `remoteHere`,
+`lockbox`, `mapPin`, `ad`, `remoteAd`, `travelAsk`, `travelThanks`. `travelAsk` is changed in the Travel window; `travelThanks` has
+no field in a window. An empty template is not sent: clear `mapPin` to stop the map pin whisper.
 
 ## What the game does not allow
 
@@ -528,7 +627,8 @@ These are rules of the game, not of the addon:
 | No mark over my head | The service must be on and you must be in a group; the mark goes on with your next press of the one-key button. In a raid only the leader or an assistant can set icons. |
 | "PortalForever has been blocked from an action only available to the Blizzard UI" | Version 0.3.0 tried to set the mark by itself; this version does it with your key press. Click Ignore and `/reload`. |
 | "Interface action failed because of an AddOn" | The chat then says which call the game stopped and the last log lines before it. Send a screenshot of those lines, or the `log` list from `WTF\Account\<account>\SavedVariables\PortalForever.lua` after a `/reload`. `/pf log 50` shows more. |
-| The scroll did not work | You and the player must both be resting (inn or city). |
+| The scroll did not work | You and the player must both be resting (inn or city). A tent, a campfire or the sleeping bag does not count. No scroll is used up. |
+| No scroll icon on the bar, or `/pf go` does nothing | The scroll exists in WoW Forever only. After an update restart the game: the feature came with new files. |
 
 ---
 
@@ -564,7 +664,9 @@ PortalForever/              the addon for all three games (this folder goes into
   Data.lua                  cities, spell and item IDs, defaults, text helpers (ns.T)
   Parser.lua                chat line -> request (no game calls; tested outside the game)
   Core.lua                  queue, invites, whispers, trade, tips, adverts, next action, events, slash commands
+  Travel.lua                travel to a far zone: search, whisper, scroll steps (WoW Forever)
   UI.lua                    the bar and the main window
+  TravelUI.lua              the Travel window (WoW Forever)
   Media/Logo.tga            128x128 logo (window, addon list, idle bar)
   PortalForever_Standard.toc, Bindings_Standard.xml, Retail/
                             the retail build (interface 120107; Mana Buns, retail portals), read by retail only
@@ -598,8 +700,8 @@ npm test
 
 - `check.js` checks the syntax of every Lua file (Lua 5.1 grammar). It then runs `parser_test.lua`: 39 chat lines
   with the request each must give, plus the letter conversion.
-- `sim.js` loads Data, Parser, Core and UI into a fake game and walks a water customer, a portal customer and an
-  "inv" whisper through to the next action and the bar text.
+- `sim.js` loads the addon into a fake game and walks a water customer, a portal customer and an
+  "inv" whisper through to the next action and the bar text, and a whole journey from the search to leaving the group.
 - `npm run globals` lists the global names each file uses, which helps spot a missing `local`.
 
 ### The logo

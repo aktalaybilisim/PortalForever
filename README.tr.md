@@ -5,7 +5,7 @@
 [English](README.md) | **Türkçe**
 
 World of Warcraft için büyücü dükkânı. Portal Forever şehir sohbetinde portal, su, yemek
-ya da kutu açma isteyenleri yakalar. Onları davet eder, fısıldar ve trade penceresini doldurur. Her tipi kaydeder.
+ya da kutu açma isteyenleri yakalar. Onları hemen davet eder, fısıldar ve trade penceresini doldurur. Her tipi kaydeder.
 Tek bir buton (ya da tek bir tuş) her zaman sıradaki işi yapar: doğru portalı açar, büyüyle su ve yemek yapar,
 trade açar ya da scroll kullanır.
 
@@ -17,7 +17,7 @@ trade açar ya da scroll kullanır.
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
 | **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.12. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.13. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -47,7 +47,10 @@ Sürüm 0.5.12. Her şey oyunun içinde çalışır. Masaüstü programı yoktur
   okur: "WTB port to Org", "LF mage water", "need a portal to UC?", "stuck no hs", "LF lockpick"…
   Reklamları, grup aramalarını ve warlock summon isteklerini atlar. Açamadığınız şehirleri de atlar; örneğin Horde
   büyücüsüyseniz Alliance şehirlerini.
-- **Otomatik davet ve fısıltı.** Oyuncu şehir söylemediyse fısıltı nereye gitmek istediğini sorar.
+- **Anında davet.** İstek görülür görülmez davet edilir; tek bir fısıltı oyuncuya şehri, fiyatı ve yerinizi
+  söyler. Oyuncu şehir söylemediyse fısıltı nereye gitmek istediğini sorar. Ayarlar'daki
+  tek seçimle bunu değiştirebilirsiniz: oyuncunun sizin şehrinizde olup olmadığı önce fısıltıyla sorulur, /who ile
+  bakılır ya da bütün davetler tuşunuza kalır.
   Sadece fiyat soran fısıltıya ("50s?", "how much?") fiyat mesajı gider.
 - **Tek tuş butonu.** Gruptakilerin portalını açar, stok azsa büyüyle su ve yemek yapar, trade açar ya da scroll
   kullanır. Bir tuşa atarsınız, örneğin Space.
@@ -56,7 +59,7 @@ Sürüm 0.5.12. Her şey oyunun içinde çalışır. Masaüstü programı yoktur
 - **Trade doldurma.** Su ve yemek stack'leri trade penceresine kendiliğinden konur.
 - **Başınızda işaret.** Servis açıkken grup kurulunca tek tuşa ilk basışınız başınıza bir hedef işareti
   (varsayılan yıldız) koyar; müşteriler sizi kalabalıkta bulur.
-- **Harita pini.** Gruba girip yanınızda olmayan oyuncu, durduğunuz yere bir harita pini içeren fısıltı alır
+- **Harita pini.** Davet fısıltısının sonunda durduğunuz yerin harita pini bulunur
   ("I'm here: [Map Pin Location] - look for the star over my head!"). Tıklayınca pin onun haritasına konur.
 - **Seçenekler sayfası.** Portal Forever, Esc > Options > AddOns listesinde de var; oradaki butonlar addonun kendi
   penceresini açar.
@@ -65,6 +68,8 @@ Sürüm 0.5.12. Her şey oyunun içinde çalışır. Masaüstü programı yoktur
 - **Su sadece mana kullananlara.** Savaşçı ve haydut su yerine yemek alır.
 - **Mahsur oyuncular.** *Scroll of Liminal Passage* ile hearthstone'u olmayan oyuncunun yanına gidip portalı orada
   açarsınız.
+- **Uzak bölgeye gitme** (WoW Forever). Bölgeyi seçin, orada dinlenen bir oyuncudan kısa bir davet isteyin; tek tuş
+  sizi *Scroll of Liminal Passage* ile onun yanına götürür. Bkz. [Uzak bölgeye gitme](#uzak-bölgeye-gitme-wow-forever).
 - **Kilitli kutular.** *Scroll of Khadgar's Unlocking* ile 125 seviyeye kadar kutuları trade penceresinden açarsınız.
 - **Reklam.** Tıklanabilir portal linkleri, gerçek geri sayım ve hatırlatma. Bulunduğunuz şehir listeden çıkarılır.
 - **Açık portal reklamı.** Portalınız açıkken borazana (ya da ekrandaki geri sayıma) tıklayınca yeni müşteri
@@ -73,13 +78,15 @@ Sürüm 0.5.12. Her şey oyunun içinde çalışır. Masaüstü programı yoktur
 - **Ekran uyarısı.** Her yeni istek ve sonradan söylenen şehir ekranın ortasında büyük yazıyla çıkar.
 - **Portal sohbet penceresi.** Müşterilerinizle fısıltılar (onların ve sizin), grup sohbeti ve addonun kendi
   satırları addonun kendi "Portal" penceresine gider, General temiz kalır. Diğer fısıltılar yerinde kalır. Servis
-  açılınca sohbetin hemen üstünde açılır, servis kapanınca kapanır: üzerinden sürükleyerek taşıyın, köşesinden
-  boyutlandırın, tekerlekle kaydırın, isme tıklayıp fısıldayın, yazı boyutu için **A-** / **A+**, yazışmaları düz metin olarak kopyalamak için **Kopyala** (Ctrl+C); sağ tıkla **Geçmiş sohbeti temizle**. Çubuktaki sohbet balonu Portal sohbetini açar ve kapatır (gri: kapalı, fısıltılar oyunun sohbetinde kalır). (0.5.8 sürümü onu oyunun sohbetine sekme olarak
+  açılınca çubuğun hemen üstünde, çubuk genişliğinde açılır, servis kapanınca kapanır. İstediğiniz yere sürükleyin;
+  çubuğa yaklaşınca üstüne ya da düğmelerin altına yapışır ve onunla birlikte hareket eder. Köşesinden (çubuğun
+  üstündeyken üst kenarından) boyutlandırın, tekerlekle kaydırın, isme tıklayıp fısıldayın, yazı boyutu için **A-** / **A+**, yazışmaları düz metin olarak kopyalamak için **Kopyala** (Ctrl+C); sağ tıkla **Geçmiş sohbeti temizle**. Çubuktaki sohbet balonu Portal sohbetini açar ve kapatır (gri: kapalı, fısıltılar oyunun sohbetinde kalır). (0.5.8 sürümü onu oyunun sohbetine sekme olarak
   da koyabiliyordu; o sekme oyunun "yeni fısıltı sekmesi"nin açılmasını engellediği için kaldırıldı, pencere
   kullanılır.) Ayarlar'dan ya da `/pf chat` ile kapanır. Sohbeti
   kendi pencerelerinde gösteren Chattynator açıkken Portal penceresi açılmaz: bu satırlar Chattynator
   pencerelerinde kalır.
-- **Ev işleri.** İşi biten oyuncu 45 saniye sonra, tek tuşa bir sonraki basışınızla gruptan çıkarılır; sessiz kalan fısıltı sekmeleri kapanır.
+- **Ev işleri.** Portaldan geçen oyuncu 10 saniye sonra (trade'den sonra 45 saniye), tek tuşa bir sonraki basışınızla gruptan çıkarılır; sessiz kalan fısıltı sekmeleri kapanır. Müşterinin kendi grubundaysanız (lider siz değilseniz), bahşiş verip portaldan geçtikten 5 saniye sonra, grupta sizi bekleyen başka kimse yoksa kendiliğinden çıkarsınız; bahşiş vermediyse tek tuşunuz gruptan çıkarır.
+- **Gruptaki müşteri.** Zaten bir grupta olan oyuncuya davet gitmez; addon onun grubuna katılma isteği gönderir (WoW Forever ve retail) ve bunu ona fısıldar. Kararı lider verir; size davet gelirse siz kabul edersiniz. Lideri başka bir mage olan gruptan ya da raidden hemen çıkarsınız, oradaki kimseye fısıltı gitmez. Servis açıkken başka mage'lerin grup davetleri de reddedilir; arkadaşlarınız, loncanız, müşterileriniz ve az önce yazdığınız oyuncular hariç (Ayarlar sekmesi, "Başka mage'in grubuna girme").
 - **Türkçe ve İngilizce arayüz.** Yeni kurulum İngilizce açılır; Ayarlar sekmesinden ya da `/pf lang tr` ile Türkçeye
   geçin, çıkan pencere arayüzü yeniden yüklemeyi sorar (eski sürümden gelen ayarlar Türkçe kalır). Oyun yazı tiplerinde olmayan ş ğ ı harfleri s g i
   olarak yazılır; `/pf harf` ile geri açılır.
@@ -135,7 +142,13 @@ Her satır ayrıştırıcıdan geçer (`Parser.lua`):
   "come to me / stuck / no hs".
 - **Fısıltıda** kurallar daha gevşektir: "inv", "sw pls" ya da "40 water" yeterlidir.
 
-Herhangi bir satırı `/pf test <mesaj>` ile deneyebilirsiniz.
+- **Bir şehirden diğerine:** "WTB UC > OG" ("->", "-", "to", "2" de olur) Undercity'deki oyuncunun Orgrimmar portalı
+  isteğidir. Yalnız "UC > OG" bir büyücünün reklamı da olabilir: listeye girer, daveti yalnız **Davet** düğmesiyle gider.
+- **Kendi kelimeleriniz:** Ayarlar > **Kendi kelimelerim...** portal, su, yemek, istek, davet, "hayır", atlanacak satıcı
+  kelimeleri ve şehir adları için her alfabede kelime ekler; Rusça, Türkçe, Almanca, Fransızca ve İspanyolca hazır liste
+  vardır. Yalnız bu kelimelerle tanınan istek listeye girer, daveti hep sizin tuşunuzdadır.
+
+Herhangi bir satırı `/pf test <mesaj>` ile, kendi kelimelerinizi o pencerenin altında deneyebilirsiniz.
 
 ### 2. Oyuncu sıraya girer
 
@@ -150,15 +163,63 @@ Aynı oyuncu 2 dakika içinde genel kanalda tekrar sorarsa atlanır. Sırada en 
 
 ### 3. Davet ve fısıltı
 
-**Otomatik davet** açıksa oyuncu hemen davet edilir ve bir fısıltı alır:
+İstek hemen davet edilir: Trade'i başka büyücüler de okuyor. Şunlar kendiliğinden davet edilmez; satırları **Davet**
+düğmesiyle listede kalır:
+
+- daveti reddeden, "stop" ya da "bot?" yazan, sizi yok sayan;
+- başka şehirde olduğunu yazan ("im in org", "from uc", siz Thunder Bluff'tayken "UC > OG");
+- son 30 dakikada 2 davet almış olan.
+
+**Ayarlar** sekmesindeki tek seçim bunu değiştirir:
+
+| Seçim | Ne yapar |
+|---|---|
+| **Anında davet et (tuş istemez)** (varsayılan) | İstek görünür görünmez davet gider. Hızlı olan büyücü müşteriyi alır. |
+| **Önce fısıltıyla sor: burada mısın?** | Davetten önce bir fısıltı (`askPlace`): "I'm in Orgrimmar ... Are you in Orgrimmar too?" Evet diyen kendiliğinden davet edilir; hayır diyen ya da başka şehirde olan edilmez. 15 saniyede cevap gelmezse davet tuşunuzda çıkar. Bu arada başka bir büyücü daha hızlı olabilir. |
+| **Önce /who ile şehrine bak (tuş ister)** | Tuşunuz önce oyuncuyu arar ("Şehrine bak: Ali"), her müşteri için bir basış: oyun aramaya yalnız tıklama ya da tuşla, 5 saniyede bir izin verir. Sizin şehrinizdeyse kendiliğinden davet edilir, başka yerdeyse edilmez, bulunamazsa davet tuşunuzda çıkar. |
+| **Her daveti tuşumla ben gönderirim** | Sıradaki davet tek tuş butonunda çıkar: "Davet et: Ali (Undercity portalı)". Önce gruptaki müşterilerin işi gelir; 5 dakikadan eski istek önerilmez. "inv" fısıldayan yine kendiliğinden davet edilir. |
+
+Sizin şehrinizde olduğunu yazana ve yanınızda /say ya da /yell ile isteyene sorulmaz, bakılmaz. **Grup dolunca raide
+çevir** işaretliyse davete basışınız dolu grubu raide de çevirir.
+
+Davetle birlikte tek bir fısıltı gider. İçinde şehir, fiyatınız ve yerinizin harita pini (`mapPin` metni) bulunur:
 
 | Durum | Fısıltı |
 |---|---|
-| Şehir belli | `invite`: "Hi Ali! Inviting you for a portal to Undercity. I'm in Orgrimmar. Tips are welcome :)" |
-| Şehir yok | `whereTo`: "Hi Ali! Inviting you, I'm in Undercity. Where do you want to go? (Org / TB)" |
+| Şehir belli | `invite`: "Hi Ali! Inviting you for a portal to Undercity. I'm in Orgrimmar. Free, tips welcome :) I'm here: [Map Pin Location] - look for the star over my head!" |
+| Şehir yok | `whereTo`: "Hi Ali! Inviting you, I'm in Undercity. Where do you want to go? (Org / TB) Free, tips welcome :)" ve pin |
 | Mahsur oyuncu | `remoteInvite`: handa beklemesini ister, fiyatı söyler |
 | Sadece kutu | `lockbox`: kutuyu trade'in en alt yuvasına koymasını söyler |
-| Grup dolu | `full`; oyuncu bekler, yer açılınca davet edilir |
+| Grup dolu | `full`; davetine bastığınız oyuncu bekler, yer açılınca davet edilir |
+
+Oyun bir satıra 255 bayt izin verir. Fısıltı uzun gelirse önce işaretin yazısı çıkar, sonra fiyat ilk kelimelerine iner,
+en son pin çıkar ve oyuncu gruba girince fısıldanır. Sizin yazdığınız metinler olduğu gibi gider.
+
+**Reddeden oyuncu.** İlk rette çubuğun yanında küçük bir kutu sorar: "Ali daveti reddetti. Yeniden davet edelim mi?"
+Kutu 20 saniye sonra ya da savaş başlayınca kapanır ve her oyuncu için bir kez çıkar. **Davet et** bir davet daha
+gönderir. **Hayır** derseniz, cevap vermezseniz ya da oyuncu ikinci kez reddederse **5 dakika** boyunca kendiliğinden
+davet edilmez ve tuşta da önerilmez. Süre (**Reddedeni yeniden davet: bekle**, 1-60 dakika) ve soru (**İlk rette bana
+sor**) Ayarlar sekmesindedir.
+
+Satırları sırada kalır, **Davet** düğmesine siz basarsınız:
+
+- **Reddetti, 4 dk**: daveti reddetmiştir, beklemenin bu kadarı kalmıştır. "stop", "nvm", "dont invite me" ya da "bot?"
+  yazan ve sizi yok sayan oyuncu için soru çıkmaz; ayardan bağımsız olarak 30 dakika beklenir.
+- **Şehri: Orgrimmar** (sizinkinden başka bir şehir): orada olduğunu yazmıştır ("im in org", "from uc"). **Başka yerde?**:
+  öyle olabilir, yazdığından kesin anlaşılmıyordur. Scroll'la yanına gideceğiniz mahsur oyuncu eskisi gibi davet edilir.
+- **Emin değil**: satırda "invite" geçiyordur ama davet istemiyor olabilir ("what was that invite").
+- **2 kez davet, 12 dk**: aşağıdaki sınır dolmuştur.
+
+Başka şehirdeki oyuncu için bekleme 30 dakikadır. Hepsi `/reload` sonrasında da sürer. Sınır dışındakiler,
+oyuncu size "inv" fısıldayınca, grubunuza girince ya da (şehir için) sizin şehrinizde olduğunu söyleyince daha erken biter. Trade, `/say` ya da
+`/yell`'deki "inv" reddi kaldırmaz; fısıltıdaki de bir kez kaldırır: yeniden reddeden oyuncu sizin basmanızı bekler.
+
+**Sınır.** Bir oyuncuya 30 dakikada kendiliğinden en çok 2 davet ve 4 fısıltı gider; yukarıdaki ayarlar bunu aşamaz.
+Cevap vermeyen, başka grupta olan ya da girip çıkan oyuncu da buna dahildir. Sizin **Davet** basışınız her zaman geçer.
+Tip veren oyuncunun sayımı baştan başlar.
+
+**Servis kapanınca** bekleyen fısıltılar ve henüz grubunuza girmemiş istekler silinir. Yeniden açtığınızda eski bir
+istekten kimse davet edilmez.
 
 90 saniyede kabul edilmeyen davet düşer. Zaten grubunuzda olan bir oyuncu şehir söylemeden portal isterse ona da
 fısıltıyla şehir sorulur.
@@ -175,8 +236,9 @@ Satır yeşile döner (**Grupta**). Sonra:
   sekmesinde **Kendimi işaretle**; işaret de orada seçilir). Oyun, addonun işareti sadece bir tıklamayla koymasına
   izin verir; bu yüzden işaret ayrı bir basış istemez, sıradaki tıklamanıza eklenir. Basacak başka iş yoksa çubukta
   "Kendini işaretle: Yıldız" yazar. Her grupta bir kez olur;
-- yanınızda değilse, durduğunuz yere tıklanabilir bir harita pini olan `mapPin` fısıltısını alır;
-- **Portaldan önce tip iste** açıksa oyuncu `tipFirst` fısıltısını alır;
+- harita pini davet fısıltısına sığmadıysa ve yanınızda değilse pini şimdi alır (`mapPin`);
+- **Portaldan önce tip iste** açıksa davet fısıltısı bunu fiyatın yanında söyler. Kendi metninizde `{price}` yoksa
+  oyuncu `tipFirst` fısıltısını alır;
 - oyuncu yanınıza gelince tek tuş trade'i önerir (su, yemek ya da kutu için "Trade aç: Ali", portal için "Tip için
   trade aç: Ali"). O zamana kadar çubukta "Trade için yanına gelmesi bekleniyor" yazar. Oyun, addonun trade'i
   sadece sizin tıklamanızla açmasına izin verir; trade kendiliğinden açılmaz.
@@ -187,13 +249,15 @@ Satır yeşile döner (**Grupta**). Sonra:
 
 | # | Adım | Çubukta yazan |
 |---|---|---|
+| - | Kendi yolculuğunuz ([Uzak bölgeye gitme](#uzak-bölgeye-gitme-wow-forever), servis açık ya da kapalı): sizi davet eden oyuncuda scroll'u kullan, ışınlanmayı kabul et, grubundan çık | "Yanına git: Ali (Feralas) [scroll 3]", "Işınlanmayı kabul et", "Gruptan çık: Ali" |
 | 0 | Açık trade penceresinde bir kutu var | "Kutuyu aç: tıkla, sonra trade'deki kutuya tıkla" |
 | 1 | Gruptakilerin portalı (bulunduğunuz şehir hariç; önce tip istediyseniz tip geldikten sonra) | "Portal: Orgrimmar (Ali, Veli)" |
 | 1b | Uzaktaki mahsur oyuncu: üzerinde Scroll of Liminal Passage kullan | "Yanına git: Ali (Tanaris) [scroll 3]" |
 | 2 | Bekleyenlere su ya da yemek yetmiyor: büyüyle yap | "Su yap (20 / 40)" |
 | 3 | Su, yemek ya da kutu isteyen gruptaysa: trade aç | "Trade aç: Ali" |
 | 3b | Portal müşterisi tip vermediyse: tip için trade aç (portaldan sonra; önce tip istiyorsanız portaldan önce). Her oyuncuya bir kez önerilir. | "Tip için trade aç: Ali" |
-| 4 | Ayarladığınız stoku hazır tut | "Stok için su yap (20)" |
+| 3c | Bekleyen bir istek var ve grupta yer var: oyuncuyu davet et | "Davet et: Veli (Orgrimmar portalı)" |
+| 4 | Ayarladığınız stoku hazır tut | "Sol su (20), sağ yemek (0)": tuş ya da sol tık su, simgeye ya da tuşa sağ tık yemek yapar. Hazırda tutulacak su tamamlanınca "Su tamam (100), yemek yap (0)" |
 | 5 | Bekleme: tip, şehir, bulunduğunuz şehri isteyen oyuncu ya da eksik scroll | "Tip bekleniyor: Ali" |
 
 Büyük ikona tıklayın, çubuktaki tuş butonuna tıklayın ya da atadığınız tuşa basın. Üçü de aynı işi yapar.
@@ -203,8 +267,9 @@ Büyük ikona tıklayın, çubuktaki tuş butonuna tıklayın ya da atadığın�
 Portal büyünüz tamamlanınca:
 
 - o şehri isteyen gruptaki herkes **Portal açıldı** olarak işaretlenir;
-- çubuğun hemen üstünde portalın ne kadar açık kalacağı geri sayılır ("Undercity portalı: 45 sn"), 20 sn'den
-  sonra sarı, 10 sn'den sonra kırmızı;
+- çubukta o portalın ikonunun altında ne kadar açık kalacağı geri sayılır ("45s"), son 10 saniye kırmızı ve
+  ondalıklıdır; tıklayınca müşteri çağırır. Çubuk simge hâlindeyken yanında küçük bir portal simgesi ve bitişiğinde
+  saniyeler görünür;
 - **Portal açılınca grup sohbetine yaz** açıksa gruba bir satır gider;
 - portal bugünün sayılarına eklenir;
 - sonra tek tuş, tip vermemiş her oyuncu için "Tip için trade aç" önerir (**Portal müşterisine tip için trade aç**
@@ -223,20 +288,20 @@ Ali!").
 
 ### 8. Bitti
 
-Oyuncunun başka isteği kalmayınca 45 saniye sonra gruptan çıkarılma zamanı gelir (**İşi biten müşteriyi gruptan
+Portalın şehrinde görülen müşterinin çıkarılma zamanı 10 saniye sonra, başka isteği kalmayan diğerlerininki 45 saniye sonra gelir (**İşi biten müşteriyi gruptan
 çıkar** açıksa). Oyun, addonun bir oyuncuyu sadece bir tıklamayla çıkarmasına izin verir; bu yüzden çıkarma tek tuşa
 bir sonraki basışınızla olur: çubuk o basışın işine "+ çıkar: Ali" ekler, basacak başka iş yoksa "Gruptan çıkar:
 Ali" yazar. Aynı oyuncuyla trade açan basış onu asla çıkarmaz. Çoğu oyuncu o zamana kadar kendisi ayrılır. Gruptan
 ayrılınca satırı sıradan silinir.
 
-**Kara liste.** Portal, su, yemek ya da kutu açma alıp tip vermeden gruptan ayrılan olunca sohbette "Ali tip vermeden
+**Kara liste.** Tip vermeyen biri portalın şehrinde görülünce ya da portal, su, yemek veya kutu açma alıp gruptan ayrılınca sohbette "Ali tip vermeden
 gitti" yazar ve bir pencere **Kara listeye al** / **Alma** diye sorar. Siz evet demeden kimse kara listeye girmez.
-Aynı oyuncuya bir kez **Tipsiz gidene** fısıltısı da gider: bir dahaki sefere küçük bir tipin hoş olacağını söyleyen
-nazik bir satır. Yalnızca kesin bir şey alana gider: trade ile su, yemek ya da kutu açma, ya da geçtiği görülen
-portal (metni boşaltırsanız gönderilmez).
+Ayarlar'da **Tip vermeden gidene fısılda** işaretliyse (varsayılan kapalı) aynı oyuncuya bir kez **Tipsiz gidene**
+fısıltısı da gider: bir dahaki sefere küçük bir tipin hoş olacağını söyleyen nazik bir satır. Yalnızca kesin bir şey
+alana gider: trade ile su, yemek ya da kutu açma, ya da geçtiği görülen portal. Servis kapalıyken hiç gitmez.
 Kara listedekinin genel kanaldaki istekleri atlanır. Fısıltıyla istek
 yaparsa ya da fiyat sorarsa 10 dakikada bir **Kara listedeki fısıldayınca** mesajını alır: "Sorry Ali, you left
-without a tip last time, so no service. A tip in a trade clears it." Trade'de tip verirse listeden çıkar. Soru Ayarlar
+without a tip last time, so no service. A tip in a trade clears it." Grupta olsun olmasın, trade'de tip verirse listeden çıkar. Soru Ayarlar
 sekmesindeki **Tip vermeden gideni sor: kara listeye alayım mı?** ile kapatılır; `/pf black <isim>` elle ekler,
 `/pf black` (ya da Satış sekmesindeki **Kara liste**) listeyi gösterir, `/pf unblack <isim>` birini affeder.
 
@@ -292,6 +357,24 @@ alan da sadece suyu.
 
 Çantada scroll yoksa bu istekler atlanır. Oyun, diğer oyuncunun dinlenme alanında olup olmadığını addonlara
 söylemez; scroll başarısız olursa sebebi genellikle budur. Gösterilen fiyat `{rprice}`'tır, varsayılanı "1g+ tip".
+
+### Uzak bölgeye gitme (WoW Forever)
+Aynı scroll sizi, dinlenen bir oyuncunun grubuna girebildiğiniz her yere götürür. Pencere şuralardan açılır: çubuktaki
+scroll simgesi (Portal sohbeti düğmesinin yanında), Portallar sekmesindeki **Uzak bölgeye git...**, minimap simgesine Shift + sol tık ya da `/pf go`.
+
+1. Bir bölgeye tıklayın (ya da `/pf go feralas` yazın). Addon o bölgedeki oyuncuları arar. Hanı olan bir yerdekiler
+   yeşil renkle en üstte çıkar: sadece dinlenen oyuncunun yanına gidilebilir.
+2. **Davet iste** o oyuncuya fısıldar: "Hi Ali! Are you resting at Camp Mojache in Feralas? Could you invite me briefly
+   so I can use Scroll of Liminal Passage to teleport to you? Thank you! :)" Metin listenin altındadır, değiştirilebilir.
+3. Gelen daveti kabul edin. Cevap verip davet etmezse butonu **Davet et** olur.
+4. Bir han ya da şehirde durup tek tuşa basın: scroll onun üzerinde kullanılır. Bir daha basınca ışınlanma kabul edilir.
+5. Varınca ona bir teşekkür fısıltısı gider; sonraki basış grubundan çıkarır.
+
+Yabancılara saygılıdır: bir tık bir fısıltı gönderir, bir saatte en çok 10 oyuncuya sorulur, aynı oyuncuya bir saat
+boyunca yeniden sorulmaz. "no" ya da "stop" diyen listeden çıkar ve bir daha hiç sorulmaz; davetinize böyle cevap veren
+ve sizin ya da oyunun yok sayma listesindeki oyuncu da sorulmaz. Scroll'unuz yokken
+ya da gruptayken kimseye sorulmaz. Arama en fazla 50 oyuncu gösterir ve oyun iki arama arasında birkaç saniye bekletir.
+Scroll hakkında bilinenler: [docs/travel.md](docs/travel.md) (İngilizce).
 
 ### Kilitli kutular (Scroll of Khadgar's Unlocking)
 *"Magically open a lock of difficulty 125 or lower."*
@@ -354,6 +437,7 @@ servisi açıp kapatan bir buton var.
 
 **Minimap simgesi.** Portal Forever simgesi haritanın kenarında durur:
 - sol tık bu pencereyi açar ya da kapatır, sağ tık Ayarlar sekmesini açar;
+- **Shift + sol tık** uzak bölge penceresini açar (WoW Forever);
 - **Ctrl + sol tık** simgeyi gizler; Ayarlar sekmesindeki **Minimap simgesi** ya da `/pf minimap` geri getirir;
 - sürükleyerek haritanın çevresinde taşınır.
 
@@ -399,9 +483,10 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 
 - metni hazırlar: `{dests}` tıklanabilir portal linklerine dönüşür; linkler 255 karaktere sığmazsa "portals to
   Orgrimmar / Thunder Bluff" yazılır;
-- reklam bir sohbet kanalına gidiyorsa portalın nereden açıldığını yazar, çünkü Trade kanalı bütün başkentlerde
+- reklam bir sohbet kanalına gidiyorsa portalın nereden açıldığını yazar (`{from}` kelimesi), çünkü Trade kanalı bütün başkentlerde
   okunur: "UC 2 [Portal: Orgrimmar]", "portals UC 2 Orgrimmar / Thunder Bluff", "Portal UC 2 Orgrimmar is open for
-  42 more sec!". Say ve yell ile giden reklam sadece çevrenizde duyulur, ona yön yazılmaz;
+  42 more sec!". Say ve yell ile giden reklam sadece çevrenizde duyulur, ona yön yazılmaz. Hiç
+  istemiyorsanız `{from}` kelimesini metinden silin;
 - bulunduğunuz şehri çıkarır (Undercity'deyken sadece Orgrimmar ve Thunder Bluff önerilir);
 - kutu satıyorsanız ve scroll üzerinizdeyse "+ lockbox opening (up to 125)" ekler;
 - sonraki reklama geri sayar (varsayılan 5 dakika) ve zamanı gelince boruyu kırmızı yapar;
@@ -411,7 +496,7 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 
 | Reklam | Varsayılan metin | Gönderme |
 |---|---|---|
-| Normal | `WTS {dests}{conj}{lockbox}! {price}. /w me 'inv' :)` | boruya sol tık (sağ tık: bağır), **Kanala gönder**, `/pf ad` |
+| Normal | `WTS {from}{dests}{conj}{lockbox}! {price}. /w me 'inv' :)` | boruya sol tık (sağ tık: bağır), **Kanala gönder**, `/pf ad` |
 | Mahsur oyuncu | `Stuck somewhere without hearthstone? Wait in an inn, I come to you and open a portal to {dests}. {rprice}. /w me 'come' :)` | Shift + boruya tık (sağ: bağır), **Gönder**, `/pf ad2` |
 
 ## Komutlar
@@ -424,6 +509,7 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 | `/pf on` / `/pf off` | Servisi açar ya da kapatır |
 | `/pf ad` | Reklamı gönderir |
 | `/pf ad2` | Mahsur oyuncu reklamını gönderir |
+| `/pf go [bölge]` | Uzak bölge penceresini açar; bölge ("feralas") ya da han yeri ("gadgetzan") yazılırsa orayı arar (WoW Forever) |
 | `/pf bar` | Çubuğu gizler ya da gösterir |
 | `/pf chat` | Portal sohbetini açar ya da kapatır |
 | `/pf confirm` | Kendi portalınızda ikinci tık onayını açar ya da kapatır |
@@ -442,7 +528,7 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 Tuş atamaları (Esc > Key Bindings > Portal Forever): **Sıradaki işlem**, **Pencereyi aç / kapat** ve her
 şehir için bir tane (**Portal: Orgrimmar** gibi). Bir şehrin tuşu o şehrin portalını grup için açar (asla kendi teleport'unu
 değil). Öğrenilmemiş portalda, karşı tarafın şehirlerinde ve içinde durduğunuz şehirde hiçbir şey yapmaz. Makroda:
-`/click PortalForeverActionButton` ya da `/click PortalForeverPortal_OG` (SW, IF, DN, OG, UC, TB).
+`/click PortalForeverActionButton LeftButton 1` ya da `/click PortalForeverPortal_OG LeftButton 1` (SW, IF, DN, OG, UC, TB).
 
 ## Ayarlar
 
@@ -450,7 +536,11 @@ Bütün ayarlar hesap bazında `PortalForeverDB` içinde saklanır. Başlıca va
 
 | Ayar | Varsayılan | Nerede |
 |---|---|---|
-| Otomatik davet / otomatik fısıltı | açık / açık | Ayarlar |
+| Davet seçimi | anında | Ayarlar |
+| Otomatik fısıltı | açık | Ayarlar |
+| "Portal open" reklamı / açık portala katılana fısıltı | açık / açık | Reklam / Portallar |
+| İlk rette bana sor | açık | Ayarlar |
+| Reddedeni yeniden davet: bekle | 5 dk | Ayarlar |
 | Genel kanalları sadece ana şehirde dinle | açık | Ayarlar |
 | İşi biten müşteriyi şu süre sonra çıkar | 45 sn | Ayarlar / Portallar |
 | Aynı oyuncu tekrar | 120 sn sonra | (kayıtlı ayar) |
@@ -464,8 +554,9 @@ Bütün ayarlar hesap bazında `PortalForeverDB` içinde saklanır. Başlıca va
 | Mahsur oyuncu / varınca tip / fiyat | açık / açık / "1g+ tip" | Reklam |
 | Kutu açma / seviye | açık / 125 | Ayarlar |
 | Tip vermeden gideni sor (kara liste?) | açık | Ayarlar |
+| Tip vermeden gidene fısılda | kapalı | Ayarlar |
 | Ekran uyarısı | açık | Ayarlar |
-| Savaşta çubuğu ve pencereyi gizle (tuşunuz yine çalışır) | açık | Ayarlar |
+| Savaşta çubuğu, pencereyi ve Portal sohbetini gizle (tuşunuz yine çalışır; o sırada müşteri fısıltıları oyunun sohbetinde görünür) | açık | Ayarlar |
 | Kendimi işaretle (gruptayken, servis açıkken) | açık, yıldız | Ayarlar |
 | Portal sohbeti (müşteri sohbeti General'den ayrı, servis açıkken) | açık | Ayarlar |
 | Portal sohbeti ayrı pencere yerine oyunun sohbetinde sekme olsun | kapalı | Ayarlar |
@@ -475,13 +566,19 @@ Bütün ayarlar hesap bazında `PortalForeverDB` içinde saklanır. Başlıca va
 
 ## Mesaj şablonları
 
-Her fısıltı Mesajlar sekmesinden değiştirilebilir; **Varsayılana dön** eski hallerine getirir. Etiketler:
+Hazır fısıltıların ve reklamların her birinin üç ile beş arası söyleyişi vardır; aynısı arka arkaya iki kez gitmez. Kutunun
+üzerine gelince hepsini görürsünüz. Mesajlar sekmesindeki **Her seferinde başka söyleyiş** kutusu bunu kapatır.
+
+Her fısıltı Mesajlar sekmesinden değiştirilebilir; **Varsayılana dön** eski hallerine getirir. Kendi yazdığınız metin olduğu
+gibi gider. Birkaç söyleyiş için araya ` // ` koyun: `Hi {name}! // Hello {name}!`. Her biri en çok 255 karakter olabilir.
+Etiketler:
 
 | Etiket | Yerine gelen |
 |---|---|
 | `{name}` | oyuncunun ilk adı |
 | `{dest}` | istediği şehir |
 | `{city}` | bulunduğunuz yer: başkentin adı, başka yerde bölgenin adı |
+| `{from}` | sohbet kanalına giden reklamda "UC 2 ": bulunduğunuz şehir. Say ve yell'de boş |
 | `{dests}` | açabildiğiniz şehirler (bulunduğunuz şehir hariç; mahsur oyuncu mesajlarında hepsi) |
 | `{service}` | istediği şey, İngilizce ("a portal to Undercity and water") |
 | `{price}` | fiyatınız |
@@ -491,9 +588,11 @@ Her fısıltı Mesajlar sekmesinden değiştirilebilir; **Varsayılana dön** es
 | `{gold}` | verdiği tip |
 | `{pin}` | durduğunuz yere harita pini linki |
 | `{mark}` | **Kendimi işaretle** açıkken " - look for the star over my head!", değilse boş |
+| `{place}` / `{zone}` | sadece `travelAsk` içinde: o oyuncunun yeri ("Camp Mojache in Feralas") / yalnız bölge |
 
-Şablonlar: `invite`, `whereTo`, `full`, `tipFirst`, `priceAnswer`, `blacklisted`, `noTip`, `inGroup`, `trade`, `thanks`, `portalUp`, `remoteInvite`, `remoteHere`,
-`lockbox`, `mapPin`, `ad`, `remoteAd`. Boş şablon gönderilmez: harita pini fısıltısını durdurmak için `mapPin`'i
+Şablonlar: `invite`, `askPlace`, `whereTo`, `full`, `tipFirst`, `priceAnswer`, `blacklisted`, `noTip`, `joinAsked`, `inGroup`, `trade`, `thanks`, `portalUp`, `remoteInvite`, `remoteHere`,
+`lockbox`, `mapPin`, `ad`, `remoteAd`, `travelAsk`, `travelThanks`. `travelAsk` uzak bölge penceresinde değiştirilir; `travelThanks` için pencerede
+bir alan yoktur. Boş şablon gönderilmez: harita pini fısıltısını durdurmak için `mapPin`'i
 silin.
 
 ## Oyunun izin vermedikleri
@@ -524,7 +623,8 @@ Bunlar addonun değil, oyunun kurallarıdır:
 | Başımda işaret yok | Servis açık ve grupta olmalısınız; işaret tek tuşa bir sonraki basışınızla konur. Raidde işareti sadece lider ya da yardımcı koyabilir. |
 | "PortalForever has been blocked from an action only available to the Blizzard UI" | 0.3.0 sürümü işareti kendiliğinden koymaya çalışıyordu; bu sürüm tuşunuzla koyar. Ignore'a basıp `/reload` yapın. |
 | "Interface action failed because of an AddOn" | Sohbette oyunun durdurduğu işlem ve hemen önceki günlük satırları yazar. Bu satırların ekran görüntüsünü atın ya da `/reload` sonrası `WTF\Account\<hesap>\SavedVariables\PortalForever.lua` içindeki `log` listesini gönderin. `/pf log 50` daha fazlasını gösterir. |
-| Scroll çalışmadı | Siz de oyuncu da dinlenme alanında (han ya da şehir) olmalısınız. |
+| Scroll çalışmadı | Siz de oyuncu da dinlenme alanında (han ya da şehir) olmalısınız. Çadır, kamp ateşi ve uyku tulumu sayılmaz. Scroll harcanmaz. |
+| Çubukta scroll simgesi yok ya da `/pf go` bir şey yapmıyor | Scroll sadece WoW Forever'da var. Güncellemeden sonra oyunu yeniden başlatın: özellik yeni dosyalarla geldi. |
 
 ---
 
@@ -560,7 +660,9 @@ PortalForever/              üç oyunun da addonu (bu klasör Interface\AddOns i
   Data.lua                  şehirler, büyü ve eşya ID'leri, varsayılanlar, yazı yardımcısı (ns.T)
   Parser.lua                sohbet satırı -> istek (oyun çağrısı yok; oyun dışında test edilir)
   Core.lua                  sıra, davet, fısıltı, trade, tip, reklam, sıradaki iş, olaylar, komutlar
+  Travel.lua                uzak bölgeye gitme: arama, fısıltı, scroll adımları (WoW Forever)
   UI.lua                    çubuk ve ana pencere
+  TravelUI.lua              uzak bölge penceresi (WoW Forever)
   Media/Logo.tga            128x128 logo (pencere, addon listesi, boştaki çubuk)
   PortalForever_Standard.toc, Bindings_Standard.xml, Retail/
                             retail derlemesi (arayüz 120107; Mana Bun, retail portalları), sadece retail okur
@@ -596,7 +698,7 @@ npm test
 
 - `check.js` her Lua dosyasının sözdizimini kontrol eder (Lua 5.1 grameri). Sonra `parser_test.lua`'yı çalıştırır:
   her biri vermesi gereken istekle birlikte 39 sohbet satırı, artı harf dönüşümü.
-- `sim.js` Data, Parser, Core ve UI'yi taklit bir oyuna yükler. Su isteyen bir müşteriyi, portal isteyen bir
+- `sim.js` addonu taklit bir oyuna yükler; aramadan gruptan çıkmaya kadar bütün bir yolculuğu da dener. Su isteyen bir müşteriyi, portal isteyen bir
   müşteriyi ve bir "inv" fısıltısını sıradaki işe ve çubuk yazısına kadar yürütür.
 - `npm run globals` her dosyanın kullandığı global adları listeler; unutulmuş bir `local`'ı bulmaya yarar.
 

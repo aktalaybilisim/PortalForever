@@ -2,7 +2,7 @@
 ## Title: Portal Forever
 ## Notes: Mage portal, water and food seller. Spots requests in city chat, invites the player, fills the trade window and tracks tips. One button (or key) does the next thing.
 ## Author: aktalaybilisim
-## Version: 0.5.12
+## Version: 0.5.13
 ## SavedVariables: PortalForeverDB
 ## IconTexture: Interface\AddOns\PortalForever\Media\Logo
 ## AddonCompartmentFunc: PortalForever_OnAddonCompartmentClick
@@ -12,4 +12,10 @@
 Data.lua
 Parser.lua
 Core.lua
+Who.lua
+Ask.lua
+Words.lua
+Travel.lua
 UI.lua
+WordsUI.lua
+TravelUI.lua
