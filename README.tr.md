@@ -9,6 +9,9 @@ ya da kutu açma isteyenleri yakalar. Onları hemen davet eder, fısıldar ve tr
 Tek bir buton (ya da tek bir tuş) her zaman sıradaki işi yapar: doğru portalı açar, büyüyle su ve yemek yapar,
 trade açar ya da scroll kullanır.
 
+**[Etkileşimli kılavuzu aç](https://aktalaybilisim.github.io/PortalForever/tr/)**: bir satışı baştan sona adım adım dene; çalışma şeması,
+davet kuralları, bütün tıklamalar ve komutlar tek sayfada.
+
 **Üç oyunla da uyumlu:**
 
 | Oyun | İstemci | İndirilecek dosya |
@@ -668,6 +671,8 @@ PortalForever/              üç oyunun da addonu (bu klasör Interface\AddOns i
                             retail derlemesi (arayüz 120107; Mana Bun, retail portalları), sadece retail okur
 retail/test/                retail derlemesinin testleri (npm install; npm test)
 media/                      proje sayfaları için büyük logo, ikon önizlemesi
+docs/index.html, docs/tr/, docs/guide/
+                            GitHub Pages'teki etkileşimli kılavuz (İngilizce, Türkçe; yazılar sayfalarda, kod guide/ içinde)
 tools/
   make_logo.py              logoyu ve oyun simgesini çizer (Python, Pillow, numpy)
   blur_names.ps1            oyun ekran görüntüsünü keser ve oyuncu isimlerini bulanıklaştırır

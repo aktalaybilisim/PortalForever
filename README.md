@@ -8,6 +8,9 @@ A mage's shop for World of Warcraft. Portal Forever watches city chat for people
 fills the trade window, and keeps track of every tip. One button (or one key) always does the next thing: open the right portal, conjure, open the
 trade or use a scroll.
 
+**[Open the interactive guide](https://aktalaybilisim.github.io/PortalForever/)**: try a whole sale step by step, then see the flow,
+the invite rules, every click and every command on one page.
+
 **Works with all three games:**
 
 | Game | Client | Download |
@@ -672,6 +675,8 @@ PortalForever/              the addon for all three games (this folder goes into
                             the retail build (interface 120107; Mana Buns, retail portals), read by retail only
 retail/test/                tests of the retail build (npm install; npm test)
 media/                      large logo for project pages, icon preview
+docs/index.html, docs/tr/, docs/guide/
+                            the interactive guide on GitHub Pages (English, Turkish; texts in the pages, code in guide/)
 tools/
   make_logo.py              draws the logo and the game icon (Python, Pillow, numpy)
   blur_names.ps1            cuts a game screenshot and blurs player names, for these pages

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Portal Forever kullanım kılavuzu</title>
+<meta name="description" content="World of Warcraft büyücü addonu Portal Forever nasıl çalışır: bir satışı adım adım dene, tüm akışı gör; kim davet edilir, tuşun sırada ne yapar, bütün tıklamalar, ayarlar ve komutlar.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="https://aktalaybilisim.github.io/PortalForever/tr/">
+<link rel="alternate" hreflang="en" href="https://aktalaybilisim.github.io/PortalForever/">
+<link rel="alternate" hreflang="tr" href="https://aktalaybilisim.github.io/PortalForever/tr/">
+<meta property="og:title" content="Portal Forever kullanım kılavuzu">
+<meta property="og:description" content="World of Warcraft'ta portal, su ve yemeği tek tuşla sat. Bir satışı adım adım dene.">
+<meta property="og:image" content="https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/01_hero.jpg">
+<link rel="icon" href="../guide/img/logo.jpg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Archivo+Narrow:wght@400;500;600&family=Marcellus&display=swap">
+<link rel="stylesheet" href="../guide/guide.css">
+</head>
+<body>
+
+<header class="band hero"><div class="in">
+  <p class="top"><a href="https://www.curseforge.com/wow/addons/portal-forever">CurseForge'dan indir</a><a href="https://github.com/aktalaybilisim/PortalForever/blob/main/README.tr.md">GitHub</a><a href="../" hreflang="en" lang="en">English</a></p>
+  <div>
+    <h1>Portal Forever nasıl çalışır</h1>
+    <p>Addon müşteriyi bulur, davet eder ve konuşur. Büyü, trade ve gruptan çıkarma ise hep senin tek tuşunla olur. Bir satışı burada baştan sona dene.</p>
+  </div>
+  <div class="sim">
+    <div class="chat" id="chat" tabindex="0" role="log" aria-label="Sohbet"></div>
+    <div class="play">
+      <div class="now" id="now" aria-live="polite"></div>
+      <div class="bar" id="bar">
+        <img id="ico" src="../guide/img/logo.jpg" alt="">
+        <strong id="ttl"></strong><span class="money" id="money"></span>
+        <small id="sta"></small><button id="key" type="button">SHIFT-F</button>
+        <div class="line"><i id="prog"></i></div>
+      </div>
+      <div class="ctl"><button id="prev" type="button">Geri</button><button id="next" type="button"></button></div>
+    </div>
+  </div>
+  <p class="note">Örnek: Undercity'desin, Ali hayali bir müşteri. Çubuktaki yazılar ve fısıltılar addonun kendi metinleridir (0.5.13).</p>
+</div></header>
+
+<nav aria-label="Bölümler"><div>
+  <a href="#setup">İlk kurulum</a><a href="#how">Çalışma şeması</a><a href="#invites">Davet kuralları</a><a href="#key-order">Tek tuş sırası</a><a href="#groups">Başkasının grubu</a><a href="#clicks-on-the-bar">Çubuk ve tıklamalar</a><a href="#adverts">Reklam</a><a href="#scrolls">Özel hizmetler</a><a href="#settings">Ayarlar</a><a href="#commands">Komutlar</a><a href="#help">Sorun giderme</a>
+</div></nav>
+
+<section class="band" id="setup"><div class="in">
+  <h2>İlk kurulum beş adım</h2>
+  <ol class="setup">
+    <li><h3>Yükle, oyunu yeniden aç</h3><p>CurseForge'dan kur. Güncellemeden sonra da oyunu tamamen kapatıp aç; <code>/reload</code> yeni dosyaları bulmaz.</p></li>
+    <li><h3>Tuşunu ata</h3><p>Esc &gt; Key Bindings &gt; Portal Forever &gt; <b>Sıradaki işlem</b>. Bütün satışı bu tuş yürütür.</p></li>
+    <li><h3>Ana şehre git</h3><p>Trade ve General varsayılan olarak yalnız ana şehirde okunur. Fısıltılar her yerde okunur.</p></li>
+    <li><h3>Servisi aç</h3><p><code>/pf</code> yaz, Satış sekmesinde <b>Servis</b> düğmesine bas. Çubuk ekrana gelir. Kısa yolu: <code>/pf on</code></p></li>
+    <li><h3>Reklamını ver</h3><p>Çubuktaki borazana sol tıkla. Sonra çubukta <b>Hazır</b> yazdıkça tuşuna bas.</p></li>
+  </ol>
+</div></section>
+
+<section class="band alt" id="how"><div class="in">
+  <div><h2>Bir müşterinin yolu, baştan sona</h2>
+  <p class="lead">Üç kişi var: müşteri, addon ve sen. Sarı kutular senin basışlarındır: sırayla portal, trade ve çıkarma. Kırmızı notlar, iş yolunda gitmezse ne olduğunu söyler.</p></div>
+  <div class="flow" id="flow"></div>
+  <p class="lead"><b>Neden her şey kendiliğinden olmuyor?</b> Oyun; büyü yapmayı, trade açmayı, oyuncu çıkarmayı, işaret koymayı, Trade kanalına yazmayı ve /who aramasını yalnız gerçek bir tıklama ya da tuşla kabul eder. Addon bunları hazırlar, basan sen olursun.</p>
+</div></section>
+
+<section class="band" id="invites"><div class="in">
+  <div><h2>Kim kendiliğinden davet edilir, kim edilmez</h2>
+  <p class="lead">Daveti nasıl göndereceğini Ayarlar sekmesinde bir kez seçersin. Portal işini çoğu zaman ilk davet eden alır, bu yüzden hazır gelen seçim anında davettir.</p></div>
+  <div class="four">
+    <div class="on"><h3>Anında davet et</h3><em>Hazır gelen seçim</em><p>İstek görünür görünmez davet gider, tuş istemez.</p></div>
+    <div><h3>Önce fısıltıyla sor</h3><p>"Are you in Undercity too?" diye sorar. Evet diyeni davet eder. 15 saniye cevap gelmezse davet tuşuna gelir.</p></div>
+    <div><h3>Önce /who ile bak</h3><p>Her müşteri için bir basış ister. Senin şehrindeyse davet edilir, başka yerdeyse edilmez.</p></div>
+    <div><h3>Her daveti ben gönderirim</h3><p>Sıradaki davet tuşunda çıkar. "inv" fısıldayan yine kendiliğinden davet edilir.</p></div>
+  </div>
+  <div><h3>Satış sekmesinde bunu görürsen davet sende</h3>
+  <p class="lead">Bu satırlar listede kalır. <b>Davet</b> düğmesine basarsan davet her zaman gider.</p></div>
+  <table class="stack"><thead><tr><th>Durum</th><th>Sebebi</th><th>Ne zaman biter</th></tr></thead><tbody>
+    <tr><td>Reddetti, 4 dk</td><td>Daveti reddetti. İlk rette çubuğun yanında 20 saniyelik bir kutu sana sorar: yeniden davet edelim mi?</td><td>5 dakikada (1 ile 60 arasında ayarlanır) ya da sana "inv" fısıldayınca</td></tr>
+    <tr><td>Reddetti, 29 dk</td><td>"stop", "nvm" ya da "bot?" yazdı ya da seni yok sayıyor</td><td>30 dakikada</td></tr>
+    <tr><td>Şehri: Orgrimmar</td><td>Başka şehirde olduğunu yazdı: "im in org", "from uc"</td><td>30 dakikada ya da senin şehrinde olduğunu yazınca</td></tr>
+    <tr><td>Başka yerde?</td><td>Başka yerde olabilir, yazdığından kesin anlaşılmıyor</td><td>30 dakikada ya da senin şehrinde olduğunu yazınca</td></tr>
+    <tr><td>2 kez davet, 12 dk</td><td>30 dakikada bir oyuncuya kendiliğinden en çok 2 davet ve 4 fısıltı gider</td><td>Süre dolunca ya da tip verince</td></tr>
+    <tr><td>Yok sayılıyor</td><td>Kara listende ya da yok saydıkların arasında</td><td>Sen listeden çıkarınca</td></tr>
+    <tr><td>Emin değil</td><td>Davet istediği belli değil. Yalnız "UC &gt; OG" yazan da böyledir, bir büyücünün reklamı olabilir</td><td>Açıkça isteyince</td></tr>
+    <tr><td>Sırada (grup dolu)</td><td>Grupta yer yok</td><td>Yer açılınca davet edilir</td></tr>
+  </tbody></table>
+  <p class="lead"><b>AFK olunca</b> yeni istek alınmaz, hareket edince servis devam eder. <b>Servisi kapatınca</b> bekleyen fısıltılar ve henüz gruba girmemiş istekler silinir.</p>
+</div></section>
+
+<section class="band deep" id="key-order"><div class="in">
+  <div><h2>Tuşuna basınca ne olur</h2>
+  <p class="lead">Addon bu listeye yukarıdan aşağı bakar ve o an uyan ilk işi tuşa koyar. Çubukta ne yazıyorsa basınca o olur.</p></div>
+  <ol class="ladder">
+    <li><span>Kendi yolculuğun varsa önce o biter: scroll'u kullan, ışınlan, gruptan çık</span><q>Yanına git: Ali (Feralas) [scroll 3]</q></li>
+    <li><span>Açık trade'deki kilitli kutuyu aç</span><q>Kutuyu aç: tıkla, sonra trade'deki kutuya tıkla</q></li>
+    <li><span>Gruptakilerin portalını aç. Aynı şehri isteyenler tek portala biner</span><q>Portal: Orgrimmar (Ali, Veli)</q></li>
+    <li><span>Uzaktaki mahsur oyuncunun yanına scroll ile git</span><q>Yanına git: Ali (Tanaris) [scroll 3]</q></li>
+    <li><span>Gruptakilere yetmeyen suyu ve yemeği yap</span><q>Su yap (20 / 40)</q></li>
+    <li><span>Su, yemek ya da kutu isteyene trade aç</span><q>Trade aç: Ali</q></li>
+    <li><span>Portal alıp tip vermeyene tip için trade aç</span><q>Tip için trade aç: Ali</q></li>
+    <li><span>Davet bekleyen varsa ve grupta yer varsa davet et</span><q>Davet et: Veli (Portal Orgrimmar)</q></li>
+    <li><span>Stoğu doldur: tuş ya da sol tık su, sağ tık yemek</span><q>Sol su (20), sağ yemek (0)</q></li>
+    <li><span>Yapacak iş yoksa kimi beklediğini yazar</span><q>Hazır, istek bekleniyor</q></li>
+  </ol>
+  <div class="ride">
+    <div><h3>Aynı basışa eklenenler</h3><p>İşi biten müşteri varsa yazının sonuna <code>+ çıkar: Ali</code>, başında işaret yoksa <code>+ işaret (Yıldız)</code> eklenir. Ayrıca basman gerekmez.</p></div>
+    <div><h3>Bir basış, bir iş</h3><p>Tuşa uzun basman ya da o anda trade'in açılması ikinci bir işi tetiklemez. Savaşta düğmeler değişmez, savaş bitince güncellenir.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="groups"><div class="in">
+  <h2>Grup senin değilse</h2>
+  <div class="three">
+    <div><h3>Müşteri zaten bir gruptaysa</h3><ol>
+      <li>Davet ona ulaşmaz. Addon onun grubuna katılma isteği gönderir ve bunu fısıldar.</li>
+      <li>Grubun lideri kabul ederse sana davet gelir. Daveti sen kabul edersin.</li>
+      <li>Satış her zamanki gibi tuşunla sürer.</li></ol>
+      <p>Classic Era'da katılma isteği yoktur; oyuncuya grubundan çıkmasını ya da seni davet etmesini fısıldar.</p></div>
+    <div><h3>Müşterinin grubunda işin bittiyse</h3><ol>
+      <li>Müşteri tip verdi ve portaldan geçti.</li>
+      <li>Orada senden bir şey bekleyen başka kimse kalmadı.</li>
+      <li>5 saniye sonra gruptan kendiliğinden çıkarsın.</li></ol>
+      <p>Tip vermediyse çıkmazsın; çubukta <code>Gruptan çık: Ali</code> yazar, tuşuna basarsın.</p></div>
+    <div><h3>Grubun lideri başka bir mage ise</h3><ol>
+      <li>Servis açıkken başka mage'lerin grup daveti reddedilir.</li>
+      <li>Yine de girdiysen gruptan ya da raidden hemen çıkarsın.</li>
+      <li>Oradaki kimseye fısıltı ya da davet gitmez.</li></ol>
+      <p>Arkadaşların, loncan, müşterilerin ve son 10 dakikada yazdığın oyuncular hariç. Ayarlar sekmesinde <b>Başka mage'in grubuna girme</b> ile kapatılır.</p></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="clicks-on-the-bar"><div class="in">
+  <div><h2>Çubukta neye tıklarsan ne olur</h2>
+  <p class="lead">Sürükleyerek taşırsın. Alttaki çizgi sonraki reklama, portal açıkken kalan süreye sayar.</p></div>
+  <table class="stack"><thead><tr><th></th><th>Yer</th><th>Sol tık</th><th>Sağ tık</th></tr></thead><tbody id="clicks"></tbody></table>
+  <p class="lead">Simgelerdeki sayılar: portallarda <b>rune</b>, suda ve yemekte <b>adet</b>. Portalın üstündeki yeşil sayı, o şehri bekleyen grup üyesidir. Portal açılınca simgesinin altında kalan saniye yazar; tıklarsan açık portala müşteri çağırır. Bulunduğun şehrin portalı gridir.</p>
+</div></section>
+
+<section class="band" id="adverts"><div class="in two">
+  <div><h2>Reklam senin tıklamanla gider</h2>
+    <p>Addon reklamı hazırlar, zamanını sayar ve borazanı kırmızı yapar. Göndermek için sen tıklarsın; oyun başka türlüsüne izin vermez.</p>
+    <p>Metin kendini ayarlar: bildiğin portallar tıklanabilir link olur, bulunduğun şehir listeden çıkar, Trade'e giderken başına <code>UC 2</code> gibi nereden olduğu yazılır.</p>
+    <p>Birden çok kanal seçersen her tıklama sıradakine gider. <b>Kanallar...</b> penceresinde hangi kanalın okunacağını ve hangisine reklam gideceğini işaretlersin.</p></div>
+  <table class="stack"><thead><tr><th>Ne zaman</th><th>Borazan ne gönderir</th></tr></thead><tbody>
+    <tr><td>Normal</td><td>Satış reklamı. Hatırlatma 5 dakikada bir, iki reklam arası en az 30 saniye</td></tr>
+    <tr><td>Portalın açıkken</td><td>"Portal UC 2 Orgrimmar is open for 42 more sec!" Gelen açık portala katılır, yeni rune gitmez</td></tr>
+    <tr><td>Shift ile</td><td>Mahsur oyuncu reklamı: "Stuck somewhere without hearthstone?"</td></tr>
+    <tr><td>Rune 0 iken</td><td>Reklam gitmez, sohbette sebebi yazar. 2 rune kalınca önceden uyarılırsın</td></tr>
+  </tbody></table>
+</div></section>
+
+<section class="band deep" id="scrolls"><div class="in">
+  <div><h2>Üç özel iş, hepsi scroll ile</h2><p class="lead">Üçü de yalnız WoW Forever'da var.</p></div>
+  <div class="three">
+    <div><h3>Mahsur oyuncuya git</h3><ol>
+      <li>"stuck in Tanaris, any mage port?" yazar ya da "come" diye fısıldar.</li>
+      <li>Davet edilir, handa beklemesi istenir.</li>
+      <li>Sen de han ya da şehirdeyken tuşuna bas: Scroll of Liminal Passage seni yanına götürür.</li>
+      <li>Tip gelince tuşuna bas: portalı açılır.</li></ol></div>
+    <div><h3>Kendin uzak bölgeye git</h3><ol>
+      <li>Scroll simgesine tıkla ya da <code>/pf go feralas</code> yaz.</li>
+      <li>Listede yeşil görünen, han olan yerdeki bir oyuncudan davet iste.</li>
+      <li>Daveti kabul et. Han ya da şehirdeyken tuşuna bas, bir daha basıp ışınlanmayı kabul et.</li>
+      <li>Varınca teşekkür gider, son basış gruptan çıkarır.</li></ol>
+      <p>Saatte en çok 10 oyuncuya sorulur, aynı oyuncuya bir saat boyunca yeniden sorulmaz.</p></div>
+    <div><h3>Kilitli kutu aç</h3><ol>
+      <li>"LF lockpick" ya da kutu isteyen bir fısıltı gelir.</li>
+      <li>Tuşun trade açar. Müşteri kutuyu en alttaki yuvaya koyar.</li>
+      <li>Tuşuna bas: Scroll of Khadgar's Unlocking hazırlanır.</li>
+      <li>Trade'deki kutuya sen tıklarsın.</li></ol>
+      <p>125 seviyeye kadar. Çantada scroll yoksa bu istekler alınmaz.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="settings"><div class="in">
+  <div><h2>Hazır gelen ayarlar ve nerede değiştiği</h2><p class="lead"><code>/pf</code> penceresinde yedi sekme var: Satış, Portallar, Reklam, Geçmiş, Ayarlar, Mesajlar, Çubuk.</p></div>
+  <table class="stack"><thead><tr><th>Ne</th><th>Hazır gelen</th><th>Sekme</th></tr></thead><tbody>
+    <tr><td>Müşteri başına</td><td>2 stack su, 1 stack yemek. Miktar söyleyen söylediğini alır</td><td>Portallar</td></tr>
+    <tr><td>Hazır tutulan stok</td><td>2 stack su, 1 stack yemek</td><td>Portallar</td></tr>
+    <tr><td>Büyük tipe hediye</td><td>50 gümüş ve üstüne 1 stack su, 1 stack yemek, aynı trade'de</td><td>Portallar</td></tr>
+    <tr><td>Portaldan önce tip iste</td><td>Kapalı. Açarsan portal ancak tip gelince tuşa gelir</td><td>Portallar</td></tr>
+    <tr><td>Savaşçı ve haydut</td><td>Su yerine yemek alır</td><td></td></tr>
+    <tr><td>Gruptan çıkarma</td><td>Portaldan geçince 10 saniye, trade'den sonra 45 saniye</td><td>Ayarlar</td></tr>
+    <tr><td>Tip vermeden giden</td><td>Kara listeye alayım mı diye sana sorulur. Sen evet demeden kimse girmez</td><td>Ayarlar</td></tr>
+    <tr><td>Fiyat yazısı</td><td>"Free, tips welcome"</td><td>Reklam</td></tr>
+    <tr><td>Fısıltı metinleri</td><td>Hepsi değiştirilebilir. Hazır metinler her seferinde biraz farklı söylenir; kendi metninde araya <code> // </code> koyarsan seninkiler de</td><td>Mesajlar</td></tr>
+    <tr><td>Kendi kelimelerin</td><td>Başka dilde yazan müşteriyi tanır. Yalnız bu kelimelerle tanınanın daveti hep sendedir</td><td>Ayarlar</td></tr>
+  </tbody></table>
+</div></section>
+
+<section class="band alt" id="commands"><div class="in two">
+  <div><h2>Komutlar</h2>
+  <table><tbody>
+    <tr><td><code>/pf</code></td><td>Pencereyi açar, kapatır</td></tr>
+    <tr><td><code>/pf on</code> <code>/pf off</code></td><td>Servisi açar, kapatır</td></tr>
+    <tr><td><code>/pf ad</code></td><td>Reklamı gönderir</td></tr>
+    <tr><td><code>/pf go feralas</code></td><td>Uzak bölgeyi arar</td></tr>
+    <tr><td><code>/pf bar</code></td><td>Çubuğu gizler, gösterir</td></tr>
+    <tr><td><code>/pf chat</code></td><td>Portal sohbetini açar, kapatır</td></tr>
+    <tr><td><code>/pf clear</code></td><td>Sırayı boşaltır</td></tr>
+    <tr><td><code>/pf black isim</code></td><td>Kara listeye ekler; isimsiz yazınca listeyi gösterir</td></tr>
+    <tr><td><code>/pf unblack isim</code></td><td>Kara listeden çıkarır</td></tr>
+    <tr><td><code>/pf test mesaj</code></td><td>Bir sohbet satırının nasıl anlaşıldığını söyler</td></tr>
+    <tr><td><code>/pf log 50</code></td><td>Addonun son yaptıkları, sebepleriyle</td></tr>
+    <tr><td><code>/pf lang tr</code></td><td>Arayüzü Türkçe yapar</td></tr>
+    <tr><td><code>/pf harf</code></td><td>ş ğ ı harflerini gerçek haliyle gösterir</td></tr>
+  </tbody></table></div>
+  <div id="help"><h2>Sorun giderme</h2>
+  <table><tbody>
+    <tr><td>İstek yakalanmadı</td><td>Satırı <code>/pf test</code> ile dene. Ana şehirde misin, kanal işaretli mi, AFK mısın?</td></tr>
+    <tr><td>Davet gitmedi</td><td><code>/pf log</code> sebebini yazar. Satırdaki duruma da bak.</td></tr>
+    <tr><td>Trade düğmesi çıkmıyor</td><td>Müşteri grupta ve yanında olmalı. Stok yetmiyorsa önce "Su yap" çıkar.</td></tr>
+    <tr><td>Başında işaret yok</td><td>Grup kurulunca bir sonraki basışında konur. Raidde lider ya da yardımcı olmalısın.</td></tr>
+    <tr><td>Çubuk görünmüyor</td><td><code>/pf bar</code> yaz. Savaşta çubuk kendisi gizlenir, tuşun yine çalışır.</td></tr>
+    <tr><td>Scroll çalışmadı</td><td>İkiniz de han ya da şehirde olmalısınız. Çadır ve kamp ateşi sayılmaz.</td></tr>
+    <tr><td>Güncellemeden sonra eksik</td><td>Oyunu tamamen kapatıp aç.</td></tr>
+  </tbody></table>
+  <h3>Retail'de farklı olanlar</h3>
+  <p>Su ve yemek yerine Mana Bun satılır. Rune, kilitli kutu ve mahsur oyuncu hizmeti yoktur. Büyük tip hediyesi 20 altından başlar. Reklam Trade (Services) kanalına gider. Boss savaşında, Mythic+ ve PvP'de oyun sohbeti addonlardan gizler, o sırada istek görülmez.</p></div>
+</div></section>
+
+<footer class="band deep"><div class="in"><p>Portal Forever 0.5.13 için. WoW Forever 1.60.1, WoW Classic Era 1.15.9 ve retail WoW 12.1.7. Resimler oyundan. <a href="https://github.com/aktalaybilisim/PortalForever/blob/main/README.tr.md">Ayrıntılı belge</a> GitHub'da.</p></div></footer>
+
+<script>
+const G = {
+base: '../',
+ready: '✓ Hazır  •  SHIFT-F tuşuna bas',
+press: "SHIFT-F'ye bas",
+sale: [
+ {who: 'adn', head: 'Addon dinliyor', text: "Servis açık. Addon Trade, General, Say, Yell ve fısıltıları okuyor.", bar: "Hazır, istek bekleniyor", status: "Servis açık  •  kanallar dinleniyor", next: 'Başlat'},
+ {who: 'cus', head: 'Müşteri yazıyor', text: "Ali Trade kanalında portal istiyor. Ekranın ortasında büyük yazıyla görürsün, ses çalar.", bar: "Hazır, istek bekleniyor", status: "Sırada 1 kişi", next: 'Addon ne yapıyor?', chat: [['t', '[Trade] [Ali]: WTB port to Org'],['f', 'Portal Forever: [Ali]: Portal Orgrimmar (Trade)']]},
+ {who: 'adn', head: 'Addon davet ediyor', text: "Sen bir şeye basmadan davet ve tek bir fısıltı gitti. İçinde yerin, fiyatın ve harita pini var.", bar: "Müşteri gruba bekleniyor...", status: "Sırada 1 kişi", next: 'Ali daveti kabul etsin', chat: [['w',"To [Ali]: Hi Ali! Inviting you for a portal to Orgrimmar. I'm in Undercity. Free, tips welcome :) I'm here: [Map Pin Location] - look for the star over my head!"]]},
+ {who: 'you', head: 'Sıra sende: 1. basış', text: "Ali grupta ve yanında. Çubuk hazır. Bu basış portalı açar, başına da yıldız koyar.", bar: "Portal: Orgrimmar  (Ali)  + işaret (Yıldız)", go: 1, icon: 'org', chat: [['s', 'Ali joins the party.']]},
+ {who: 'you', head: 'Sıra sende: 2. basış', text: "Portal 60 saniye açık ve addon gruba haber verdi. Bu basış, tip verebilsin diye Ali ile trade açar.", bar: "Tip için trade aç: Ali", go: 1, icon: 'org', chat: [['p', '[Party] Portal to Orgrimmar is up, click it! Safe travels :)']]},
+ {who: 'adn', head: 'Addon tipi sayıyor', text: "Ali 1 altın koydu. 50 gümüşü geçtiği için aynı pencereye hediye su ve yemek eklendi. Sen yalnız trade'i onayladın. Teşekkür fısıltısı kendiliğinden gitti.", bar: "Hazır, istek bekleniyor", status: "Sırada 1 kişi", next: 'Ali portaldan geçsin', money: '1g', chat: [['s', 'Trade complete.'],['w', 'To [Ali]: Thank you for the 1g tip, Ali! Have fun :)']]},
+ {who: 'you', head: 'Sıra sende: 3. basış', text: "Ali Orgrimmar'a geçti. 10 saniye sonra çıkarma tuşuna geldi. Başka iş olsaydı o basışa eklenirdi.", bar: "Gruptan çıkar: Ali", go: 1, money: '1g'},
+ {who: 'adn', head: 'Bitti, sıradaki müşteri', text: "Üç basışla bir portal, bir trade, 1 altın. Tip Satış ve Geçmiş sekmelerine yazıldı, grup yeni müşteriye hazır.", bar: "Hazır, istek bekleniyor", status: "Servis açık  •  kanallar dinleniyor", next: 'Baştan izle', money: '1g', chat: [['s', 'Ali leaves the party.']]}
+],
+lanes: [['Müşteri', ''], ['Addon', 'kendiliğinden yapar'], ['Sen', 'tek tuşunla yaparsın'], ['Yolunda gitmezse', '']],
+who: ['Müşteri', 'Addon, kendiliğinden', 'Sen, tek tuşla'],
+flow: [
+ [1, "İsteğini yazar", "Trade, General, Say, Yell ya da fısıltı: “WTB port to Org”"],
+ [2, "Satırı okur, sıraya alır", "Ses çalar, ekranda büyük yazı çıkar, Satış sekmesine satır eklenir", "<b>Atlanır:</b> satıcı reklamları, grup aramaları, açamadığın şehirler ve 140 karakterden uzun genel satırlar. Kara listedekinin genel istekleri de."],
+ [2, "Davet eder, tek fısıltı gönderir", "Yerin, fiyatın ve harita pinin. Şehir söylemediyse nereye gideceğini sorar", "<b>Davet gitmez:</b> başka şehirdeyse, reddettiyse ya da son 30 dakikada 2 davet aldıysa. Satırı Davet düğmesiyle bekler."],
+ [1, "Gruba girer", "Satırı yeşile döner, çubukta portalı çıkar", "<b>90 saniye cevap yoksa</b> satır silinir. <b>Zaten bir gruptaysa</b> addon onun grubuna katılmayı ister."],
+ [3, "Bas: portal açılır", "Aynı şehri isteyen herkes için tek portal. İlk basış başına yıldız da koyar", "<b>Müşteri uzaktaysa</b> portal o gelince önerilir. 2 dakika gelmezse sonraki basışın onu çıkarır. <b>Rune bittiyse</b> çubuk söyler."],
+ [2, "Gruba haber verir, süreyi sayar", "Simgenin altında 60 saniye geri sayar", "<b>Grupta yer kaldıysa</b> borazana tıkla: açık portala yeni müşteri çağırır."],
+ [3, "Bas: trade açılır", "Su ve yemek isteyene malı, portal alana tip için", "<b>5 saniyede kabul etmezse</b> (Classic Era'da 15) istek geri alınır. Tip için tuşun en çok 3 kez önerir."],
+ [2, "Su ve yemeği koyar, tipi sayar", "50 gümüş ve üstüne hediye ekler, teşekkür fısıldar. Trade'i sen onaylarsın"],
+ [1, "Portaldan geçer", "Addon onu öbür şehirde görünce işi bitmiş sayar", "<b>Tip vermediyse</b> sana sorar: kara listeye alayım mı?"],
+ [3, "Bas: gruptan çıkar", "Geçtikten 10 saniye sonra gelir. Başka iş varsa o basışa eklenir", "<b>Kendisi ayrılırsa</b> basman gerekmez, satırı kendiliğinden silinir."]
+],
+clicks: [
+ ['logo', 'Büyük simge ve tuş düğmesi', 'Sıradaki işi yapar', 'Stok sırasında yemek yapar'],
+ ['', 'Çubuğun boş yeri', 'Sürükleyince taşır', 'Ana pencereyi açar'],
+ ['', '– ve X', '– simgeye küçültür, X servisi durdurur'],
+ ['chat', 'Sohbet balonu', 'Portal sohbet penceresini açar, kapatır'],
+ ['scroll', 'Scroll', 'Uzak bölge penceresini açar (WoW Forever)'],
+ ['tb', 'Portallar', 'O şehrin portalını grup için açar, seni ışınlamaz'],
+ ['water', 'Su ve yemek', 'Büyüyle yapar'],
+ ['horn_due', 'Borazan', 'Reklamı sıradaki kanala gönderir. Shift: mahsur oyuncu reklamı', 'Aynısını bağırır (yell)'],
+ ['logo', 'Küçülmüş simge, servis açık', 'Çubuğu geri açar', 'Ana pencereyi açar'],
+ ['logo', 'Küçülmüş simge, servis kapalı', 'Kendine su yapar. Shift: yemek', 'Servisi başlatır'],
+ ['logo', 'Minimap simgesi', 'Servis kapalıysa açar, açıksa pencereyi açar. Shift: uzak bölge. Ctrl: simgeyi gizler', 'Ayarlar sekmesini açar']
+]};
+</script>
+<script src="../guide/guide.js"></script>
+</body>
+</html>

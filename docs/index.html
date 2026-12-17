@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portal Forever guide</title>
+<meta name="description" content="How the World of Warcraft mage addon Portal Forever works: try one sale step by step, see the whole flow, who is invited, what your key does next, every click, setting and command.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="https://aktalaybilisim.github.io/PortalForever/">
+<link rel="alternate" hreflang="en" href="https://aktalaybilisim.github.io/PortalForever/">
+<link rel="alternate" hreflang="tr" href="https://aktalaybilisim.github.io/PortalForever/tr/">
+<meta property="og:title" content="Portal Forever guide">
+<meta property="og:description" content="Sell portals, water and food in World of Warcraft with one key. Try one sale step by step.">
+<meta property="og:image" content="https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/01_hero.jpg">
+<link rel="icon" href="guide/img/logo.jpg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Archivo+Narrow:wght@400;500;600&family=Marcellus&display=swap">
+<link rel="stylesheet" href="guide/guide.css">
+</head>
+<body>
+
+<header class="band hero"><div class="in">
+  <p class="top"><a href="https://www.curseforge.com/wow/addons/portal-forever">Download on CurseForge</a><a href="https://github.com/aktalaybilisim/PortalForever">GitHub</a><a href="tr/" hreflang="tr" lang="tr">Türkçe</a></p>
+  <div>
+    <h1>How Portal Forever works</h1>
+    <p>The addon finds the customer, invites them and does the talking. Casting, trading and removing from the group always take your one key. Try a whole sale here.</p>
+  </div>
+  <div class="sim">
+    <div class="chat" id="chat" tabindex="0" role="log" aria-label="Chat"></div>
+    <div class="play">
+      <div class="now" id="now" aria-live="polite"></div>
+      <div class="bar" id="bar">
+        <img id="ico" src="guide/img/logo.jpg" alt="">
+        <strong id="ttl"></strong><span class="money" id="money"></span>
+        <small id="sta"></small><button id="key" type="button">SHIFT-F</button>
+        <div class="line"><i id="prog"></i></div>
+      </div>
+      <div class="ctl"><button id="prev" type="button">Back</button><button id="next" type="button"></button></div>
+    </div>
+  </div>
+  <p class="note">In this example you stand in Undercity and Ali is a made-up customer. The bar's texts and the whispers are the addon's own (0.5.13).</p>
+</div></header>
+
+<nav aria-label="Sections"><div>
+  <a href="#setup">Setup</a><a href="#how">The whole flow</a><a href="#invites">Invites</a><a href="#key-order">Your one key</a><a href="#groups">Other groups</a><a href="#clicks-on-the-bar">The bar</a><a href="#adverts">Adverts</a><a href="#scrolls">Scroll services</a><a href="#settings">Settings</a><a href="#commands">Commands</a><a href="#help">Troubleshooting</a>
+</div></nav>
+
+<section class="band" id="setup"><div class="in">
+  <h2>Set it up in five steps</h2>
+  <ol class="setup">
+    <li><h3>Install, then restart the game</h3><p>Get it from CurseForge. After an update close the game fully too: <code>/reload</code> does not find new files.</p></li>
+    <li><h3>Bind your key</h3><p>Esc &gt; Key Bindings &gt; Portal Forever &gt; <b>Next action</b>. This one key runs the whole sale.</p></li>
+    <li><h3>Go to a capital</h3><p>By default Trade and General are read only in a capital city. Whispers are read everywhere.</p></li>
+    <li><h3>Turn the service on</h3><p>Type <code>/pf</code> and press <b>Service</b> on the Sales tab. The bar appears. The short way: <code>/pf on</code></p></li>
+    <li><h3>Send your advert</h3><p>Left click the horn on the bar. From then on press your key whenever the bar says <b>Ready</b>.</p></li>
+  </ol>
+</div></section>
+
+<section class="band alt" id="how"><div class="in">
+  <div><h2>One customer, from request to goodbye</h2>
+  <p class="lead">There are three of you: the customer, the addon and you. The yellow boxes are your key presses: portal, trade, remove. The red notes say what happens when something goes wrong.</p></div>
+  <div class="flow" id="flow"></div>
+  <p class="lead"><b>Why is it not all automatic?</b> The game accepts a spell, a trade, removing a player, setting a mark, a line in Trade chat and a /who search only from a real click or key press. The addon gets them ready and you press.</p>
+</div></section>
+
+<section class="band" id="invites"><div class="in">
+  <div><h2>Who is invited by itself, and who is not</h2>
+  <p class="lead">You choose once, on the Settings tab, how invites go out. The first mage to invite usually gets the sale, so the default is to invite at once.</p></div>
+  <div class="four">
+    <div class="on"><h3>Invite at once</h3><em>Default</em><p>The invite goes out as soon as the request is seen. No key needed.</p></div>
+    <div><h3>Ask first in a whisper</h3><p>Asks "Are you in Undercity too?" and invites who says yes. With no answer in 15 seconds the invite is on your key.</p></div>
+    <div><h3>Look them up with /who</h3><p>Takes one press for each customer. In your city they are invited, somewhere else they are not.</p></div>
+    <div><h3>I send every invite</h3><p>The next invite is on your key. Who whispers you "inv" is still invited by itself.</p></div>
+  </div>
+  <div><h3>When a row on the Sales tab says this, the invite is yours</h3>
+  <p class="lead">These rows stay in the list. Pressing <b>Invite</b> on one always sends the invite.</p></div>
+  <table class="stack"><thead><tr><th>Status</th><th>Why</th><th>Until</th></tr></thead><tbody>
+    <tr><td>Declined, 4 min</td><td>They declined. The first time, a box next to the bar asks you for 20 seconds whether to invite again</td><td>5 minutes (you can set 1 to 60), or they whisper you "inv"</td></tr>
+    <tr><td>Declined, 29 min</td><td>They wrote "stop", "nvm" or "bot?", or have you on ignore</td><td>30 minutes</td></tr>
+    <tr><td>In Orgrimmar</td><td>They said they are in another city: "im in org", "from uc"</td><td>30 minutes, or they say they are in your city</td></tr>
+    <tr><td>Elsewhere?</td><td>They may be somewhere else, their line does not say it clearly</td><td>30 minutes, or they say they are in your city</td></tr>
+    <tr><td>Invited twice, 12 min</td><td>The addon sends one player at most 2 invites and 4 whispers in 30 minutes</td><td>The time is up, or they tip</td></tr>
+    <tr><td>Ignored</td><td>They are on your blacklist or your ignore list</td><td>You take them off the list</td></tr>
+    <tr><td>Not sure</td><td>It is not clear that they want an invite. "UC &gt; OG" alone counts here: it may be a mage's advert</td><td>They ask clearly</td></tr>
+    <tr><td>Waiting (full)</td><td>Your group has no room</td><td>They are invited when a place frees up</td></tr>
+  </tbody></table>
+  <p class="lead"><b>While you are AFK</b> no new requests are taken. The service goes on when you move. <b>Turning the service off</b> drops the waiting whispers and the requests that are not in your group yet.</p>
+</div></section>
+
+<section class="band deep" id="key-order"><div class="in">
+  <div><h2>What your key does next</h2>
+  <p class="lead">The addon reads this list from the top and puts the first job that fits on your key. Whatever the bar says is what happens when you press.</p></div>
+  <ol class="ladder">
+    <li><span>Finish your own journey: use the scroll, teleport, leave the group</span><q>Go to: Ali (Feralas) [scroll 3]</q></li>
+    <li><span>Open the lockbox in the open trade</span><q>Open the lockbox: click, then click the box in the trade</q></li>
+    <li><span>Open the portal for your group. One portal serves everyone going to that city</span><q>Portal: Orgrimmar (Ali, Veli)</q></li>
+    <li><span>Go to a stuck player with the scroll</span><q>Go to: Ali (Tanaris) [scroll 3]</q></li>
+    <li><span>Conjure the water and food your group still needs</span><q>Conjure water (20 / 40)</q></li>
+    <li><span>Trade with who wants water, food or a box opened</span><q>Open trade: Ali</q></li>
+    <li><span>Trade with a portal customer who has not tipped</span><q>Open trade for the tip: Ali</q></li>
+    <li><span>Invite who is waiting, if the group has room</span><q>Invite: Veli (a portal to Orgrimmar)</q></li>
+    <li><span>Fill your stock: key or left click for water, right click for food</span><q>Left water (20), right food (0)</q></li>
+    <li><span>Nothing to do: the bar says who it waits for</span><q>Ready, waiting for requests</q></li>
+  </ol>
+  <div class="ride">
+    <div><h3>What rides along with a press</h3><p>When a customer is done, <code>+ remove: Ali</code> is added to the text. When you have no mark yet, <code>+ mark (Star)</code> is. Neither needs a press of its own.</p></div>
+    <div><h3>One press, one job</h3><p>Holding the key down, or a trade that opens at that moment, does not start a second job. The buttons do not change in combat and catch up after it.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="groups"><div class="in">
+  <h2>When the group is not yours</h2>
+  <div class="three">
+    <div><h3>The customer is already in a group</h3><ol>
+      <li>Your invite cannot reach them. The addon asks to join their group and whispers them about it.</li>
+      <li>If their leader agrees, you get an invite. You accept it yourself.</li>
+      <li>The sale goes on with your key as usual.</li></ol>
+      <p>Classic Era has no way to ask to join. There the whisper asks them to leave their group or to invite you.</p></div>
+    <div><h3>You are done in the customer's group</h3><ol>
+      <li>The customer tipped and went through the portal.</li>
+      <li>Nobody else there is waiting for something from you.</li>
+      <li>After 5 seconds the addon leaves the group for you.</li></ol>
+      <p>Without a tip you stay. The bar says <code>Leave the group: Ali</code> and your key does it.</p></div>
+    <div><h3>The leader is another mage</h3><ol>
+      <li>While the service is on, group invites from other mages are declined.</li>
+      <li>If you are in their group or raid anyway, you leave it at once.</li>
+      <li>Nobody there gets a whisper or an invite.</li></ol>
+      <p>Friends, guild mates, your customers and players you wrote to in the last 10 minutes are excepted. <b>Stay out of other mages' groups</b> on the Settings tab switches it off.</p></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="clicks-on-the-bar"><div class="in">
+  <div><h2>What each click on the bar does</h2>
+  <p class="lead">Drag the bar to move it. The line at the bottom counts down to your next advert, or the time left on an open portal.</p></div>
+  <table class="stack"><thead><tr><th></th><th>Where</th><th>Left click</th><th>Right click</th></tr></thead><tbody id="clicks"></tbody></table>
+  <p class="lead">The numbers on the icons are your <b>runes</b> on the portals and your <b>stock</b> on water and food. The green number on a portal is how many in the group wait for that city. While a portal is open its seconds are shown under its icon: click them to call customers to it. The portal to the city you are in is grey.</p>
+</div></section>
+
+<section class="band" id="adverts"><div class="in two">
+  <div><h2>Adverts go out on your click</h2>
+    <p>The addon writes the advert, counts the time and turns the horn red. You click to send it, as the game allows nothing else.</p>
+    <p>The text adapts itself: the portals you know become clickable links, the city you stand in is left out, and in Trade it starts with where you are, such as <code>UC 2</code>.</p>
+    <p>With several channels ticked, each click sends to the next one. In <b>Channels...</b> you tick which channels are read and which get your advert.</p></div>
+  <table class="stack"><thead><tr><th>When</th><th>What the horn sends</th></tr></thead><tbody>
+    <tr><td>Normally</td><td>Your sales advert. A reminder every 5 minutes, at least 30 seconds between two adverts</td></tr>
+    <tr><td>Your portal is open</td><td>"Portal UC 2 Orgrimmar is open for 42 more sec!" Who comes uses the open portal and costs you no rune</td></tr>
+    <tr><td>With Shift</td><td>The stuck player advert: "Stuck somewhere without hearthstone?"</td></tr>
+    <tr><td>You have 0 runes</td><td>Nothing. The chat says why. You are warned earlier, at 2 runes</td></tr>
+  </tbody></table>
+</div></section>
+
+<section class="band deep" id="scrolls"><div class="in">
+  <div><h2>Three services that use a scroll</h2><p class="lead">They exist in WoW Forever only.</p></div>
+  <div class="three">
+    <div><h3>Go to a stuck player</h3><ol>
+      <li>They write "stuck in Tanaris, any mage port?" or whisper "come".</li>
+      <li>They are invited and asked to wait in an inn.</li>
+      <li>Stand in an inn or a city yourself and press your key: Scroll of Liminal Passage takes you to them.</li>
+      <li>Once the tip is in, press your key to open their portal.</li></ol></div>
+    <div><h3>Travel to a far zone yourself</h3><ol>
+      <li>Click the scroll icon or type <code>/pf go feralas</code>.</li>
+      <li>Ask a player shown in green for an invite. Green means a place with an inn.</li>
+      <li>Accept their invite. In an inn or a city, press your key, then press again to accept the teleport.</li>
+      <li>When you arrive they get a thank-you. Your last press leaves the group.</li></ol>
+      <p>At most 10 players are asked in an hour, and the same player not again for an hour.</p></div>
+    <div><h3>Open a lockbox</h3><ol>
+      <li>Someone writes "LF lockpick" or whispers about a box.</li>
+      <li>Your key opens the trade. They put the box in the bottom slot.</li>
+      <li>Press your key: Scroll of Khadgar's Unlocking is ready to use.</li>
+      <li>Click the box in the trade window yourself.</li></ol>
+      <p>Up to level 125. Without a scroll in your bags these requests are not taken.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="settings"><div class="in">
+  <div><h2>The defaults, and where to change them</h2><p class="lead">The <code>/pf</code> window has seven tabs: Sales, Portals, Advert, History, Settings, Messages, Bar.</p></div>
+  <table class="stack"><thead><tr><th>What</th><th>Default</th><th>Tab</th></tr></thead><tbody>
+    <tr><td>Per customer</td><td>2 stacks of water, 1 stack of food. Who names an amount gets that amount</td><td>Portals</td></tr>
+    <tr><td>Stock to keep ready</td><td>2 stacks of water, 1 stack of food</td><td>Portals</td></tr>
+    <tr><td>Gift for a big tip</td><td>From 50 silver up: 1 stack of water and 1 stack of food, in the same trade</td><td>Portals</td></tr>
+    <tr><td>Ask for the tip before the portal</td><td>Off. When on, the portal comes to your key only after the tip</td><td>Portals</td></tr>
+    <tr><td>Warriors and rogues</td><td>Get food in place of water</td><td></td></tr>
+    <tr><td>Removing from the group</td><td>10 seconds after they go through the portal, 45 seconds after a trade</td><td>Settings</td></tr>
+    <tr><td>Who leaves without a tip</td><td>You are asked whether to blacklist them. Nobody is added unless you say yes</td><td>Settings</td></tr>
+    <tr><td>Price text</td><td>"Free, tips welcome"</td><td>Advert</td></tr>
+    <tr><td>Whispers</td><td>You can change every one. The ready texts are worded a little differently each time. So are yours if you put <code> // </code> between versions</td><td>Messages</td></tr>
+    <tr><td>Your own words</td><td>Spot customers who write in another language. A request known only by them leaves the invite to you</td><td>Settings</td></tr>
+  </tbody></table>
+</div></section>
+
+<section class="band alt" id="commands"><div class="in two">
+  <div><h2>Commands</h2>
+  <table><tbody>
+    <tr><td><code>/pf</code></td><td>Opens or closes the window</td></tr>
+    <tr><td><code>/pf on</code> <code>/pf off</code></td><td>Turns the service on or off</td></tr>
+    <tr><td><code>/pf ad</code></td><td>Sends the advert</td></tr>
+    <tr><td><code>/pf go feralas</code></td><td>Searches a far zone</td></tr>
+    <tr><td><code>/pf bar</code></td><td>Hides or shows the bar</td></tr>
+    <tr><td><code>/pf chat</code></td><td>Switches the Portal chat on or off</td></tr>
+    <tr><td><code>/pf clear</code></td><td>Empties the queue</td></tr>
+    <tr><td><code>/pf black name</code></td><td>Adds a player to the blacklist. Without a name it shows the list</td></tr>
+    <tr><td><code>/pf unblack name</code></td><td>Takes a player off the blacklist</td></tr>
+    <tr><td><code>/pf test message</code></td><td>Says how a chat line is understood</td></tr>
+    <tr><td><code>/pf log 50</code></td><td>The last things the addon did, and why</td></tr>
+    <tr><td><code>/pf lang en</code></td><td>Switches the interface to English</td></tr>
+  </tbody></table></div>
+  <div id="help"><h2>Troubleshooting</h2>
+  <table><tbody>
+    <tr><td>A request was not spotted</td><td>Try the line with <code>/pf test</code>. Are you in a capital, is the channel ticked, are you AFK?</td></tr>
+    <tr><td>No invite went out</td><td><code>/pf log</code> says why. Look at the status on the row too.</td></tr>
+    <tr><td>The trade is not offered</td><td>The customer must be in the group and next to you. When stock is short, "Conjure water" comes first.</td></tr>
+    <tr><td>No mark over your head</td><td>It goes on with your next press after the group forms. In a raid you must be leader or assistant.</td></tr>
+    <tr><td>The bar is gone</td><td>Type <code>/pf bar</code>. In combat the bar hides itself and your key still works.</td></tr>
+    <tr><td>The scroll did not work</td><td>You must both be in an inn or a city. A tent or a campfire does not count.</td></tr>
+    <tr><td>Something is missing after an update</td><td>Close the game fully and start it again.</td></tr>
+  </tbody></table>
+  <h3>What is different in retail</h3>
+  <p>Mana Buns take the place of water and food. There are no runes, no lockboxes and no stuck player service. The gift for a big tip starts at 20 gold. The advert goes to Trade (Services). In boss fights, Mythic+ and PvP the game hides chat from addons, so requests are not seen then.</p></div>
+</div></section>
+
+<footer class="band deep"><div class="in"><p>For Portal Forever 0.5.13, on WoW Forever 1.60.1, WoW Classic Era 1.15.9 and retail WoW 12.1.7. The pictures are from the game. The <a href="https://github.com/aktalaybilisim/PortalForever#readme">full manual</a> is on GitHub.</p></div></footer>
+
+<script>
+const G = {
+base: '',
+ready: '✓ Ready  •  press SHIFT-F',
+press: 'Press SHIFT-F',
+sale: [
+ {who: 'adn', head: 'The addon listens', text: "The service is on. The addon reads Trade, General, Say, Yell and your whispers.", bar: "Ready, waiting for requests", status: "Service on  •  listening to channels", next: 'Start'},
+ {who: 'cus', head: 'A customer writes', text: "Ali asks for a portal in Trade. You hear a sound and see it in big letters in the middle of the screen.", bar: "Ready, waiting for requests", status: "1 in queue", next: 'What does the addon do?', chat: [['t', '[Trade] [Ali]: WTB port to Org'], ['f', 'Portal Forever: [Ali]: a portal to Orgrimmar (Trade)']]},
+ {who: 'adn', head: 'The addon invites', text: "The invite and a single whisper went out without a press from you. The whisper has your place, your price and a map pin.", bar: "Waiting for the customer to join...", status: "1 in queue", next: 'Let Ali accept', chat: [['w', "To [Ali]: Hi Ali! Inviting you for a portal to Orgrimmar. I'm in Undercity. Free, tips welcome :) I'm here: [Map Pin Location] - look for the star over my head!"]]},
+ {who: 'you', head: 'Your turn: press 1', text: "Ali is in the group and next to you. The bar is ready. This press opens the portal and puts a star over your head.", bar: "Portal: Orgrimmar  (Ali)  + mark (Star)", go: 1, icon: 'org', chat: [['s', 'Ali joins the party.']]},
+ {who: 'you', head: 'Your turn: press 2', text: "The portal stays open for 60 seconds and the addon told the group. This press opens a trade so Ali can tip you.", bar: "Open trade for the tip: Ali", go: 1, icon: 'org', chat: [['p', '[Party] Portal to Orgrimmar is up, click it! Safe travels :)']]},
+ {who: 'adn', head: 'The addon counts the tip', text: "Ali put in 1 gold. That is over 50 silver, so water and food went into the same window as a gift. You only accepted the trade. The thank-you went out by itself.", bar: "Ready, waiting for requests", status: "1 in queue", next: 'Let Ali take the portal', money: '1g', chat: [['s', 'Trade complete.'], ['w', 'To [Ali]: Thank you for the 1g tip, Ali! Have fun :)']]},
+ {who: 'you', head: 'Your turn: press 3', text: "Ali is in Orgrimmar now. 10 seconds later the removal is on your key. With other work waiting it would ride along with that press.", bar: "Remove from group: Ali", go: 1, money: '1g'},
+ {who: 'adn', head: 'Done, next customer', text: "Three presses: one portal, one trade, 1 gold. The tip is on the Sales and History tabs and the group is free for the next customer.", bar: "Ready, waiting for requests", status: "Service on  •  listening to channels", next: 'Watch again', money: '1g', chat: [['s', 'Ali leaves the party.']]}
+],
+lanes: [['Customer', ''], ['Addon', 'does it by itself'], ['You', 'press your one key'], ['If it goes wrong', '']],
+who: ['Customer', 'Addon, by itself', 'You, with your key'],
+flow: [
+ [1, "Asks for something", "In Trade, General, Say, Yell or a whisper: “WTB port to Org”"],
+ [2, "Reads it, adds it to the queue", "A sound, big letters on the screen and a new row on the Sales tab", "<b>Skipped:</b> sellers' adverts, group searches, cities you cannot open and public lines over 140 characters. Public requests of blacklisted players too."],
+ [2, "Invites, with one whisper", "Your place, your price and a map pin. If they named no city it asks where they want to go", "<b>No invite:</b> they are in another city, declined, or had 2 invites in the last 30 minutes. The row waits with its Invite button."],
+ [1, "Joins the group", "The row turns green and the portal appears on the bar", "<b>No answer in 90 seconds:</b> the row is dropped. <b>Already in a group:</b> the addon asks to join theirs."],
+ [3, "Press: the portal opens", "One portal for everyone going to that city. Your first press also marks you with a star", "<b>The customer is far away:</b> the portal waits for them. After 2 minutes your next press removes them. <b>Out of runes:</b> the bar says so."],
+ [2, "Tells the group, counts the time", "60 seconds count down under the icon", "<b>Room left in the group:</b> click the horn to call new customers to the open portal."],
+ [3, "Press: the trade opens", "The goods for water and food, the tip for a portal", "<b>Not accepted in 5 seconds</b> (15 in Classic Era): the request is taken back. For a tip your key offers it 3 times at most."],
+ [2, "Puts in the goods, counts the tip", "Adds the gift from 50 silver up and whispers a thank-you. You accept the trade"],
+ [1, "Goes through the portal", "Seen in the other city, they count as done", "<b>No tip:</b> you are asked whether to blacklist them."],
+ [3, "Press: they leave the group", "Offered 10 seconds after they went through. With other work waiting it rides along", "<b>If they leave by themselves</b> you need no press, and their row goes away."]
+],
+clicks: [
+ ['logo', 'Big icon and the key on the bar', 'Does the next job', 'Conjures food while you fill your stock'],
+ ['', 'Empty part of the bar', 'Drag it to move the bar', 'Opens the main window'],
+ ['', '– and X', '– shrinks the bar to an icon, X stops the service'],
+ ['chat', 'Chat bubble', 'Switches the Portal chat window on or off'],
+ ['scroll', 'Scroll', 'Opens the Travel window (WoW Forever)'],
+ ['tb', 'Portals', 'Opens that city\'s portal for the group, never teleports you'],
+ ['water', 'Water and food', 'Conjures it'],
+ ['horn_due', 'Horn', 'Sends the advert to the next channel. Shift: the stuck player advert', 'Yells the same'],
+ ['logo', 'Small icon, service on', 'Opens the bar again', 'Opens the main window'],
+ ['logo', 'Small icon, service off', 'Conjures water for you. Shift: food', 'Starts the service'],
+ ['logo', 'Minimap icon', 'Starts the service, or opens the window when it is on. Shift: travel. Ctrl: hides the icon', 'Opens the Settings tab']
+]};
+</script>
+<script src="guide/guide.js"></script>
+</body>
+</html>
