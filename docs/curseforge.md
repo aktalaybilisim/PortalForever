@@ -16,6 +16,9 @@ water is conjured, the trade opens, the stacks are in it. The tip is counted and
 No more reading Trade chat line by line. No more typing "inv sent, where to?" fifty times an evening. No more portal
 gone with three places still free.
 
+**See it work before you install:** the [interactive guide](https://aktalaybilisim.github.io/PortalForever/) walks you through a whole
+sale, step by step.
+
 ## In short
 
 - **It finds the customers.** It reads the city chats and your whispers, and knows a customer from a seller.
@@ -272,6 +275,9 @@ su yapılır, takas açılır, yığınlar içine konur. Bahşiş sayılır, oyu
 
 Trade sohbetini satır satır okumak yok. Bir akşamda elli kez "davet attım, nereye?" yazmak yok. Üç kişilik yer varken kapanan
 portal yok.
+
+**Kurmadan önce nasıl çalıştığını görün:** [etkileşimli kılavuz](https://aktalaybilisim.github.io/PortalForever/tr/) bir satışı baştan
+sona, adım adım gösterir.
 
 ### Kısaca
 
