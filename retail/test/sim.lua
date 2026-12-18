@@ -1447,6 +1447,31 @@ do
 	if under ~= "TOPLEFT" or bottomSnap ~= "bottom" then error("magnet: under the buttons it should be pulled in there") end
 	if smallW ~= smallPanel then error("magnet: it should take the bar's width when the bar's size changes") end
 	if far ~= "free" then error("magnet: beside the bar it should stay free") end
+	-- layers: on the bar the window is on the bar's layer, in front with it after a click on either of them and back
+	-- under every window after a click elsewhere; off the bar it stays under every window
+	local foci, pointed = GetMouseFoci, nil
+	GetMouseFoci = function() return { pointed } end
+	local function click(f) pointed = f; bar.clicks._OnEvent(bar.clicks, "GLOBAL_MOUSE_DOWN"); return bar._strata .. "/" .. win._strata end
+	local lines = ns.UI.chatLines()
+	lines.GetParent = function() return win end
+	local free = click(bar)
+	db.ui.chatSnap = "top"
+	ns.UI.placeChat()
+	local docked = bar._strata .. "/" .. win._strata
+	local onWin, away, onLines, onBar = click(win), click(UIParent), click(lines), click(bar)
+	drag(30, 200) -- off the bar again: its layer stays until the next click, it does not drop behind mid-drag
+	local dragged = win._strata
+	local freeBar, onFreeWin = click(bar), click(win)
+	lines.GetParent, GetMouseFoci = nil, foci
+	print("  magnet layers: free " .. free .. " docked " .. docked .. " window " .. onWin .. " away " .. away .. " text " .. onLines
+		.. " bar " .. onBar .. " dragged off " .. dragged .. " then bar " .. freeBar .. " free window " .. onFreeWin)
+	if free ~= "HIGH/LOW" or freeBar ~= "HIGH/LOW" then error("magnet layers: off the bar the window stays under every window") end
+	if docked ~= "HIGH/HIGH" then error("magnet layers: pulled onto a bar in front, the window comes in front with it") end
+	if onWin ~= "HIGH/HIGH" or onLines ~= "HIGH/HIGH" then error("magnet layers: a click on the window on the bar brings both in front") end
+	if away ~= "LOW/LOW" then error("magnet layers: a click elsewhere puts both back under every window") end
+	if onBar ~= "HIGH/HIGH" then error("magnet layers: a click on the bar brings the window on it in front too") end
+	if dragged ~= "HIGH" then error("magnet layers: dragged off the bar it should not drop behind mid-drag") end
+	if onFreeWin ~= "LOW/LOW" then error("magnet layers: a click on the free window does not bring the bar in front") end
 	-- above the bar the countdown of an open portal goes over the window, not behind it
 	db.ui.chatSnap = "top"
 	ns.UI.placeChat()

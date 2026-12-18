@@ -1287,6 +1287,7 @@ local function buildBar()
 		local strata = on and "HIGH" or "LOW"
 		if bar:GetFrameStrata() ~= strata then bar:SetFrameStrata(strata) end
 		if on then bar:Raise() end
+		UI.layerChat(on)
 		UI.layerPortalTimers(on)
 	end
 	local clicks = CreateFrame("Frame")
@@ -2733,6 +2734,8 @@ function UI.dockChat(side)
 	chatWin.side = side
 	chatWin.grip:SetShown(side ~= "top")
 	chatWin.edge:SetShown(side == "top")
+	bar.parts[f] = true -- a click on it is a click on the bar
+	UI.layerChat()
 	layoutPortalTimers()
 end
 
@@ -2741,7 +2744,19 @@ function UI.undockChat()
 	chatWin.side = nil
 	chatWin.grip:Show()
 	chatWin.edge:Hide()
+	if bar then bar.parts[chatWin.frame] = nil end -- its layer stays until the next click, not to drop mid-drag
 	layoutPortalTimers()
+end
+
+-- On the bar the Portal window is on the bar's layer: under every window, and in front together with the bar once
+-- either of them is clicked (before, the bar came in front and the window over it stayed behind the bags). Off the
+-- bar it stays under every window.
+function UI.layerChat(front)
+	if not chatWin then return end
+	local f = chatWin.frame
+	local strata = chatWin.side and bar and bar:IsVisible() and bar:GetFrameStrata() or "LOW"
+	if f:GetFrameStrata() ~= strata then f:SetFrameStrata(strata) end
+	if front and chatWin.side then f:Raise() end
 end
 
 -- On the bar again after the bar moved, changed its size or shape, or the window was just made. Until it is moved for
