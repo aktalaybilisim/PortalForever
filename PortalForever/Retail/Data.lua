@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.5.13"
+ns.VERSION = "0.5.14"
 ns.PORTAL_SECONDS = 60 -- a mage portal stays open one minute
 
 -- The game's fonts (Friz Quadrata in tooltips and buttons) have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text

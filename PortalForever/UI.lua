@@ -472,11 +472,14 @@ local function logChange(button, text)
 end
 
 -- Counts and greying every refresh; the spells themselves only out of combat and only when they change.
-local function refreshSpells()
+local function refreshSpells(tick)
 	local combat = InCombatLockdown()
 	local runes = itemCount(RUNE_PORTALS)
 	local free = runes == 0 and Core.reagentFree() -- the portals need no rune (Legacy talent Reagent Economy)
-	local water, food = Core.countItems(ns.WATER_ITEMS), Core.countItems(ns.FOOD_ITEMS)
+	if not (tick and UI.bagCounts and GetTime() < UI.bagCounts.till) then
+		UI.bagCounts = { water = Core.countItems(ns.WATER_ITEMS), food = Core.countItems(ns.FOOD_ITEMS), till = GetTime() + 10 }
+	end
+	local water, food = UI.bagCounts.water, UI.bagCounts.food
 	local here = Core.currentCity()
 	local waiting = Core.portalWaiting()
 	for _, b in ipairs(spellButtons) do
@@ -1347,8 +1350,10 @@ end
 
 -- Sets the one-key buttons to the next action. Attributes cannot change in combat: then it is done after combat
 -- (the Core refreshes on PLAYER_REGEN_ENABLED).
-function UI.applyAction()
+-- tick: from UI.tick, where nothing has happened: the counts of the bags are the last ones, for up to 10 s.
+function UI.applyAction(tick)
 	if not bar then return end
+	UI.keysFor = nil
 	local a = Core.nextAction()
 	currentAction = a
 	local ready = a.kind ~= "idle"
@@ -1384,7 +1389,7 @@ function UI.applyAction()
 		bar.mini.icon:SetDesaturated(not ready and icon ~= ns.LOGO)
 		if icon == ns.LOGO then bar.mini.icon:SetTexCoord(0, 1, 0, 1) else bar.mini.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 	end
-	refreshSpells()
+	refreshSpells(tick)
 	refreshAdButtons()
 	refreshChatButtons()
 	if InCombatLockdown() or UI.pressOpen() then return end
@@ -1430,6 +1435,7 @@ function UI.applyAction()
 		Core.log(L("Çubuk gizle", "Hide bar"))
 		bar:Hide()
 	end
+	UI.keysFor = Core.currentCity() or ""
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -3007,7 +3013,7 @@ local function buildSettingsPage(p)
 	end)
 	letters:SetScript("OnLeave", hideTip)
 	check(p, L("Savaşta çubuğu ve pencereleri gizle", "Hide the bar and windows in combat"), 0, -342, "hideInCombat")
-	-- the minimap icon, under the language button (Ctrl+left click on the icon hides it too)
+	-- the minimap icon, under the language button (Shift+left click on the icon hides it too)
 	check(p, L("Minimap simgesi", "Minimap icon"), 206, -318, nil,
 		function() return not db.ui.minimapHidden end, function(v) UI.setMinimapShown(v) end)
 	if not ns.isTr() then
@@ -3416,33 +3422,43 @@ function UI.refresh()
 	if UI.travelRefresh then UI.travelRefresh() end
 end
 
+-- Service off, bar hidden, no window of ours open, no journey: then there is nothing to show, and what the keys do is
+-- set (UI.keysFor, the city they were set in). Whatever happens comes through UI.refresh.
+function UI.atRest()
+	return not db.enabled and db.ui.barHidden and not (main and main:IsShown()) and UI.keysFor == (Core.currentCity() or "")
+		and not (currentAction and currentAction.travel or ns.Travel and ns.Travel.step() or UI.travelBusy and UI.travelBusy())
+end
+
+-- Once a second, from the Core.
 function UI.tick()
-	if not db then return end
-	UI.applyAction()
+	if not db or UI.atRest() then return end
+	UI.applyAction(true)
 	refreshMain()
 	UI.refreshAgain()
 	if UI.travelRefresh then UI.travelRefresh() end
 end
 
+-- The window holds secure portal buttons: the game blocks showing or hiding it in combat. Says so then and returns true.
+function UI.windowLocked()
+	if not InCombatLockdown() then return false end
+	ns.Print(L("Savaşta pencere açılıp kapanamaz; savaştan sonra deneyin.", "The window cannot open or close in combat; try after the fight."))
+	return true
+end
+
 function UI.toggle()
-	if not main then return end
-	-- the window holds secure portal buttons: the game blocks showing or hiding it in combat
-	if InCombatLockdown() then
-		ns.Print(L("Savaşta pencere açılıp kapanamaz; savaştan sonra deneyin.", "The window cannot open or close in combat; try after the fight."))
-		return
-	end
+	if not main or UI.windowLocked() then return end
 	if main:IsShown() then main:Hide() else main:Show() end
 end
 
 function UI.showSettings()
-	if not main then return end
+	if not main or UI.windowLocked() then return end
 	main:Show()
 	selectTab(5)
 end
 
 -- The Sales tab with the blacklist in its bottom block (/pf black). Returns the shown rows' names, for the tests.
 function UI.showBlacklist()
-	if not main then return end
+	if not main or UI.windowLocked() then return end
 	main:Show()
 	selectTab(1)
 	main.showBlack = true
@@ -3482,9 +3498,9 @@ local function buildOptionsPanel()
 		.. L("Bütün ayarlar addonun kendi penceresinde.", "All settings are in the addon's own window."))
 
 	local function open(tab)
+		if not main or UI.windowLocked() then return end
 		if SettingsPanel and SettingsPanel:IsShown() then pcall(HideUIPanel, SettingsPanel) end
 		if InterfaceOptionsFrame and InterfaceOptionsFrame:IsShown() then pcall(HideUIPanel, InterfaceOptionsFrame) end
-		if not main then return end
 		main:Show()
 		selectTab(tab)
 	end
@@ -3534,14 +3550,35 @@ function UI.openOptions()
 	return false
 end
 
--- The minimap icon: left click opens/closes the window, right click the Settings tab, Ctrl+left click hides it
--- (Settings or /pf minimap bring it back), drag moves it round the minimap.
-local minimapButton
-local function placeMinimapButton()
-	local angle = math.rad(tonumber(db.ui.minimapAngle) or 200)
-	local radius = (Minimap:GetWidth() or 140) / 2 + 6
-	minimapButton:ClearAllPoints()
-	minimapButton:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+-- The minimap icon: left click opens/closes the window, right click the Settings tab, Shift+left click hides it
+-- (Settings or /pf minimap bring it back), Ctrl+left click the Travel window (WoW Forever), drag moves it round the minimap.
+local minimapButton, placeMinimapButton
+do
+	-- which quarters of the minimap are round, for addons that change its shape (GetMinimapShape):
+	-- bottom right, bottom left, top right, top left
+	local ROUND = {
+		ROUND = { true, true, true, true }, SQUARE = {},
+		["CORNER-TOPLEFT"] = { [4] = true }, ["CORNER-TOPRIGHT"] = { [3] = true },
+		["CORNER-BOTTOMLEFT"] = { [2] = true }, ["CORNER-BOTTOMRIGHT"] = { [1] = true },
+		["SIDE-LEFT"] = { [2] = true, [4] = true }, ["SIDE-RIGHT"] = { [1] = true, [3] = true },
+		["SIDE-TOP"] = { [3] = true, [4] = true }, ["SIDE-BOTTOM"] = { [1] = true, [2] = true },
+		["TRICORNER-TOPLEFT"] = { [2] = true, [3] = true, [4] = true }, ["TRICORNER-TOPRIGHT"] = { [1] = true, [3] = true, [4] = true },
+		["TRICORNER-BOTTOMLEFT"] = { [1] = true, [2] = true, [4] = true }, ["TRICORNER-BOTTOMRIGHT"] = { [1] = true, [2] = true, [3] = true },
+	}
+	function placeMinimapButton()
+		local angle = math.rad(tonumber(db.ui.minimapAngle) or 200)
+		local x, y = math.cos(angle), math.sin(angle)
+		local rx, ry = (Minimap:GetWidth() or 140) / 2 + 6, (Minimap:GetHeight() or 140) / 2 + 6
+		local shape = ROUND[GetMinimapShape and GetMinimapShape() or "ROUND"] or ROUND.ROUND
+		if shape[1 + (x < 0 and 1 or 0) + (y > 0 and 2 or 0)] then
+			x, y = x * rx, y * ry
+		else -- along the edges of a square corner
+			x = math.max(-rx, math.min(x * (rx * math.sqrt(2) - 10), rx))
+			y = math.max(-ry, math.min(y * (ry * math.sqrt(2) - 10), ry))
+		end
+		minimapButton:ClearAllPoints()
+		minimapButton:SetPoint("CENTER", Minimap, "CENTER", x, y)
+	end
 end
 
 function UI.setMinimapShown(on)
@@ -3576,14 +3613,15 @@ local function buildMinimapButton()
 	end
 	b:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", follow) end)
 	b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+	b:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end) -- hidden in the middle of a drag
 	b:SetScript("OnClick", function(_, mouse)
-		if mouse == "LeftButton" and IsControlKeyDown and IsControlKeyDown() then
+		if mouse == "LeftButton" and IsShiftKeyDown() then
 			hideTip()
 			UI.setMinimapShown(false)
 			Core.changed()
 			ns.Print(L("Minimap simgesi gizlendi. Geri getirmek için: /pf minimap ya da Ayarlar sekmesi.",
 				"Minimap icon hidden. To bring it back: /pf minimap or the Settings tab."))
-		elseif mouse == "LeftButton" and UI.travelToggle and IsShiftKeyDown and IsShiftKeyDown() then
+		elseif mouse == "LeftButton" and UI.travelToggle and IsControlKeyDown() then
 			UI.travelToggle()
 		elseif mouse == "RightButton" then
 			UI.showSettings()
@@ -3600,8 +3638,8 @@ local function buildMinimapButton()
 		tipLine(db.enabled and L("Sol tık: pencereyi aç/kapat", "Left click: open/close the window")
 			or L("Sol tık: servisi başlat", "Left click: start the service"), 1, 1, 1)
 		tipLine(L("Sağ tık: ayarlar", "Right click: settings"), 1, 1, 1)
-		if UI.travelToggle then tipLine(L("Shift + sol tık: uzak bölgeye git", "Shift + left click: travel to a zone"), 1, 1, 1) end
-		tipLine(L("Ctrl + sol tık: simgeyi gizle", "Ctrl + left click: hide the icon"), 1, 1, 1)
+		if UI.travelToggle then tipLine(L("Ctrl + sol tık: uzak bölgeye git", "Ctrl + left click: travel to a zone"), 1, 1, 1) end
+		tipLine(L("Shift + sol tık: simgeyi gizle", "Shift + left click: hide the icon"), 1, 1, 1)
 		tipLine(L("Sürükle: simgeyi taşı", "Drag: move the icon"), 0.8, 0.8, 0.8)
 		GameTooltip:Show()
 	end)
@@ -3625,6 +3663,7 @@ function UI.init(savedDb)
 	if UI.travelBuild then UI.travelBuild() end
 	buildOptionsPanel()
 	buildMinimapButton()
+	Core.on("ITEM_LOCK_CHANGED", function() UI.bagCounts = nil end) -- a stack put into a trade is not counted
 	applyCombatHide()
 	UI.applyAction()
 end

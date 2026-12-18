@@ -65,7 +65,7 @@ These are fixed in the code, not settings:
 
 ## What the addon does
 
-1. **Zone**: `/pf go feralas`, the scroll icon on the bar, "Travel to a zone..." on the Portals tab, or Shift + left
+1. **Zone**: `/pf go feralas`, the scroll icon on the bar, "Travel to a zone..." on the Portals tab, or Ctrl + left
    click on the minimap icon. The window lists the zones with an inn for our faction (`ns.TRAVEL_ZONES`).
 2. **Search**: a click on a zone. Players in an inn town come first, under a heading of their own, the others are dim.
 3. **Ask**: one button per player sends `msg.travelAsk`. What they whisper back is not taken as a customer's request.

@@ -556,6 +556,7 @@ end
 
 -- A WoW Forever item known only by name: its item ID, found in the bags and then kept (in db.items), or nil.
 local itemIds = {}
+Core.notInBags = {} -- name -> true: looked for and not found. Until the bags change (BAG_UPDATE_DELAYED)
 local function itemIdByName(name)
 	if itemIds[name] then return itemIds[name] end
 	if db and type(db.items) == "table" and tonumber(db.items[name]) then
@@ -563,14 +564,16 @@ local function itemIdByName(name)
 		return itemIds[name]
 	end
 	local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-	if not (numSlots and itemIdAt and getInfo) then return nil end
+	if Core.notInBags[name] or not (numSlots and itemIdAt and getInfo) then return nil end
 	local want = name:lower()
+	local read, late = false, false -- the bags read empty at login, and a name comes late: neither is a "not found"
 	for bag = 0, NUM_BAGS do
 		local ok, n = pcall(numSlots, bag)
 		for slot = 1, (ok and n or 0) do
 			local ok2, id = pcall(itemIdAt, bag, slot)
 			if ok2 and id then
 				local ok3, found = pcall(getInfo, id)
+				if ok3 and type(found) == "string" then read = true else late = true end
 				if ok3 and type(found) == "string" and found:lower() == want then
 					itemIds[name] = id
 					if db then
@@ -582,6 +585,7 @@ local function itemIdByName(name)
 			end
 		end
 	end
+	if read and not late then Core.notInBags[name] = true end
 	return nil
 end
 
@@ -1336,8 +1340,8 @@ local function hold(key, kind, city)
 	db.holds[key] = h
 	h[kind] = wallClock()
 	if kind == "away" then h.city = city end
-	-- who said no is never asked for a journey either (Travel.lua): kept for good
-	if kind == "refused" and ns.Travel then
+	-- who said no is never asked for a journey either (Travel.lua): kept for good, as the store page promises
+	if kind == "refused" and ns.Travel and ns.Travel.available() then
 		if type(db.refused) ~= "table" then db.refused = {} end
 		db.refused[key] = wallClock()
 	end
@@ -1972,8 +1976,8 @@ end
 -- the crowd. The Forever client lets addon code set an icon only from a click (a call from an event or a timer is
 -- blocked with the "only available to the Blizzard UI" window), so the one-key button does it with a secure /tm
 -- macro line, added to the next click (see Core.nextAction). It is offered once per group, and only while we have no icon: GetRaidTargetIndex may be a
--- secret value here, which is never nil, so only "nil or not" is read. Setting the icon we already have would take
--- it off. In a raid only the leader and assistants may set icons.
+-- secret value here, which addon code may not compare: only its type is asked, which is allowed. Setting the icon we
+-- already have would take it off. In a raid only the leader and assistants may set icons.
 local markTried -- the step was clicked in this group: not offered again until we leave it
 
 function Core.markIcon() return math.max(1, math.min(8, math.floor(tonumber(db.selfMarkIcon) or 1))) end
@@ -1984,8 +1988,8 @@ function Core.needsMark()
 		return false
 	end
 	if not GetRaidTargetIndex then return false end
-	local ok, index = pcall(GetRaidTargetIndex, "player")
-	return ok and index == nil
+	local ok, none = pcall(function() return type(GetRaidTargetIndex("player")) == "nil" end)
+	return ok and none
 end
 
 function Core.markClicked()
@@ -3444,7 +3448,8 @@ local function onPublic(text, sender, source, near)
 	learn(sender, text, req)
 	if not req and here then
 		-- a portal to the city we stand in: said in the log, so the missed line can be traced
-		local all = P.parse(text, false, (Core.knownDests()), here)
+		local can = Core.knownDests()
+		local all = can[here] and P.names(text, here) and P.parse(text, false, can, here)
 		if all and all.dest == here then
 			log(L("Bulunduğun şehre portal istiyor, alınmadı: ", "Wants a portal to the city you are in, not taken: ")
 				.. tostring(sender) .. " (" .. tostring(ns.DEST[here] and ns.DEST[here].short or here) .. ")")
@@ -3463,7 +3468,8 @@ end
 
 -- ---------------------------------------------------------------------------------------------
 -- Whisper tabs (Social option "New Whispers: New Tab") pile up while selling: while the service is on, the ones
--- that stayed quiet for db.closeWhisperDelay seconds are closed. Not the one being typed in or under the mouse.
+-- that stayed quiet for db.closeWhisperDelay seconds are closed. Not the one being typed in or under the mouse, and
+-- never a Battle.net friend's: no customer writes there, and we do not hear when they do.
 
 local lastWhisper = {}   -- lower-case player name -> GetTime() of the last whisper in or out
 local tabSeen = {}       -- chat frame -> GetTime() it was first seen
@@ -3482,7 +3488,7 @@ local function closeQuietWhispers()
 		local secret = f and issecretvalue and (issecretvalue(f.chatType) or issecretvalue(f.chatTarget))
 		if secret then
 			-- chat lockdown: the tab cannot be read now; it is looked at again after it
-		elseif f and f.isTemporary and (f.chatType == "WHISPER" or f.chatType == "BN_WHISPER") and f:IsShown() then
+		elseif f and f.isTemporary and f.chatType == "WHISPER" and f:IsShown() then
 			tabSeen[f] = tabSeen[f] or t
 			local target = type(f.chatTarget) == "string" and f.chatTarget:lower() or ""
 			local last = math.max(lastWhisper[target] or 0, tabSeen[f])
@@ -4252,7 +4258,7 @@ local function start()
 		local msg = type(b) == "string" and b or a
 		if msg == (ERR_TRADE_COMPLETE or "Trade complete.") then onTradeDone() end
 	end)
-	on("BAG_UPDATE_DELAYED", function() Core.checkRunes(); changed() end)
+	on("BAG_UPDATE_DELAYED", function() Core.notInBags = {}; Core.checkRunes(); changed() end)
 	on("SPELLS_CHANGED", function() Core.checkRunes(); changed() end)
 	-- Reagent Economy stops working after a death (until a relog): look again once alive
 	on("PLAYER_ALIVE", function() Core.checkRunes(); changed() end)
@@ -4260,6 +4266,11 @@ local function start()
 	on("ZONE_CHANGED_NEW_AREA", function() Core.tradeOpen = nil; changed() end) -- (no trade outlives a portal)
 	on("PLAYER_UPDATE_RESTING", changed)
 	on("PLAYER_REGEN_ENABLED", changed)
+	on("PARTY_INVITE_REQUEST", function(name, ...)
+		if Core.refuseMage(name, ...) then return end
+		Core.onInvited()
+		if ns.Travel and ns.Travel.available() then ns.Travel.onInvite(name) end
+	end)
 
 	-- once a second: invites that were never answered, removals after a portal, the button
 	C_Timer.NewTicker(1, function()
@@ -4305,8 +4316,8 @@ local function start()
 				local why = Core.held(e)
 				if why and why ~= "limit" then e.state, e.invitedAt, e.askedAt = "new", nil, nil else table.remove(queue, i) end
 				dirty = true
-			-- (who declined stays, with the Invite button, until the wait is over)
-			elseif (e.state == "new" or e.state == "waiting") and t - e.at > 600 and Core.held(e) ~= "declined" then
+			-- ten minutes after they last asked (who declined stays, with the Invite button, until the wait is over)
+			elseif (e.state == "new" or e.state == "waiting") and t - math.max(e.at, e.askedAt or 0) > 600 and Core.held(e) ~= "declined" then
 				table.remove(queue, i); dirty = true
 			elseif e.kickAt and t >= e.kickAt then
 				if trade and not trade.done and trade.entry == e then
@@ -4363,8 +4374,8 @@ local function helpLines()
 		L("/pf chat  müşteri sohbetleri için Portal penceresi (aç/kapat)", "/pf chat  the Portal window for customer chat (on/off)"),
 		L("/pf bar lock | small | medium | large | left | center | right | reset  çubuğu kilitle, boyutlandır, hizala, ortala",
 			"/pf bar lock | small | medium | large | left | center | right | reset  lock, size, align or re-center the bar"),
-		L("/pf minimap  minimap simgesini gizle / göster (Ctrl + sol tık da gizler)",
-			"/pf minimap  hide / show the minimap icon (Ctrl + left click hides it too)"),
+		L("/pf minimap  minimap simgesini gizle / göster (Shift + sol tık da gizler)",
+			"/pf minimap  hide / show the minimap icon (Shift + left click hides it too)"),
 		L("/pf stats [reset]  kazanç ve portal sayısı", "/pf stats [reset]  earnings and portal count"),
 		L("/pf config  ayarlar", "/pf config  settings"),
 		L("/pf ignore <isim> | unignore <isim>", "/pf ignore <name> | unignore <name>"),

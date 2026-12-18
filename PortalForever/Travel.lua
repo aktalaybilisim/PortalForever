@@ -583,7 +583,10 @@ end
 
 -- At login: names asked more than an hour ago are forgotten.
 function Travel.init()
-	if not Travel.available() then return end
+	if not Travel.available() then
+		Core.db().refused = nil -- who said no is kept for journeys only (Core.hold): until 0.5.13 here too, for nothing
+		return
+	end
 	-- the item by its ID: its name is another one on a client in another language
 	local db = Core.db()
 	if type(db.items) ~= "table" then db.items = {} end
@@ -595,11 +598,6 @@ function Travel.init()
 end
 
 if Travel.available() then
-	Core.on("PARTY_INVITE_REQUEST", function(name, ...)
-		if Core.refuseMage(name, ...) then return end
-		Core.onInvited()
-		Travel.onInvite(name)
-	end)
 	Core.on("CONFIRM_SUMMON", Travel.onSummon)
 	Core.on("CANCEL_SUMMON", Travel.onSummonOver)
 	Core.on("LOADING_SCREEN_DISABLED", Travel.onLanded)

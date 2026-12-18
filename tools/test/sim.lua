@@ -75,7 +75,8 @@ local drivers = {}
 RegisterStateDriver = function(f, kind, cond) drivers[#drivers + 1] = { f = f, kind = kind, cond = cond } end
 UnregisterStateDriver = function(f, kind) drivers[#drivers + 1] = { f = f, kind = kind, cond = false } end
 Minimap = frameStub()
-local ctrlDown = false
+local shiftDown, ctrlDown = false, false
+IsShiftKeyDown = function() return shiftDown end
 IsControlKeyDown = function() return ctrlDown end
 GameTooltip = frameStub()
 UISpecialFrames = {}
@@ -557,7 +558,7 @@ do
 	runes = 21; Core.checkRunes()
 	Core.clear()
 end
--- the minimap icon: shown, a click opens the window, Ctrl+left click hides it, /pf minimap brings it back
+-- the minimap icon: shown, a click opens the window, Shift+left click hides it, /pf minimap brings it back
 do
 	local mb = _G.PortalForeverMinimapButton
 	if not mb then error("minimap: no icon") end
@@ -570,14 +571,69 @@ do
 	if not main._shown then error("minimap: a left click should open the window") end
 	mb._OnClick(mb, "LeftButton")
 	if main._shown then error("minimap: a second left click should close the window") end
+	-- Ctrl+left click opens and closes the Travel window only
+	local travelWin = _G.PortalForeverTravel
+	travelWin:Hide()
 	ctrlDown = true
 	mb._OnClick(mb, "LeftButton")
+	print("  ctrl+click: travel window shown=" .. tostring(travelWin._shown))
+	if not travelWin._shown or main._shown or not mb._shown then error("minimap: Ctrl+left click should only open the Travel window") end
+	mb._OnClick(mb, "LeftButton")
 	ctrlDown = false
-	print("  ctrl+click: icon shown=" .. tostring(mb._shown) .. " saved hidden=" .. tostring(db.ui.minimapHidden))
-	if mb._shown or not db.ui.minimapHidden or main._shown then error("minimap: Ctrl+left click should only hide the icon") end
+	if travelWin._shown then error("minimap: a second Ctrl+left click should close the Travel window") end
+	-- the tooltip names both clicks
+	local tip, gameTip = {}, GameTooltip
+	GameTooltip = setmetatable({ AddLine = function(_, s) tip[#tip + 1] = s end }, { __index = function() return function() end end })
+	mb._OnEnter(mb)
+	GameTooltip = gameTip
+	tip = table.concat(tip, "\n")
+	if not (tip:find("Shift + left click: hide the icon", 1, true) or tip:find("Shift + sol tık: simgeyi gizle", 1, true))
+		or not (tip:find("Ctrl + left click: travel", 1, true) or tip:find("Ctrl + sol tık: uzak", 1, true)) then
+		error("minimap: the tooltip should say how to hide the icon and how to travel: " .. tip)
+	end
+	-- Shift+left click hides it and opens nothing, and the chat line says how to bring it back
+	local said, addMessage = {}, DEFAULT_CHAT_FRAME.AddMessage
+	DEFAULT_CHAT_FRAME.AddMessage = function(_, m) said[#said + 1] = m end
+	shiftDown = true
+	mb._OnClick(mb, "LeftButton")
+	shiftDown = false
+	DEFAULT_CHAT_FRAME.AddMessage = addMessage
+	print("  shift+click: icon shown=" .. tostring(mb._shown) .. " saved hidden=" .. tostring(db.ui.minimapHidden) .. " said=" .. tostring(said[1]))
+	if mb._shown or not db.ui.minimapHidden or main._shown or travelWin._shown then error("minimap: Shift+left click should only hide the icon") end
+	if #said ~= 1 or not said[1]:find("/pf minimap", 1, true) then error("minimap: the chat should say how to bring the icon back") end
 	SlashCmdList.PORTALFOREVER("minimap")
 	print("  /pf minimap: icon shown=" .. tostring(mb._shown))
 	if not mb._shown or db.ui.minimapHidden then error("minimap: /pf minimap should bring the icon back") end
+	-- dragging moves it and its place is kept, round a square minimap too; hidden in the middle of a drag it stops following
+	local cursor, atan2, angle = GetCursorPosition, math.atan2, db.ui.minimapAngle
+	local cx, cy = 0, 0
+	Minimap.GetCenter = function() return 500, 500 end
+	Minimap.GetEffectiveScale = function() return 1 end
+	Minimap.GetWidth, Minimap.GetHeight = function() return 140 end, function() return 140 end
+	GetCursorPosition = function() return cx, cy end
+	math.atan2 = math.atan2 or math.atan -- the game's Lua 5.1 has it
+	local function drag(x, y)
+		cx, cy = x, y
+		mb._OnDragStart(mb); mb._OnUpdate(mb); mb._OnDragStop(mb)
+		if mb._OnUpdate then error("minimap: OnUpdate should stop with the drag") end
+		return mb._pt[4], mb._pt[5]
+	end
+	local x, y = drag(500, 900)
+	print(("  dragged to the top: angle=%.0f x=%.0f y=%.0f"):format(db.ui.minimapAngle, x, y))
+	if math.abs(db.ui.minimapAngle - 90) > 0.01 or math.abs(x) > 0.01 or math.abs(y - 76) > 0.01 then error("minimap: a drag should move the icon") end
+	x, y = drag(900, 900)
+	if math.abs(x - 76 * math.cos(math.rad(45))) > 0.01 or math.abs(x - y) > 0.01 then error("minimap: round, the icon should be on the circle") end
+	GetMinimapShape = function() return "SQUARE" end
+	x, y = drag(900, 900)
+	print(("  square minimap, the corner: x=%.0f y=%.0f"):format(x, y))
+	if x < 60 or x > 76 or math.abs(x - y) > 0.01 then error("minimap: square, the icon should be in the corner") end
+	GetMinimapShape = nil
+	mb._OnDragStart(mb)
+	if not mb._OnUpdate then error("minimap: the icon should follow the cursor") end
+	mb._OnHide(mb)
+	if mb._OnUpdate then error("minimap: hidden in the middle of a drag, OnUpdate should stop") end
+	GetCursorPosition, math.atan2, db.ui.minimapAngle = cursor, atan2, angle
+	Minimap.GetCenter, Minimap.GetEffectiveScale, Minimap.GetWidth, Minimap.GetHeight = nil, nil, nil, nil
 end
 -- moving the bar: the game blocks StopMovingOrSizing on it in combat, so a drag that ends in combat waits for the end
 -- of combat, and a drag that never started (begun in combat) stops nothing
@@ -4385,4 +4441,275 @@ do
 	GetBuildInfo = build
 	print("  classic era: travel=" .. tostring(era.Travel.available()) .. " button=" .. tostring(era.UI.travelButton))
 	if era.Travel.available() or era.UI.travelButton or era.UI.travelToggle or era.Travel.step() then error("travel: nothing of it on Classic Era") end
+	-- and its minimap icon: Shift+left click hides it, Ctrl+left click is a plain click, the tooltip names no travel
+	local savedDb, savedFrame, savedTick, savedBuild = PortalForeverDB, handlers.frame, handlers.tick, GetBuildInfo
+	GetBuildInfo = function() return "1.15.9", "71313", "Dec 14 2026", 11509 end
+	PortalForeverDB, handlers.frame = { lang = "en", enabled = true }, nil
+	era = {}
+	for _, f in ipairs(names) do assert(loadfile(dir .. "/" .. f .. ".lua"))("PortalForever", era) end
+	handlers.frame._OnEvent(nil, "PLAYER_LOGIN")
+	local db, mb, main = era.Core.db(), PortalForeverMinimapButton, PortalForeverMain
+	main:Hide()
+	local tip, gameTip = {}, GameTooltip
+	GameTooltip = setmetatable({ AddLine = function(_, s) tip[#tip + 1] = s end }, { __index = function() return function() end end })
+	mb._OnEnter(mb)
+	GameTooltip = gameTip
+	tip = table.concat(tip, "\n")
+	if not tip:find("Shift + left click: hide the icon", 1, true) or tip:find("Ctrl", 1, true) then error("classic era: the minimap tooltip: " .. tip) end
+	ctrlDown = true
+	mb._OnClick(mb, "LeftButton")
+	ctrlDown = false
+	if not main._shown or not mb._shown then error("classic era: Ctrl+left click on the minimap icon should be a plain click") end
+	main:Hide()
+	shiftDown = true
+	mb._OnClick(mb, "LeftButton")
+	shiftDown = false
+	print("  classic era: shift+click on the minimap icon: shown=" .. tostring(mb._shown) .. " window=" .. tostring(main._shown))
+	if mb._shown or main._shown or not db.ui.minimapHidden then error("classic era: Shift+left click should only hide the icon") end
+	PortalForeverDB, handlers.frame, handlers.tick, GetBuildInfo = savedDb, savedFrame, savedTick, savedBuild
+end
+
+-- The review of 0.5.13 (2026-12-18): each of these failed before its fix. A copy of its own, with settings of its own.
+do
+	local saved = { frame = handlers.frame, tick = handlers.tick, build = GetBuildInfo, db = PortalForeverDB, map = C_Map, group = IsInGroup, exists = UnitExists,
+		name = UnitName, combat = InCombatLockdown, zone = GetRealZoneText, container = C_Container, info = GetItemInfo, settings = Settings, hidePanel = HideUIPanel,
+		secret = issecretvalue, icon = GetRaidTargetIndex, frames = CHAT_FRAMES, close = FCF_Close, create = CreateFrame, time = time, friends = C_FriendList,
+		player = GetPlayerInfoByGUID, decline = DeclineGroup, members = GetNumGroupMembers }
+	local function check(ok, what) if not ok then error("review: " .. what) end end
+	local grouped, city, combat = false, "Undercity", false
+	C_Map, C_FriendList, issecretvalue, time = nil, nil, nil, function() return 9000000 end
+	IsInGroup = function() return grouped end
+	GetNumGroupMembers = function() return grouped and 2 or 0 end
+	UnitExists = function(u) return grouped and u == "party1" end
+	UnitName = function(u) if u == "player" then return "Mage" end if u == "party1" and grouped then return "Biri" end end
+	GetRealZoneText = function() return city end
+	InCombatLockdown = function() return combat end
+
+	-- a login with these settings; buttons: what the Options page has, by their text
+	local event, tick, buttons
+	local function login(build, settings)
+		GetBuildInfo = function() return "x", "1", "Dec 18 2026", build end
+		settings.lang, settings.chatTab, settings.autoInvite, settings.enabled = "en", false, false, true
+		PortalForeverDB, timers, buttons, handlers.frame = settings, {}, {}, nil
+		Settings = { RegisterCanvasLayoutCategory = function() return {} end, RegisterAddOnCategory = function() end }
+		C_Container = setmetatable({ GetContainerItemID = function(bag, slot)
+			if bagItems then return bagItems[slot] end
+			return saved.container.GetContainerItemID(bag, slot)
+		end }, { __index = saved.container })
+		CreateFrame = function(...)
+			local f = saved.create(...)
+			f.SetText = function(self, s) self._text = s; if s then buttons[s] = buttons[s] or {}; table.insert(buttons[s], self) end end
+			return f
+		end
+		local new = {}
+		for _, f in ipairs({ "Data", "Parser", "Core", "Who", "Ask", "Words", "Travel", "UI", "WordsUI", "TravelUI" }) do assert(loadfile(dir .. "/" .. f .. ".lua"))("PortalForever", new) end
+		local frame = handlers.frame
+		event = function(...) frame._OnEvent(nil, ...) end
+		event("PLAYER_LOGIN")
+		CreateFrame = saved.create
+		tick = handlers.tick
+		return new, new.Core, new.Core.db()
+	end
+	local ns, Core, db = login(16001, {})
+	local P, UI = ns.Parser, ns.UI
+
+	-- 1. in combat nothing opens the window (it holds secure buttons), and it is said
+	do
+		local main, shows, said, hidden, add = _G.PortalForeverMain, 0, 0, 0, DEFAULT_CHAT_FRAME.AddMessage
+		main:Hide()
+		main.Show = function(self) shows = shows + 1; self._shown = true end
+		DEFAULT_CHAT_FRAME.AddMessage = function(_, m) if m:find("in combat", 1, true) then said = said + 1 end end
+		SettingsPanel, HideUIPanel = { IsShown = function() return true end }, function() hidden = hidden + 1 end
+		local function all()
+			UI.showSettings()
+			UI.showBlacklist()
+			_G.PortalForeverMinimapButton._OnClick(_G.PortalForeverMinimapButton, "RightButton")
+			SlashCmdList.PORTALFOREVER("config")
+			for _, text in ipairs({ "Settings", "Sales", "Portals", "Advert", "Messages" }) do
+				local b
+				for _, f in ipairs(buttons[text] or {}) do if rawget(f, "_parent") and f._parent.name == "Portal Forever" then b = f end end
+				check(b and b._OnClick, "the Options page has a button " .. text)
+				b._OnClick(b)
+			end
+		end
+		combat = true; all(); combat = false
+		DEFAULT_CHAT_FRAME.AddMessage = add
+		print("  review 1: opened in combat " .. shows .. " times, said " .. said .. " times")
+		check(shows == 0 and hidden == 0 and said == 9, "nothing opens in combat")
+		all()
+		check(shows == 9 and hidden == 5, "out of combat all of them open it: " .. shows .. " " .. hidden)
+		SettingsPanel, main.Show = nil, nil
+		main:Hide()
+	end
+
+	-- 3. who asks again counts from then, not from the first time
+	do
+		Core.handleRequest("Sabirli", P.parse("port to tb pls", true, Core.knownDests()), "Trade", true)
+		check(Core.rowOf("Sabirli") and Core.rowOf("Sabirli").state == "new", "a request that waits for a click")
+		clock = clock + 590; tick()
+		Core.handleRequest("Sabirli", P.parse("port to tb pls", true, Core.knownDests()), "Trade", true)
+		clock = clock + 15; tick()
+		local kept = Core.rowOf("Sabirli") ~= nil
+		clock = clock + 580; tick()
+		local still = Core.rowOf("Sabirli") ~= nil
+		clock = clock + 10; tick()
+		print("  review 3: asked again after 590 s: kept " .. tostring(kept) .. ", at 595 s " .. tostring(still) .. ", at 605 s " .. tostring(Core.rowOf("Sabirli") ~= nil))
+		check(kept and still and not Core.rowOf("Sabirli"), "a request stays ten minutes after the last time they asked")
+		Core.clear()
+	end
+
+	-- 2. our raid icon: an answer the game keeps from addons is never compared, only its type is asked (allowed)
+	do
+		local realType, answer = type, nil
+		local noIcon, star = {}, {} -- secret values: what type() says of them is all an addon may know
+		type = function(v) if v == noIcon then return "nil" elseif v == star then return "number" end return realType(v) end
+		grouped, GetRaidTargetIndex = true, function() return answer end
+		local plain = Core.needsMark()
+		answer = noIcon; local secretNone = Core.needsMark()
+		answer = star; local secretStar = Core.needsMark()
+		answer = 1; local one = Core.needsMark()
+		GetRaidTargetIndex = function() error("not now") end
+		local refused = Core.needsMark()
+		type = realType
+		print(("  review 2: the mark is offered: no icon %s, secret no icon %s, secret star %s, star %s, an error %s")
+			:format(tostring(plain), tostring(secretNone), tostring(secretStar), tostring(one), tostring(refused)))
+		check(plain == true and secretNone == true, "no icon yet: offered, secret or not")
+		check(secretStar == false and one == false and refused == false, "an icon is left alone, secret or not")
+		grouped = false
+		Core.clear()
+	end
+	-- 4. a Battle.net friend's whisper tab stays open, a quiet player's is closed
+	do
+		local closed = {}
+		local function tab(name, kind)
+			local f = saved.create("Frame")
+			f.isTemporary, f.chatType, f.chatTarget, f._shown, f.IsMouseOver = true, kind, name, true, function() return false end
+			_G[name] = f
+		end
+		tab("ReviewTab1", "WHISPER"); tab("ReviewTab2", "BN_WHISPER")
+		CHAT_FRAMES, FCF_Close = { "ReviewTab1", "ReviewTab2" }, function(f) closed[#closed + 1] = f.chatType; f._shown = false end
+		tick(); clock = clock + 60; tick(); clock = clock + 60; tick()
+		print("  review 4: tabs closed: " .. table.concat(closed, ", "))
+		check(#closed == 1 and closed[1] == "WHISPER", "only a player's quiet tab is closed")
+		CHAT_FRAMES, FCF_Close, ReviewTab1, ReviewTab2 = saved.frames, saved.close, nil, nil
+	end
+
+	-- 7. a public line without a word of ours is not searched for places, and only one that names our city is read twice
+	do
+		local places, parses, whereabouts, parse = 0, 0, P.whereabouts, P.parse
+		P.whereabouts = function(...) places = places + 1; return whereabouts(...) end
+		P.parse = function(...) parses = parses + 1; return parse(...) end
+		local function say(text)
+			places, parses = 0, 0
+			event("CHAT_MSG_CHANNEL", text, "Biri", "", "2. Trade - City", "", "", 2, 2, "Trade - City")
+			return places, parses
+		end
+		local a, b = say("guild recruiting casual players for raids, whisper me for info")
+		local c, d = say("anyone seen my cat in orgrimmar?")
+		local _, e = say("wtb portal to dalaran northrend")
+		local _, f = say("wtb portal to undercity")
+		P.whereabouts, P.parse = whereabouts, parse
+		print(("  review 7: places read %d and %d times, lines parsed %d, %d, %d and %d times"):format(a, c, b, d, e, f))
+		check(a == 0 and b == 1 and c == 0 and d == 1, "a line that is no request is read once, its places not at all")
+		check(e == 1 and f == 2, "only a line that names our city is read twice")
+		check(table.concat(db.log, "\n"):find("Wants a portal to the city you are in, not taken: Biri", 1, true), "and it is in the log")
+		check(#Core.queue == 0, "none of them is a customer")
+		local r = P.parse("WTB UC > OG", false, { OG = true }, "UC")
+		check(r and r.dest == "OG" and r.here, "a way with no word of ours is still read")
+	end
+
+	-- 8. once a second: the bags are not counted again, and at rest nothing is done at all
+	do
+		local counts, actions, countItems, nextAction = 0, 0, Core.countItems, Core.nextAction
+		Core.countItems = function(...) counts = counts + 1; return countItems(...) end
+		Core.nextAction = function(...) actions = actions + 1; return nextAction(...) end
+		local function ticks() counts, actions = 0, 0; UI.tick(); UI.tick(); UI.tick(); return counts, actions end
+		UI.refresh()
+		local a, b = ticks()
+		event("ITEM_LOCK_CHANGED", 0, 1)
+		local c = ticks()
+		check(b == 3 and c > 0 and a < c, ("with the service on the bags are read after a change only: %d %d %d"):format(a, b, c))
+		clock = clock + 11
+		check(ticks() > 0, "and once more after ten seconds, whatever the game has told us")
+		db.enabled, db.ui.barHidden = false, true
+		UI.refresh()
+		local _, rest = ticks()
+		city = "Orgrimmar"
+		local _, moved = ticks()
+		city = "Undercity"; UI.refresh()
+		_G.PortalForeverMain:Show()
+		local _, open = ticks()
+		_G.PortalForeverMain:Hide()
+		combat = true; UI.refresh(); combat = false -- the keys could not be set
+		local _, fight = ticks()
+		print(("  review 8: refreshes in three seconds: at rest %d, in another city %d, window open %d, after a fight %d"):format(rest, moved, open, fight))
+		check(rest == 0 and moved == 1 and open == 3 and fight == 1, "service off and bar hidden: only where something changed")
+		local step = ns.Travel.step
+		UI.refresh()
+		ns.Travel.step = function() return { kind = "summon", travel = true, icon = "x", text = "go" } end
+		local _, journey = ticks()
+		ns.Travel.step = step
+		local _, over = ticks()
+		UI.travelToggle(true)
+		local _, book = ticks()
+		UI.travelToggle()
+		UI.refresh()
+		check(journey == 3 and over == 1 and book == 3 and select(2, ticks()) == 0, ("a journey goes on with the service off: %d %d %d"):format(journey, over, book))
+		db.enabled, db.ui.barHidden = true, nil
+		UI.refresh()
+		Core.countItems, Core.nextAction = countItems, nextAction
+	end
+
+	-- 9. an item that is not in the bags is looked for once, until they change
+	do
+		local asked, names = 0, { [1] = "Runecloth", [2] = "Linen Cloth", [3] = false }
+		C_Item = nil
+		GetItemInfo = function(id) asked = asked + 1; return names[id] or nil end
+		bagItems = { 1, 2, 3 }
+		local function look() asked = 0; return Core.unlockCount(), asked end
+		event("BAG_UPDATE_DELAYED")
+		local _, one = look()
+		local _, two = look()
+		names[3] = "Copper Bar" -- its name came from the server
+		look()
+		local _, three = look()
+		names[3] = ns.UNLOCK_NAME
+		local still = look()
+		event("BAG_UPDATE_DELAYED")
+		local found = look()
+		print(("  review 9: names asked: %d, %d (one still unknown), then %d; found after a bag change: %d"):format(one, two, three, found))
+		check(one == 3 and two == 3 and three == 0 and still == 0 and found > 0, "a miss is kept until the bags change")
+		bagItems, GetItemInfo = nil, saved.info
+	end
+
+	-- 6. another mage's invite is declined on every client, and the journey's part stays with WoW Forever
+	-- 10. who said no is kept where journeys are, and only there
+	do
+		local declined, class = 0, "MAGE"
+		GetPlayerInfoByGUID = function() return class, class end
+		DeclineGroup = function() declined = declined + 1 end
+		local function invited(build)
+			local new, core, d = login(build, { refused = { eski = 8000000 } })
+			local hosts, onInvite = 0, new.Travel.onInvite
+			new.Travel.onInvite = function(...) hosts = hosts + 1; return onInvite(...) end
+			declined, class = 0, "MAGE"
+			event("PARTY_INVITE_REQUEST", "Rakip", false, false, false, true, true, "Player-1-0001")
+			class = "ROGUE"
+			event("PARTY_INVITE_REQUEST", "Dost", false, false, false, true, true, "Player-1-0002")
+			core.hold("yeni", "refused")
+			local names = {}
+			for k in pairs(d.refused or {}) do names[#names + 1] = k end
+			table.sort(names)
+			return declined, hosts, table.concat(names, ",")
+		end
+		local a, b, c = invited(16001)
+		local e, f, g = invited(11509)
+		print(("  review 6, 10: WoW Forever declined=%d journey=%d refused=%s, Classic Era declined=%d journey=%d refused=%s"):format(a, b, c, e, f, g))
+		check(a == 1 and b == 1 and e == 1 and f == 0, "a mage's invite is declined once")
+		check(c == "eski,yeni" and g == "", "who said no")
+	end
+	handlers.frame, handlers.tick, GetBuildInfo, PortalForeverDB, C_Map, IsInGroup = saved.frame, saved.tick, saved.build, saved.db, saved.map, saved.group
+	UnitExists, UnitName, InCombatLockdown, GetRealZoneText, Settings = saved.exists, saved.name, saved.combat, saved.zone, saved.settings
+	HideUIPanel, issecretvalue, GetRaidTargetIndex, time, C_FriendList = saved.hidePanel, saved.secret, saved.icon, saved.time, saved.friends
+	GetPlayerInfoByGUID, DeclineGroup, GetNumGroupMembers, C_Container = saved.player, saved.decline, saved.members, saved.container
 end

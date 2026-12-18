@@ -177,7 +177,7 @@ you that player:
 ![Pick a zone, ask in your own words](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/18_travel_steps.jpg)
 
 Strangers are not pestered: at most 10 players are asked in an hour, the same one not again for an hour, and who says no is
-never asked again. Open it with the scroll on the bar, Shift + left click on the minimap icon, or `/pf go feralas`. It works
+never asked again. Open it with the scroll on the bar, Ctrl + left click on the minimap icon, or `/pf go feralas`. It works
 with the service off too.
 
 ## One download, three games
@@ -407,7 +407,7 @@ dakikayı **Reklam** sekmesinden değiştirebilirsiniz.
    grubundan çıkar.
 
 Yabancılar rahatsız edilmez: bir saatte en çok 10 oyuncuya sorulur, aynı oyuncuya bir saat boyunca yeniden sorulmaz, hayır
-diyene bir daha hiç sorulmaz. Pencereyi çubuktaki scroll simgesi, minimap simgesine Shift + sol tık ya da `/pf go feralas`
+diyene bir daha hiç sorulmaz. Pencereyi çubuktaki scroll simgesi, minimap simgesine Ctrl + sol tık ya da `/pf go feralas`
 açar. Servis kapalıyken de çalışır.
 
 ### Tek indirme, üç oyun

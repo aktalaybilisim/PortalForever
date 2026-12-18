@@ -802,6 +802,7 @@ function P.route(message, known)
 		table.sort(routeNames, function(a, b) if #a.w ~= #b.w then return #a.w > #b.w end return a.at < b.at end)
 	end
 	local t = tostring(message or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):lower()
+	if not (t:find("[>%-2]") or t:find("to", 1, true)) then return nil end -- no sign of a way, as in most lines
 	t = t:gsub("[%-=]*>+", " > "):gsub("%-", " - "):gsub("[/&+]", " / "):gsub("[^a-z0-9>/%-]", " "):gsub("^ +", ""):gsub(" +$", "")
 	t = " " .. t:gsub(" +", "  ") .. " " -- two spaces between the words, so that two names side by side are both found
 	local found = {}
@@ -854,6 +855,20 @@ function P.asksPortal(message)
 	return hasAny(t, ASK_WORDS), hasAny(t, PORT_WORDS)
 end
 
+-- Does the line name this city at all?
+function P.names(message, code)
+	local t, d = P.normalize(message), ns.DEST[code]
+	return d ~= nil and (hasAny(t, d.aliases) or hasAny(t, d.guarded or {}))
+end
+
+-- A way from one city to another, where nothing else says it is a portal: the request, or nil.
+local function routeRequest(message, known, here)
+	local from, to, bare = P.route(message, known)
+	if not from or to == here or known and not known[to] then return nil end
+	return { dest = to, portal = true, water = false, food = false, invite = false, wants = false, doubt = false,
+		here = here and from == here or nil, unsure = bare or nil }
+end
+
 -- Reads one chat line. direct = a whisper to us, or a line in our group's chat (looser rules).
 -- known = set of destination codes we can open (nil = all); here = the city we stand in (nil = none).
 -- Returns nil, or { dest = code or nil, portal = bool, water = bool, food = bool, stacks = n or nil, level = n or nil,
@@ -868,15 +883,20 @@ local function parseLine(message, direct, known, here)
 	if hasAny(t, PORT_WORDS) or hasAny(t, WATER_WORDS) or hasAny(t, FOOD_WORDS) then t = withoutThanks(t) end
 	local boxWord = hasAny(t, LOCKBOX_WORDS) or hasAny(t, OPEN_BOX)
 	if not direct and (hasAny(t, REJECT_WORDS) or (hasWord(t, "lock") and not boxWord)) then return nil end
+	local portalWord, mage = hasAny(t, PORT_WORDS), hasAny(t, MAGE_WORDS)
+	local water, food = hasAny(t, WATER_WORDS), hasAny(t, FOOD_WORDS)
+	local stuckPhrase, stuckWord = hasAny(t, STUCK_PHRASES), hasAny(t, STUCK_WORDS)
+	-- no word of ours, as in most of a city's chat: only "UC > OG" may still be a request. Where the player is and where
+	-- they want to go takes the longest to read, so it is not read for these lines
+	if not direct and not (boxWord or portalWord or mage or water or food or stuckPhrase or stuckWord) then return routeRequest(message, known, here) end
 
 	local from, isHere, _ = nil, nil, nil
 	if here then from, _, isHere = P.whereabouts(message, here) end
 	local dest, other = P.findDest(t, direct, known, here, from)
-	local portalWord = hasAny(t, PORT_WORDS)
 	local req = {
 		dest = dest,
-		water = hasAny(t, WATER_WORDS),
-		food = hasAny(t, FOOD_WORDS),
+		water = water,
+		food = food,
 		stacks = P.stacks(t),
 		level = P.level(t),
 		invite = hasAny(t, INVITE_WORDS) and not P.refuses(message),
@@ -890,8 +910,6 @@ local function parseLine(message, direct, known, here)
 	local blocked = not dest and other ~= nil
 	if blocked then req.unknownDest = other end
 
-	local stuckPhrase = hasAny(t, STUCK_PHRASES)
-	local stuckWord = hasAny(t, STUCK_WORDS)
 	local comeWord = hasAny(t, COME_PHRASES)
 
 	req.stuck = stuckPhrase or stuckWord or (comeWord and not hasWord(t, "come here")) or nil
@@ -909,7 +927,6 @@ local function parseLine(message, direct, known, here)
 		return nil
 	end
 
-	local mage = hasAny(t, MAGE_WORDS)
 	-- "LF lockpick", "anyone open my lockbox?": a lockbox request (a portal or supplies in the same line still count)
 	if boxWord and (hasAny(t, ASK_WORDS) or message:find("?", 1, true) ~= nil) then req.lockbox = true end
 	if not blocked and (stuckPhrase or (stuckWord and (dest ~= nil or portalWord or mage)) or (comeWord and (mage or portalWord))) then
@@ -923,10 +940,7 @@ local function parseLine(message, direct, known, here)
 	local short = portalWord and dest ~= nil and select(2, t:gsub("%S+", "")) <= 4 and P.citiesNamed(t) == 1
 	local supplyOnly = (req.water or req.food) and P.onlySupply(t)
 	local asks = short or supplyOnly or hasAny(t, ASK_WORDS) or message:find("?", 1, true) ~= nil
-	-- a way from one city to another, where nothing else says it is a portal
-	local routeFrom, routeTo, bare = P.route(message, known)
-	local route = routeFrom and routeTo ~= here and (not known or known[routeTo]) and { dest = routeTo, portal = true, water = false, food = false,
-		invite = false, wants = false, doubt = false, here = here and routeFrom == here or nil, unsure = bare or nil } or nil
+	local route = routeRequest(message, known, here)
 	if not asks then return route end
 	if onlyOrigin then req.dest = nil end
 	if req.lockbox and not portalWord and not req.water and not req.food then

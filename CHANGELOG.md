@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.5.14
+
+- **Shift + left click hides the minimap icon,** as in the other Forever addons; it was Ctrl + left click. The chat says how
+  to bring it back: `/pf minimap` or **Minimap icon** on the Settings tab. An icon you have hidden stays hidden (both
+  builds).
+- **Ctrl + left click on the minimap icon opens the Travel window** (WoW Forever); it was Shift + left click.
+- The minimap icon follows the edge of a square minimap, and no longer follows the cursor after it was hidden in the middle
+  of a drag (both builds).
+- **No blocked action in combat:** a right click on the minimap icon, `/pf config`, `/pf black` and the buttons under
+  Options > AddOns tried to open the window in a fight, which the game blocks. Now the chat says to try after the fight, as
+  `/pf` did already (both builds).
+- **The Portal window comes to the front with the bar:** with the bags open, a click on the bar brought only the bar in
+  front and left the window on it behind them. A click on either brings both now, a click elsewhere puts both back under
+  your other windows (both builds).
+- **A customer who asks again stays on the list:** a request that waited for your click was dropped ten minutes after the
+  first time they asked, even when they had just asked again. The ten minutes count from the last time now (both builds).
+- **Battle.net whisper tabs stay open:** "Close quiet whisper tabs" took a friend's tab for a quiet one and closed it after
+  45 seconds, in the middle of a conversation. Only players' tabs are closed (both builds).
+- **"Stay out of other mages' groups" declines the invite on Classic Era too;** there it only left the group afterwards.
+- Your raid icon is not compared while the game keeps it from addons: that could raise an error every second (WoW Forever).
+- Less work in the background: a public line without a word about portals, water or food is put aside at once; the bags are
+  not counted again every second; an item you do not have is looked for once, until your bags change; with the service off
+  and the bar hidden nothing is refreshed (both builds).
+- Classic Era no longer saves who wrote "stop" for good: that list is for journeys, which only WoW Forever has. The 30
+  minutes without an invite stay.
+
 ## 0.5.13
 
 - **New: travel to a far zone (WoW Forever).** Pick a zone and the addon searches the players in it, those in an inn town

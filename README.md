@@ -19,7 +19,7 @@ the invite rules, every click and every command on one page.
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
 | **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>.zip`, see [Retail](#retail-midnight) |
 
-Version 0.5.13. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.14. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -364,7 +364,7 @@ default.
 
 ### Travel to a far zone (WoW Forever)
 The same scroll takes you anywhere a resting player lets you into their group. Open the Travel window with the scroll
-icon on the bar (next to the Portal chat button), **Travel to a zone...** on the Portals tab, Shift + left click on the minimap icon, or `/pf go`.
+icon on the bar (next to the Portal chat button), **Travel to a zone...** on the Portals tab, Ctrl + left click on the minimap icon, or `/pf go`.
 
 1. Click a zone (or type `/pf go feralas`). The addon searches the players in it. Those in a town with an inn come
    first, in green: only a resting player can be reached.
@@ -446,8 +446,8 @@ Messages) and a button that turns the service on or off.
 
 **Minimap icon.** The Portal Forever icon sits on the edge of the minimap:
 - left click opens or closes this window, right click opens the Settings tab;
-- **Ctrl + left click** hides the icon; **Minimap icon** on the Settings tab or `/pf minimap` brings it back;
-- **Shift + left click** opens the Travel window (WoW Forever);
+- **Shift + left click** hides the icon; **Minimap icon** on the Settings tab or `/pf minimap` brings it back;
+- **Ctrl + left click** opens the Travel window (WoW Forever);
 - drag it to move it round the minimap.
 
 <p align="center"><img src="media/shot_minimap.png" alt="Portal Forever in the addon menu next to the minimap"></p>
@@ -523,7 +523,7 @@ There are two adverts:
 | `/pf chat` | Switch the Portal chat on or off |
 | `/pf confirm` | Switch the second-click check on your own portal on or off |
 | `/pf bar lock` / `small` / `medium` / `large` / `left` / `center` / `right` / `reset` | Lock or unlock the bar, size it, line up its buttons, move it back to the screen center |
-| `/pf minimap` | Hide or show the minimap icon (Ctrl + left click on the icon hides it too) |
+| `/pf minimap` | Hide or show the minimap icon (Shift + left click on the icon hides it too) |
 | `/pf stats` | Earnings and portal count; `/pf stats reset` clears them |
 | `/pf config` | Open the Settings tab |
 | `/pf ignore <name>` / `/pf unignore <name>` | Ignore a player, or stop ignoring them |
@@ -570,7 +570,7 @@ All settings are saved per account in `PortalForeverDB`. The main defaults:
 | Portal chat (customer chat out of General, while the service is on) | on | Settings |
 | Portal chat as a tab in the game's chat instead of a window of its own | off | Settings |
 | Also keep customer chat in General | off | Settings |
-| Close quiet whisper tabs after | 45 s, while the service is on | Settings |
+| Close quiet whisper tabs after | 45 s, while the service is on (never a Battle.net friend's) | Settings |
 | Price `{price}` | "Free, tips welcome" | Advert |
 
 ## Message templates

@@ -4,7 +4,7 @@ local UI, Core, Travel = ns.UI, ns.Core, ns.Travel
 
 -- The Travel window (WoW Forever only), a mage's travel book: an arcane band with the next step over it all, the
 -- destinations on a parchment page on the left, and on the right the chosen zone (its own map as the header) with the
--- players found there. The whisper's text is in a drawer. Opened from the scroll on the bar, the Portals tab, Shift +
+-- players found there. The whisper's text is in a drawer. Opened from the scroll on the bar, the Portals tab, Ctrl +
 -- left click on the minimap icon or /pf go. Built at login from the pieces of UI.lua (UI.kit).
 -- It only shows what Travel.lua knows: who may be asked, when and why not is decided there.
 if not Travel.available() then return end
@@ -968,6 +968,9 @@ function travelRefresh()
 	win.writing.look(win.sheet:IsShown())
 end
 UI.travelRefresh = travelRefresh
+
+-- The window is open, or a fight closed it and it opens again after it.
+function UI.travelBusy() return (reopen or win and win.frame:IsShown()) and true or false end
 
 -- Holds a secure button: the game blocks showing or hiding it in combat.
 function UI.travelToggle(show)

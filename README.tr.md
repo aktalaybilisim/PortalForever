@@ -20,7 +20,7 @@ davet kuralları, bütün tıklamalar ve komutlar tek sayfada.
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
 | **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.13. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.14. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -363,7 +363,7 @@ söylemez; scroll başarısız olursa sebebi genellikle budur. Gösterilen fiyat
 
 ### Uzak bölgeye gitme (WoW Forever)
 Aynı scroll sizi, dinlenen bir oyuncunun grubuna girebildiğiniz her yere götürür. Pencere şuralardan açılır: çubuktaki
-scroll simgesi (Portal sohbeti düğmesinin yanında), Portallar sekmesindeki **Uzak bölgeye git...**, minimap simgesine Shift + sol tık ya da `/pf go`.
+scroll simgesi (Portal sohbeti düğmesinin yanında), Portallar sekmesindeki **Uzak bölgeye git...**, minimap simgesine Ctrl + sol tık ya da `/pf go`.
 
 1. Bir bölgeye tıklayın (ya da `/pf go feralas` yazın). Addon o bölgedeki oyuncuları arar. Hanı olan bir yerdekiler
    yeşil renkle en üstte çıkar: sadece dinlenen oyuncunun yanına gidilebilir.
@@ -440,8 +440,8 @@ servisi açıp kapatan bir buton var.
 
 **Minimap simgesi.** Portal Forever simgesi haritanın kenarında durur:
 - sol tık bu pencereyi açar ya da kapatır, sağ tık Ayarlar sekmesini açar;
-- **Shift + sol tık** uzak bölge penceresini açar (WoW Forever);
-- **Ctrl + sol tık** simgeyi gizler; Ayarlar sekmesindeki **Minimap simgesi** ya da `/pf minimap` geri getirir;
+- **Ctrl + sol tık** uzak bölge penceresini açar (WoW Forever);
+- **Shift + sol tık** simgeyi gizler; Ayarlar sekmesindeki **Minimap simgesi** ya da `/pf minimap` geri getirir;
 - sürükleyerek haritanın çevresinde taşınır.
 
 <p align="center"><img src="media/shot_minimap.png" alt="Harita yanındaki addon menüsünde Portal Forever"></p>
@@ -517,7 +517,7 @@ asla kendi kendine gitmez. Bunun yerine addon şunları yapar:
 | `/pf chat` | Portal sohbetini açar ya da kapatır |
 | `/pf confirm` | Kendi portalınızda ikinci tık onayını açar ya da kapatır |
 | `/pf bar lock` / `small` / `medium` / `large` / `left` / `center` / `right` / `reset` | Çubuğu kilitler ya da kilidi açar, boyutlandırır, düğmelerini hizalar, ekranın ortasına geri alır |
-| `/pf minimap` | Minimap simgesini gizler ya da gösterir (simgeye Ctrl + sol tık da gizler) |
+| `/pf minimap` | Minimap simgesini gizler ya da gösterir (simgeye Shift + sol tık da gizler) |
 | `/pf stats` | Kazanç ve portal sayısı; `/pf stats reset` sıfırlar |
 | `/pf config` | Ayarlar sekmesini açar |
 | `/pf ignore <isim>` / `/pf unignore <isim>` | Bir oyuncuyu yok sayar ya da yok saymayı bırakır |
@@ -564,7 +564,7 @@ Bütün ayarlar hesap bazında `PortalForeverDB` içinde saklanır. Başlıca va
 | Portal sohbeti (müşteri sohbeti General'den ayrı, servis açıkken) | açık | Ayarlar |
 | Portal sohbeti ayrı pencere yerine oyunun sohbetinde sekme olsun | kapalı | Ayarlar |
 | Müşteri sohbeti General'de de kalsın | kapalı | Ayarlar |
-| Sessiz fısıltı sekmesini kapat | 45 sn, servis açıkken | Ayarlar |
+| Sessiz fısıltı sekmesini kapat | 45 sn, servis açıkken (Battle.net arkadaşının sekmesi kapanmaz) | Ayarlar |
 | Fiyat `{price}` | "Free, tips welcome" | Reklam |
 
 ## Mesaj şablonları
