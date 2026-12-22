@@ -169,7 +169,7 @@ the text, the price and the minutes on the **Advert** tab.
 New in 0.5.13. A Scroll of Liminal Passage takes you to a player in your group who rests in an inn. The Travel window finds
 you that player:
 
-1. **Pick a zone.** The players in it are listed, those in a town with an inn first.
+1. **Pick a zone.** The players in its inn towns are listed: the scroll reaches nobody else.
 2. **Ask** one of them for a short invite. One click sends one whisper, and you can change its text.
 3. **Accept** their invite.
 4. **Press your key** in an inn: it uses the scroll on them. The next presses accept the teleport and leave their group.
@@ -400,7 +400,7 @@ dakikayı **Reklam** sekmesinden değiştirebilirsiniz.
 0.5.13 ile yeni. Scroll of Liminal Passage sizi, grubunuzda olup handa dinlenen bir oyuncunun yanına götürür. O oyuncuyu
 "Uzak bölgeye git" penceresi bulur:
 
-1. **Bölge seçin.** Oradaki oyuncular listelenir, hanı olan yerdekiler en üsttedir.
+1. **Bölge seçin.** Oradaki han kasabalarındaki oyuncular listelenir: scroll başkasına ulaşmaz.
 2. Birinden **davet isteyin.** Bir tık bir fısıltı gönderir; metnini değiştirebilirsiniz.
 3. Gelen daveti **kabul edin.**
 4. Bir handa **tuşunuza basın:** scroll onun üzerinde kullanılır. Sonraki basışlar ışınlanmayı kabul eder ve
