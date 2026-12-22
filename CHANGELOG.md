@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.16
 
 - **A customer who joins from another city goes sooner when you want customers in your city:** with "Ask first in a
   whisper" or "Look them up with /who first", who stays in another city is removed with your next press after 30

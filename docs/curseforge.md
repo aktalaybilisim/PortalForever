@@ -100,7 +100,7 @@ leaving is new.
 1. Opens the portal for the players in your group who wait for that city
 2. Conjures the water and food that is still missing
 3. Opens the trade with the next customer, and the one for the tip
-4. Conjures a small stock for the next customers while nobody waits
+4. Casts Arcane Intellect on customers who use mana (not below 20% of your mana), and conjures a small stock for the next customers while nobody waits
 5. Takes served customers out of the group
 
 A customer who is still in another city does not cost you a rune: their portal waits until they are with you. Every city can
@@ -346,7 +346,7 @@ yalnız çıkış yenidir.
 1. Gruptakilerden o şehri bekleyenler için portalı açar
 2. Eksik kalan suyu ve yemeği yapar
 3. Sıradaki müşteriyle takası, ardından bahşiş takasını açar
-4. Kimse beklemiyorken sonrakiler için küçük bir stok yapar (sol tık: su, sağ tık: yemek)
+4. Mana kullanan müşteriye Arcane Intellect basar (manan %20'nin altındaysa basmaz), kimse beklemiyorken sonrakiler için küçük bir stok yapar (sol tık: su, sağ tık: yemek)
 5. İşi biten müşterileri gruptan çıkarır
 
 Başka şehirde olan müşteri size rune harcatmaz: portalı, yanınıza gelene kadar bekler. Her şehre ayrı bir tuş da verilebilir.

@@ -19,7 +19,7 @@ the invite rules, every click and every command on one page.
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
 | **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>.zip`, see [Retail](#retail-midnight) |
 
-Version 0.5.15. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.16. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
