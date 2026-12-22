@@ -30,6 +30,8 @@ local function method(k)
 		if k == "SetPoint" then return function(self, ...) self._pt = { ... } end end
 		if k == "SetSize" then return function(self, w, h) self._w, self._h = w, h end end
 		if k == "SetAtlas" then return function(self, v) self._atlas = v end end
+		if k == "SetTexture" then return function(self, v) self._texture = v end end
+		if k == "SetDesaturated" then return function(self, v) self._desat = v end end
 		if k == "Enable" then return function(self) self._off = nil end end
 		if k == "Disable" then return function(self) self._off = true end end
 		if k == "IsEnabled" then return function(self) return not self._off end end
@@ -300,6 +302,33 @@ end
 local bar = _G.PortalForeverBar
 ns.UI.setMini(true)
 print("  mini: full shown=" .. tostring(bar.full._shown) .. " icon shown=" .. tostring(bar.mini._shown) .. " saved=" .. tostring(db.ui.barMini))
+-- WoW Forever: Ctrl + left click on the small icon opens the Travel window and casts nothing
+if bar.mini:GetAttribute("ctrl-type1") ~= "" then error("bar: Ctrl + click on the small icon should cast nothing") end
+do
+	local ctrl = IsControlKeyDown
+	IsControlKeyDown = function() return true end
+	-- holding Ctrl shows the scroll on the icon, grey without one; letting go brings the action's icon back
+	local scrolls = Core.scrollCount
+	local normal = bar.mini.icon._texture
+	Core.scrollCount = function() return 0 end
+	handlers.frame._OnEvent(nil, "MODIFIER_STATE_CHANGED", "LCTRL", 1)
+	local held, heldGrey = bar.mini.icon._texture, bar.mini.icon._desat
+	Core.scrollCount = function() return 2 end
+	handlers.frame._OnEvent(nil, "MODIFIER_STATE_CHANGED", "LCTRL", 1)
+	local withScroll = bar.mini.icon._desat
+	Core.scrollCount = scrolls
+	print("  icon with Ctrl: " .. tostring(held) .. " grey without a scroll " .. tostring(heldGrey) .. ", with " .. tostring(withScroll))
+	if held ~= Core.scrollIcon() or not heldGrey or withScroll then error("bar: Ctrl should show the scroll, grey without one") end
+	local before = ns.UI.travelBusy()
+	bar.mini._PostClick(bar.mini, "LeftButton", false)
+	local opened = ns.UI.travelBusy()
+	ns.UI.travelToggle(false)
+	IsControlKeyDown = ctrl
+	handlers.frame._OnEvent(nil, "MODIFIER_STATE_CHANGED", "LCTRL", 0)
+	if bar.mini.icon._texture ~= normal then error("bar: letting go of Ctrl should bring the icon back") end
+	print("  icon Ctrl + click: travel window " .. tostring(before) .. " -> " .. tostring(opened) .. ", still small " .. tostring(bar.isMini))
+	if before or not opened or not bar.isMini then error("bar: Ctrl + click on the small icon should open the Travel window only") end
+end
 bar.mini._PostClick(bar.mini, "LeftButton", false)
 print("  icon click: full shown=" .. tostring(bar.full._shown) .. " icon shown=" .. tostring(bar.mini._shown) .. " saved=" .. tostring(db.ui.barMini))
 InCombatLockdown = function() return true end
@@ -1840,6 +1869,14 @@ do
 	drag(30, 200) -- off the bar again: its layer stays until the next click, it does not drop behind mid-drag
 	local dragged = win._strata
 	local freeBar, onFreeWin = click(bar), click(win)
+	-- a forbidden frame of the game (the SecureTransfer dialog) throws when addon code asks for its parent
+	local forbidden = setmetatable({}, { __index = function(_, k)
+		if k == "IsForbidden" then return function() return true end end
+		return function() error("Attempt to access forbidden object from code tainted by an AddOn") end
+	end })
+	local okForbidden, onForbidden = pcall(click, forbidden)
+	print("  click on a forbidden frame: " .. tostring(okForbidden) .. " " .. tostring(onForbidden))
+	if not okForbidden or onForbidden ~= "LOW/LOW" then error("layers: a click on a forbidden frame must not touch it") end
 	lines.GetParent, GetMouseFoci = nil, foci
 	print("  magnet layers: free " .. free .. " docked " .. docked .. " window " .. onWin .. " away " .. away .. " text " .. onLines
 		.. " bar " .. onBar .. " dragged off " .. dragged .. " then bar " .. freeBar .. " free window " .. onFreeWin)
@@ -2426,9 +2463,9 @@ do
 	settle()
 	if not listens or toUi ~= false then error("travel: the game's own list should work again") end
 	local rows = Travel.rows
-	print("  travel found: " .. rows[1].short .. " / " .. rows[2].short .. " / " .. rows[3].short .. " | in an inn town " .. Travel.inns)
-	if #rows ~= 3 or rows[1].short ~= "Yolcu Dost" or rows[3].short ~= "Uzak Biri" or Travel.inns ~= 2 then
-		error("travel: who stands in an inn town comes first; not us, nobody ignored")
+	print("  travel found: " .. rows[1].short .. " / " .. rows[2].short .. " | in an inn town " .. Travel.inns .. ", elsewhere " .. tostring(Travel.away))
+	if #rows ~= 2 or rows[1].short ~= "Yolcu Dost" or rows[2].short ~= "Diger Dost" or Travel.inns ~= 2 or Travel.away ~= 1 then
+		error("travel: only who stands in an inn town is listed; not us, nobody ignored")
 	end
 	-- somebody else's search is not ours
 	event("WHO_LIST_UPDATE")
@@ -2447,7 +2484,9 @@ do
 	if whispers() ~= 1 or not sent[#sent]:find("WHISPER Yolcu Dost: Hi Yolcu! Are you resting at Camp Mojache in Feralas?", 1, true) then
 		error("travel: one click, one whisper, with the place in it")
 	end
-	if not Travel.askText(rows[3]):find("an inn in Feralas", 1, true) then error("travel: outside a known inn town the whisper asks for an inn") end
+	if not Travel.askText({ name = "Uzak Biri", first = "Uzak", short = "Uzak Biri", zone = "Feralas", inn = false }):find("an inn in Feralas", 1, true) then
+		error("travel: outside a known inn town the whisper asks for an inn")
+	end
 	clock = clock + 10; wall = wall + 600
 	if Travel.ask(rows[1]) or Travel.rowState(rows[1]) ~= "asked" then error("travel: the same player should not be asked again soon") end
 
@@ -2571,6 +2610,40 @@ do
 	event("CHAT_MSG_SYSTEM", "No player named 'Diger Dost' is currently playing.")
 	if Travel.expects("Diger Dost") or not Travel.note:find("not online", 1, true) then error("travel: an offline player should be said") end
 	UI.travelRefresh()
+	-- the scroll did not reach two players in an inn town and never one: the town goes, and the zone with its last town
+	do
+		-- the trip to Yolcu Dost above reached Camp Mojache: a town reached once keeps its inn
+		local reached = db.travel.places["feralas/camp mojache"]
+		if not (reached and reached.ok) then error("travel: a town the scroll reached should be marked") end
+		db.travel.places = {}
+		wall = wall + 7200; clock = clock + 10
+		local fails, first = 0, nil
+		for _, r in ipairs(Travel.rows) do
+			if Travel.ask(r) then
+				Travel.pressed(true, r.key)
+				event("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", ns.SCROLL_SPELL)
+				Travel.onError("Invalid target")
+				fails = fails + 1
+				if fails == 1 then first = Travel.placeOff("Feralas", "Camp Mojache") end
+				clock = clock + 6
+			end
+		end
+		local listed = false
+		for _, z in ipairs(Travel.zones()) do if z.name == "Feralas" then listed = true end end
+		local off = Travel.placeOff("Feralas", "Camp Mojache")
+		print("  travel, no inn: " .. fails .. " failed, off after one " .. tostring(first) .. ", after two " .. tostring(off)
+			.. ", Feralas listed " .. tostring(listed) .. " | " .. tostring(Travel.note))
+		if fails ~= 2 or first or not off or listed or not Travel.note:find("Camp Mojache", 1, true) then
+			error("travel: a town the scroll did not reach twice should go")
+		end
+		-- a stuck customer's scroll teaches nothing about the towns of a journey
+		db.travel.places = {}
+		Travel.pressed(false)
+		event("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", ns.SCROLL_SPELL)
+		Travel.onError("Invalid target")
+		if next(db.travel.places) then error("travel: a customer's scroll should not mark a town") end
+		clock = clock + 10
+	end
 	-- the player's own search while ours is on its way: the answer is theirs
 	clock = clock + 20
 	Travel.search(Travel.findZone("tanaris"))
@@ -4348,23 +4421,23 @@ for _, withArt in ipairs({ true, false }) do
 	check(n == #Travel.zones(), "every zone has its place on a page: " .. n .. " of " .. #Travel.zones())
 
 	-- searching: the page turns to the zone, its map is the header
-	for i = 1, 14 do people[i] = { fullName = "Uzak" .. ("abcdefghijklmn"):sub(i, i), level = 40, classStr = "Hunter", filename = "HUNTER", raceStr = "Orc", area = "Gordunni Outpost" } end
-	people[15] = { fullName = "Yolcu Dost", level = 45, classStr = "Druid", filename = "DRUID", raceStr = "Tauren", area = "Camp Mojache" }
-	people[16] = { fullName = "Diger Dost", level = 46, classStr = "Priest", filename = "PRIEST", raceStr = "Troll", area = "Camp Mojache" }
+	people[1] = { fullName = "Yolcu Dost", level = 45, classStr = "Druid", filename = "DRUID", raceStr = "Tauren", area = "Camp Mojache" }
+	people[2] = { fullName = "Diger Dost", level = 46, classStr = "Priest", filename = "PRIEST", raceStr = "Troll", area = "Camp Mojache" }
+	for i = 1, 14 do people[i + 2] = { fullName = "Uzak" .. ("abcdefghijklmn"):sub(i, i), level = 40, classStr = "Hunter", filename = "HUNTER", raceStr = "Orc", area = "Camp Mojache" } end
+	people[17] = { fullName = "Disarida Biri", level = 40, classStr = "Hunter", filename = "HUNTER", raceStr = "Orc", area = "Gordunni Outpost" }
 	Travel.search(Travel.findZone("feralas")); see()
 	check(win.tabs[1].on and win.emptyTitle._text == "Searching Feralas..." and win.light._shown and win.again._off, "searching")
 	check(#win.map.tiles == (withArt and 12 or 0), "the zone's map: " .. #win.map.tiles)
 	event("WHO_LIST_UPDATE"); settle(); clock = clock + 10; see()
 	print("  travel window " .. what .. win.foundText._text .. " | " .. heads())
 	check(lit() == 2 and not win.empty._shown and win.title._text == "Feralas" and not win.again._off, "found")
-	check(heads() == "May be in the inn (2) / Elsewhere in the zone (14)" and win.bar._shown, "two groups and a scroll bar")
+	check(heads() == "May be in the inn (16)" and win.bar._shown and win.foundText._text:find("17 players, 16 in an inn town", 1, true), "one group and a scroll bar")
 	local mine = rowOf("Yolcu Dost")
 	check(mine.inn._shown and mine.go._shown and not mine.go._off and mine.go._text == "Ask" and mine.level._text == "45", "a player in the inn town")
 	check(not withArt or mine.icon._atlas == "groupfinder-icon-class-druid-c60", "the class icon")
-	check(not rowOf("Uzaka").inn._shown, "a player elsewhere")
-	-- scrolling ends with the last player, a new search starts at the top
+	-- scrolling ends with the last player, a new search starts at the top; who is not in an inn town is never listed
 	win._OnMouseWheel(win, -20); see()
-	check(rowOf("Uzakn") and not rowOf("Yolcu Dost"), "the end of the list")
+	check(rowOf("Uzakn") and not rowOf("Yolcu Dost") and not rowOf("Disarida Biri"), "the end of the list")
 	win._OnMouseWheel(win, 20)
 
 	-- asked: they wait, the others are held for the pause and the reason stands below; then everybody again

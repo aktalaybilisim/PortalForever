@@ -14,7 +14,7 @@ points are in the last section.
 | Where from | the mage's Comprehension books ("Study" bundles); it can be traded |
 | Target | a member of your own party; in a raid only your own group of 5 |
 | Distance | any, other continent too; no flight path needed |
-| Both sides | must be **resting**: an inn or a capital. Tents, campfires and the Cozy Sleeping Bag do not count (on the bag, aura 1331671, `IsResting()` still says true) |
+| Both sides | must be in an **inn with an innkeeper** (seen in the game, December 2026). Tents, campfires and the Cozy Sleeping Bag do not count (on the bag, aura 1331671, `IsResting()` still says true) |
 
 - **It is a summon, not a teleport.** When the cast ends the game asks the *mage* "accept the summon?"
   (`CONFIRM_SUMMON`, 2 minutes). `C_SummonInfo.ConfirmSummon()` may be called by an addon.
@@ -67,7 +67,7 @@ These are fixed in the code, not settings:
 
 1. **Zone**: `/pf go feralas`, the scroll icon on the bar, "Travel to a zone..." on the Portals tab, or Ctrl + left
    click on the minimap icon. The window lists the zones with an inn for our faction (`ns.TRAVEL_ZONES`).
-2. **Search**: a click on a zone. Players in an inn town come first, under a heading of their own, the others are dim.
+2. **Search**: a click on a zone. Only players in an inn town are listed; the others are counted in the header.
 3. **Ask**: one button per player sends `msg.travelAsk`. What they whisper back is not taken as a customer's request.
 4. **Invite**: their answer turns the button into **Invite**. Their own invite is accepted by the player.
 5. **One key** (`Travel.step`, before every service step, with the service on or off): use the scroll on them, accept the
@@ -98,7 +98,10 @@ A stuck customer's scroll (the older feature) uses the same "accept the summon" 
 
 ## The inn towns
 
-From QuestieDB's Forever innkeepers, checked against wowhandbook.com's list of 58 hubs. The names are English: on a
+From QuestieDB's Forever innkeepers, checked against wowhandbook.com's list of 58 hubs. Mount Hyjal was on it and is
+left out: the scroll said "Invalid target" in Cradle of Tranquility and Mourning's Rest. The list is not checked in the
+game everywhere, so the addon learns too (`PortalForeverDB.travel.places`): a town where the scroll did not reach two
+players and never reached one is taken out, and a town it reached once stays. The names are English: on a
 client in another language the search works, only the "inn town" group is missing. The name of the town in
 Shen'dralas is not known.
 

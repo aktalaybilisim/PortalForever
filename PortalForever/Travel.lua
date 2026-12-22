@@ -25,6 +25,7 @@ local lastAsk = -1000
 local SETTLE = 3           -- seconds after the cast in which the game still says what came of it
 -- our last cast of the scroll, the last press that used it; until when its "accept the summon" question stands
 local castAt, pressAt, summon = -1000, -1000, nil
+local aimed                -- the player we asked whom the last press used the scroll on (an entry of active)
 -- the last scroll was for a journey (not for a stuck customer); when we said yes; when its loading screen ended
 local journey, accepted, landed
 -- A key press clicks twice (down and up). After a press that ended a step the button does nothing for a moment, or the
@@ -39,7 +40,39 @@ local function store()
 	local db = Core.db()
 	if type(db.travel) ~= "table" then db.travel = {} end
 	if type(db.travel.asked) ~= "table" then db.travel.asked = {} end
+	if type(db.travel.places) ~= "table" then db.travel.places = {} end
 	return db.travel
+end
+
+-- What the scroll taught us about an inn town (PortalForeverDB.travel.places): { fail = { [player] = true }, ok = true }.
+-- Our list of inn towns is not checked in the game everywhere. When the scroll did not reach two players there and
+-- never reached one, the town is taken out: its players are not listed, and a zone left with no town goes too.
+local PLACE_FAILS = 2
+local function placeKey(zone, place) return tostring(zone or "?"):lower() .. "/" .. tostring(place or "?"):lower() end
+function Travel.placeOff(zone, place)
+	if not Core.db() then return false end
+	local p = store().places[placeKey(zone, place)]
+	if type(p) ~= "table" or p.ok or type(p.fail) ~= "table" then return false end
+	local n = 0
+	for _ in pairs(p.fail) do n = n + 1 end
+	return n >= PLACE_FAILS
+end
+
+-- After the scroll on a player in an inn town: reached them or not. Returns true when the town has just been taken out.
+local function learn(a, reached)
+	if not (a and a.inn and a.area and a.zone and a.key) then return false end
+	local all = store().places
+	local k = placeKey(a.zone, a.area)
+	local p = type(all[k]) == "table" and all[k] or {}
+	all[k] = p
+	if reached then
+		p.ok, p.fail = true, nil
+		return false
+	end
+	local was = Travel.placeOff(a.zone, a.area)
+	if type(p.fail) ~= "table" then p.fail = {} end
+	p.fail[a.key] = true
+	return not was and Travel.placeOff(a.zone, a.area)
 end
 
 -- The scroll exists in WoW Forever (1.60.x) only: nothing of this is shown on Classic Era.
@@ -58,9 +91,20 @@ end
 
 -- The zones with an inn for our faction, lowest level first: { map, name, places }. places: the inn towns, as the
 -- player search names them.
+-- The zones that still have an inn town to go to.
+local function withInn(list)
+	local out = {}
+	for _, z in ipairs(list) do
+		for _, p in ipairs(z.places) do
+			if not Travel.placeOff(z.name, p) then out[#out + 1] = z break end
+		end
+	end
+	return out
+end
+
 local zones
 function Travel.zones()
-	if zones then return zones end
+	if zones then return withInn(zones) end
 	local ok, faction = pcall(UnitFactionGroup or function() end, "player")
 	local side = ok and faction == "Alliance" and "A" or "H"
 	local list = {}
@@ -77,7 +121,7 @@ function Travel.zones()
 	end
 	-- the side is not known for a moment at login: asked again then
 	if ok and faction then zones = list end
-	return list
+	return withInn(list)
 end
 
 -- A zone by what the player typed: the whole name, else the start of one, else any part of it.
@@ -114,7 +158,7 @@ function Travel.search(zone)
 		Core.changed()
 		return false
 	end
-	Travel.zone, Travel.rows, Travel.total, Travel.note = zone, {}, nil, nil
+	Travel.zone, Travel.rows, Travel.total, Travel.note, Travel.away = zone, {}, nil, nil, nil
 	store().zone = zone.name
 	local function say(text) Travel.note = text; Core.changed() end
 	pending = { zone = zone, text = (plainText(WHO_TAG_ZONE) or "z-") .. '"' .. zone.name .. '"', map = zone.map, done = Travel.onWho,
@@ -154,7 +198,9 @@ function Travel.onWho(found, total, n)
 	local p = pending
 	local db = Core.db()
 	local inns = {}
-	for _, place in ipairs(p.zone.places or {}) do inns[place:lower()] = true end
+	for _, place in ipairs(p.zone.places or {}) do
+		if not Travel.placeOff(p.zone.name, place) then inns[place:lower()] = true end
+	end
 	local inTown, others, seen = {}, {}, {}
 	for _, info in ipairs(found) do
 		local name = plainText(info.fullName)
@@ -173,11 +219,11 @@ function Travel.onWho(found, total, n)
 	end
 	Travel.zone, Travel.inns, Travel.total = p.zone, #inTown, total
 	Travel.capped = n >= WHO_CAP - 1
-	-- who stands in an inn town first: only a resting player can be reached
-	for _, r in ipairs(others) do inTown[#inTown + 1] = r end
+	-- only a player in an inn town is listed: the scroll does not reach the others, they are only counted
+	Travel.away = #others
 	Travel.rows, Travel.note = inTown, nil
 	Core.log(string.format(L("Arama cevabı: %s, %d oyuncu, %d tanesi han olan yerde", "Search answer: %s, %d players, %d in an inn town"),
-		p.zone.name, #Travel.rows, Travel.inns))
+		p.zone.name, #inTown + #others, Travel.inns))
 	Core.changed()
 end
 
@@ -273,7 +319,8 @@ function Travel.ask(row)
 	lastAsk = GetTime()
 	store().asked[row.key] = clock()
 	prune()
-	active[#active + 1] = { key = row.key, first = row.first, name = row.name, short = row.short, zone = row.zone, at = GetTime() }
+	active[#active + 1] = { key = row.key, first = row.first, name = row.name, short = row.short, zone = row.zone, area = row.area,
+		inn = row.inn, at = GetTime() }
 	here = nil
 	Core.log(L("Davet istendi: ", "Asked for an invite: ") .. row.short .. " (" .. tostring(row.area or row.zone) .. ")")
 	lib.queueChat(text, "WHISPER", row.name, true)
@@ -398,7 +445,11 @@ function Travel.onSpell(spellId)
 end
 
 -- From the click on the one-key button, when it used the scroll on a player (own: for a journey of ours).
-function Travel.pressed(own) pressAt, journey = GetTime(), own and true or false end
+-- host: the key of the player we asked, for a journey of ours.
+function Travel.pressed(own, host)
+	pressAt, journey, aimed = GetTime(), own and true or false, nil
+	for _, a in ipairs(active) do if host and a.key == host then aimed = a end end
+end
 
 -- The game's own popup greys its Accept button out then: a yes is lost, and the summon with it.
 local function cannotTeleport()
@@ -451,6 +502,14 @@ function Travel.onError(text)
 	Travel.note = L("Scroll çalışmadı: karşıdaki oyuncu hanın içinde durmalı. Scroll harcanmadı.",
 		"The scroll did not work: the other player has to stand inside the inn. No scroll was used.")
 	ns.Print(Travel.note)
+	local a = journey and aimed
+	aimed = nil
+	if learn(a, false) then
+		Travel.note = string.format(L("Scroll %s içinde iki oyuncuya ulaşmadı: orada sayılan bir han yok gibi. Oradaki oyuncular artık listelenmiyor.",
+			"The scroll did not reach two players in %s: it seems to have no inn that counts. Its players are not listed any more."), a.area)
+		Core.log(Travel.note)
+		ns.Print(Travel.note)
+	end
 	Core.changed()
 end
 
@@ -499,6 +558,7 @@ end
 
 local function arrived(a)
 	landed = nil
+	learn(a, true) -- the town has an inn the scroll counts
 	here = { key = a.key, first = a.first, short = a.short, name = a.name, at = GetTime() }
 	active = {} -- a later invite from another one is not needed any more
 	Core.log(L("Yanına varıldı: ", "Arrived at: ") .. a.short)
@@ -541,13 +601,13 @@ function Travel.step()
 					text = string.format(L("Çantada %s yok (%s, %s)", "No %s in the bags (%s, %s)"), ns.SCROLL_NAME, a.short, zone) }
 			elseif not Core.resting() then
 				return { kind = "idle", travel = true, icon = ns.ICON_SCROLL,
-					text = string.format(L("Scroll için han ya da şehre gir (%s, %s)", "Go into an inn or a city for the scroll (%s, %s)"), a.short, zone) }
+					text = string.format(L("Scroll için hana gir (%s, %s)", "Go into an inn for the scroll (%s, %s)"), a.short, zone) }
 			end
 			if inSleepingBag() then
 				return { kind = "idle", travel = true, icon = ns.ICON_SCROLL,
 					text = L("Scroll için uyku tulumundan kalk, hana gir", "Leave the sleeping bag and go into an inn for the scroll") }
 			end
-			return { kind = "item", travel = true, item = lib.namedItem(ns.SCROLL_NAME), unit = a.unit, icon = Core.scrollIcon(),
+			return { kind = "item", travel = true, host = a.key, item = lib.namedItem(ns.SCROLL_NAME), unit = a.unit, icon = Core.scrollIcon(),
 				text = string.format(L("Yanına git: %s (%s)  [scroll %d]", "Go to: %s (%s)  [scroll %d]"), a.short, zone, count) }
 		end
 	end

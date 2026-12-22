@@ -20,7 +20,7 @@ davet kuralları, bütün tıklamalar ve komutlar tek sayfada.
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
 | **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.14. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.15. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -363,14 +363,14 @@ söylemez; scroll başarısız olursa sebebi genellikle budur. Gösterilen fiyat
 
 ### Uzak bölgeye gitme (WoW Forever)
 Aynı scroll sizi, dinlenen bir oyuncunun grubuna girebildiğiniz her yere götürür. Pencere şuralardan açılır: çubuktaki
-scroll simgesi (Portal sohbeti düğmesinin yanında), Portallar sekmesindeki **Uzak bölgeye git...**, minimap simgesine Ctrl + sol tık ya da `/pf go`.
+scroll simgesi (Portal sohbeti düğmesinin yanında), küçük çubuğun simgesine Ctrl + sol tık (servis kapalıyken de), Portallar sekmesindeki **Uzak bölgeye git...**, minimap simgesine Ctrl + sol tık ya da `/pf go`.
 
-1. Bir bölgeye tıklayın (ya da `/pf go feralas` yazın). Addon o bölgedeki oyuncuları arar. Hanı olan bir yerdekiler
-   yeşil renkle en üstte çıkar: sadece dinlenen oyuncunun yanına gidilebilir.
+1. Bir bölgeye tıklayın (ya da `/pf go feralas` yazın). Addon o bölgedeki oyuncuları arar ve yalnız hanı olan bir
+   kasabadakileri listeler: scroll başkasına götürmez. Scroll'un iki oyuncuya ulaşmadığı kasaba bundan sonra listelenmez.
 2. **Davet iste** o oyuncuya fısıldar: "Hi Ali! Are you resting at Camp Mojache in Feralas? Could you invite me briefly
    so I can use Scroll of Liminal Passage to teleport to you? Thank you! :)" Metin listenin altındadır, değiştirilebilir.
 3. Gelen daveti kabul edin. Cevap verip davet etmezse butonu **Davet et** olur.
-4. Bir han ya da şehirde durup tek tuşa basın: scroll onun üzerinde kullanılır. Bir daha basınca ışınlanma kabul edilir.
+4. Bir handa durup tek tuşa basın: scroll onun üzerinde kullanılır. Bir daha basınca ışınlanma kabul edilir.
 5. Varınca ona bir teşekkür fısıltısı gider; sonraki basış grubundan çıkarır.
 
 Yabancılara saygılıdır: bir tık bir fısıltı gönderir, bir saatte en çok 10 oyuncuya sorulur, aynı oyuncuya bir saat
@@ -626,7 +626,7 @@ Bunlar addonun değil, oyunun kurallarıdır:
 | Başımda işaret yok | Servis açık ve grupta olmalısınız; işaret tek tuşa bir sonraki basışınızla konur. Raidde işareti sadece lider ya da yardımcı koyabilir. |
 | "PortalForever has been blocked from an action only available to the Blizzard UI" | 0.3.0 sürümü işareti kendiliğinden koymaya çalışıyordu; bu sürüm tuşunuzla koyar. Ignore'a basıp `/reload` yapın. |
 | "Interface action failed because of an AddOn" | Sohbette oyunun durdurduğu işlem ve hemen önceki günlük satırları yazar. Bu satırların ekran görüntüsünü atın ya da `/reload` sonrası `WTF\Account\<hesap>\SavedVariables\PortalForever.lua` içindeki `log` listesini gönderin. `/pf log 50` daha fazlasını gösterir. |
-| Scroll çalışmadı | Siz de oyuncu da dinlenme alanında (han ya da şehir) olmalısınız. Çadır, kamp ateşi ve uyku tulumu sayılmaz. Scroll harcanmaz. |
+| Scroll çalışmadı | Siz de oyuncu da hancısı olan bir hanın içinde olmalısınız. Çadır, kamp ateşi ve uyku tulumu sayılmaz. Scroll harcanmaz. |
 | Çubukta scroll simgesi yok ya da `/pf go` bir şey yapmıyor | Scroll sadece WoW Forever'da var. Güncellemeden sonra oyunu yeniden başlatın: özellik yeni dosyalarla geldi. |
 
 ---

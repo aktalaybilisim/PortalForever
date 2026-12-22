@@ -788,7 +788,7 @@ local function afterClick(b, mouse, down)
 		Core.kickDue(a.entry)
 	end
 	-- a journey's steps (Travel.lua). Each clears itself, so the second edge of the press finds nothing to do
-	if a.kind == "item" and a.unit and ns.Travel then ns.Travel.pressed(a.travel) end
+	if a.kind == "item" and a.unit and ns.Travel then ns.Travel.pressed(a.travel, a.host) end
 	if a.kind == "summon" then ns.Travel.acceptSummon() end
 	if a.kind == "leave" then ns.Travel.leave() end
 end
@@ -1209,12 +1209,16 @@ local function buildBar()
 	mini.icon:SetTexture(ns.ICON_IDLE)
 	mini:RegisterForClicks("AnyUp", "AnyDown")
 	mini:SetAttribute("useOnKeyDown", false) -- on release: a drag swallows the click, so moving the icon never casts
+	-- Ctrl + left click opens the Travel window (WoW Forever), with the service off too: it casts nothing
+	if UI.travelToggle then mini:SetAttribute("ctrl-type1", "") end
 	mini:RegisterForDrag("LeftButton")
 	mini:SetScript("OnDragStart", startBarMove)
 	mini:SetScript("OnDragStop", stopBarMove)
 	mini:SetScript("PostClick", function(_, mouse, down)
 		if down then return end
-		if mouse == "RightButton" then
+		if mouse == "LeftButton" and UI.travelToggle and IsControlKeyDown() then
+			UI.travelToggle()
+		elseif mouse == "RightButton" then
 			if db.enabled then
 				UI.toggle()
 			else
@@ -1243,6 +1247,7 @@ local function buildBar()
 			end
 			tipLine(L("Sağ tık: servisi başlat (çubuk açılır)", "Right click: start the service (the bar opens)"), 0.8, 0.8, 0.8)
 		end
+		if UI.travelToggle then tipLine(L("Ctrl + sol tık: uzak bölgeye git", "Ctrl + left click: travel to a zone"), 0.8, 0.8, 0.8) end
 		tipLine(L("Atadığın tuş sıradaki işi yapmaya devam eder.", "Your bound key still does the next action."), 0.8, 0.8, 0.8)
 		GameTooltip:Show()
 	end)
@@ -1281,9 +1286,14 @@ local function buildBar()
 				local ok, one = pcall(fns[2])
 				f = ok and one or nil
 			end
+			-- a forbidden frame (the game's own secure dialogs, e.g. SecureTransfer) cannot be asked for its parent from
+			-- addon code: it is never part of the bar
 			while f do
 				if parts[f] then return true end
-				f = f.GetParent and f:GetParent() or nil
+				local okF, forbidden = pcall(function() return f.IsForbidden and f:IsForbidden() end)
+				if not okF or forbidden then return false end
+				local okP, parent = pcall(function() return f.GetParent and f:GetParent() or nil end)
+				f = okP and parent or nil
 			end
 			return false
 		end
@@ -1351,6 +1361,22 @@ end
 -- Sets the one-key buttons to the next action. Attributes cannot change in combat: then it is done after combat
 -- (the Core refreshes on PLAYER_REGEN_ENABLED).
 -- tick: from UI.tick, where nothing has happened: the counts of the bags are the last ones, for up to 10 s.
+-- The small bar's icon: the action's. While Ctrl is held the scroll's, as Ctrl + left click opens the Travel window
+-- (WoW Forever); grey when there is no scroll in the bags.
+function UI.paintMini()
+	local m = bar and bar.mini
+	if not m then return end
+	local icon, grey
+	if UI.travelToggle and IsControlKeyDown() then
+		icon, grey = Core.scrollIcon(), Core.scrollCount() == 0
+	else
+		icon, grey = m.actionIcon or ns.ICON_IDLE, m.actionGrey
+	end
+	m.icon:SetTexture(icon)
+	m.icon:SetDesaturated(grey and true or false)
+	if icon == ns.LOGO then m.icon:SetTexCoord(0, 1, 0, 1) else m.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+end
+
 function UI.applyAction(tick)
 	if not bar then return end
 	UI.keysFor = nil
@@ -1385,9 +1411,8 @@ function UI.applyAction(tick)
 	if bar.mini then -- the small bar shows the same icon: in colour when a press would do something
 		-- (with the service off a click on it conjures: then not the icon of a journey's step, which the key does)
 		local icon = db.enabled and a.icon or ns.ICON_IDLE
-		bar.mini.icon:SetTexture(icon)
-		bar.mini.icon:SetDesaturated(not ready and icon ~= ns.LOGO)
-		if icon == ns.LOGO then bar.mini.icon:SetTexCoord(0, 1, 0, 1) else bar.mini.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+		bar.mini.actionIcon, bar.mini.actionGrey = icon, not ready and icon ~= ns.LOGO
+		UI.paintMini()
 	end
 	refreshSpells(tick)
 	refreshAdButtons()
@@ -3664,6 +3689,9 @@ function UI.init(savedDb)
 	buildOptionsPanel()
 	buildMinimapButton()
 	Core.on("ITEM_LOCK_CHANGED", function() UI.bagCounts = nil end) -- a stack put into a trade is not counted
+	Core.on("MODIFIER_STATE_CHANGED", function(key)
+		if type(key) == "string" and key:find("CTRL") then UI.paintMini() end
+	end)
 	applyCombatHide()
 	UI.applyAction()
 end

@@ -172,7 +172,7 @@ you that player:
 1. **Pick a zone.** The players in it are listed, those in a town with an inn first.
 2. **Ask** one of them for a short invite. One click sends one whisper, and you can change its text.
 3. **Accept** their invite.
-4. **Press your key** in an inn or a city: it uses the scroll on them. The next presses accept the teleport and leave their group.
+4. **Press your key** in an inn: it uses the scroll on them. The next presses accept the teleport and leave their group.
 
 ![Pick a zone, ask in your own words](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/18_travel_steps.jpg)
 
@@ -403,7 +403,7 @@ dakikayı **Reklam** sekmesinden değiştirebilirsiniz.
 1. **Bölge seçin.** Oradaki oyuncular listelenir, hanı olan yerdekiler en üsttedir.
 2. Birinden **davet isteyin.** Bir tık bir fısıltı gönderir; metnini değiştirebilirsiniz.
 3. Gelen daveti **kabul edin.**
-4. Bir handa ya da şehirde **tuşunuza basın:** scroll onun üzerinde kullanılır. Sonraki basışlar ışınlanmayı kabul eder ve
+4. Bir handa **tuşunuza basın:** scroll onun üzerinde kullanılır. Sonraki basışlar ışınlanmayı kabul eder ve
    grubundan çıkar.
 
 Yabancılar rahatsız edilmez: bir saatte en çok 10 oyuncuya sorulur, aynı oyuncuya bir saat boyunca yeniden sorulmaz, hayır

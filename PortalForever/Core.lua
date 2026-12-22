@@ -2973,7 +2973,7 @@ computeAction = function()
 					text = string.format(L("Çantada %s yok (%s, %s)", "No %s in the bags (%s, %s)"), ns.SCROLL_NAME, e.short, zone) }
 			elseif not resting() then
 				remoteWait = remoteWait or { kind = "idle", icon = ns.ICON_SCROLL,
-					text = string.format(L("Scroll için han ya da şehre gir (%s, %s)", "Go into an inn or a city for the scroll (%s, %s)"), e.short, zone) }
+					text = string.format(L("Scroll için hana gir (%s, %s)", "Go into an inn for the scroll (%s, %s)"), e.short, zone) }
 			else
 				return { kind = "item", item = namedItem(ns.SCROLL_NAME), unit = e.unit, entry = e,
 					icon = Core.scrollIcon(), text = string.format(L("Yanına git: %s (%s)  [scroll %d]", "Go to: %s (%s)  [scroll %d]"), e.short, zone, count) }
@@ -4076,7 +4076,7 @@ local function start()
 	for _, old in ipairs(ns.OLD_DEFAULTS.price) do
 		if db.price == old then db.price = ns.DEFAULTS.price end
 	end
-	for _, key in ipairs({ "invite", "whereTo", "portalAd", "noTip" }) do
+	for _, key in ipairs({ "invite", "whereTo", "portalAd", "noTip", "remoteInvite" }) do
 		for _, old in ipairs(ns.OLD_DEFAULTS[key] or {}) do
 			if db.msg[key] == old then db.msg[key] = ns.DEFAULTS.msg[key] end
 		end

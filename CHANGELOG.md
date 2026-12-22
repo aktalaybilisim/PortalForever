@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.15
+
+- **The Travel window lists only players in an inn town (WoW Forever):** the scroll reaches nobody else, yet the
+  players elsewhere in the zone were listed under them and could be asked. They are now only counted in the header
+  ("50 players, 6 in an inn town"). A town where the scroll did not reach two players, and never reached one, is taken
+  out of the list, and a zone left with no town goes too.
+- **Mount Hyjal is off the Travel list:** the scroll says "Invalid target" in Cradle of Tranquility and Mourning's Rest.
+- **The Travel window with the service off:** Ctrl + left click on the small bar's icon (service off, or minimized)
+  opens the window without starting the service; it casts nothing. While Ctrl is held the icon turns into the scroll,
+  grey when there is none in the bags.
+- **"An inn", not "an inn or a city":** the one-key button, the window's tip and the whisper to a stuck player now ask
+  for an inn with an innkeeper. Your whisper text changes only if it is still the old default.
+- **No error on a click over the game's secure dialogs:** a click on a protected window (such as the SecureTransfer
+  confirmation) gave "Attempt to access forbidden object"; such windows are now left alone.
+
 ## 0.5.14
 
 - **Shift + left click hides the minimap icon,** as in the other Forever addons; it was Ctrl + left click. The chat says how

@@ -11,7 +11,7 @@ if not Travel.available() then return end
 
 local K = UI.kit
 local win
-local barButton
+local barButtons = {} -- the scroll on the bar and the one beside the small bar
 local offset = 0 -- the first line shown (mouse wheel, scroll bar)
 local reopen     -- when a fight closed it: opened again after the fight
 local tab        -- the continent whose zones are shown: "K" or "E"
@@ -186,7 +186,9 @@ end
 local function towns(zone)
 	local list = {}
 	for _, p in ipairs(zone.places or {}) do
-		if not (p:find("Inn$") or p:find("Tavern$") or p:find("Distillery$") or p:find("^City of")) then list[#list + 1] = p end
+		if not (p:find("Inn$") or p:find("Tavern$") or p:find("Distillery$") or p:find("^City of") or Travel.placeOff(zone.name, p)) then
+			list[#list + 1] = p
+		end
 	end
 	return table.concat(list, ", ")
 end
@@ -208,7 +210,7 @@ function UI.travelButton(parent, size)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", K.hideTip)
-	barButton = b
+	barButtons[#barButtons + 1] = b
 	return b
 end
 
@@ -257,19 +259,13 @@ end
 -- Why nobody can be asked now, whoever it is (no scroll, in a group, a pause, a limit), or nil.
 local function blocked() return Travel.whyNot({ key = "", short = "" }) end
 
--- The lines of the list: players, with a heading over those in an inn town and one over the others.
+-- The lines of the list: the players in an inn town (the only ones listed) under a heading.
 local function lines()
-	local list, inns = {}, 0
-	for _, r in ipairs(Travel.rows) do if r.inn then inns = inns + 1 end end
-	for i, r in ipairs(Travel.rows) do
-		if i == 1 and r.inn then
-			list[#list + 1] = { head = string.format(L("Handa olabilir (%d)", "May be in the inn (%d)"), inns), inn = true }
-		elseif i == inns + 1 then
-			list[#list + 1] = { head = string.format(inns > 0 and L("Bölgenin başka yerlerinde (%d)", "Elsewhere in the zone (%d)")
-				or L("Bu bölgede (%d)", "In this zone (%d)"), #Travel.rows - inns) }
-		end
-		list[#list + 1] = r
+	local list = {}
+	if #Travel.rows > 0 then
+		list[1] = { head = string.format(L("Handa olabilir (%d)", "May be in the inn (%d)"), #Travel.rows), inn = true }
 	end
+	for _, r in ipairs(Travel.rows) do list[#list + 1] = r end
 	return list
 end
 
@@ -332,8 +328,8 @@ local function buildBand(chrome)
 	hint:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
 		K.tipLine("Scroll of Liminal Passage: " .. Core.scrollCount())
-		GameTooltip:AddLine(ns.T(L("Scroll için ikiniz de bir handa ya da başkentte olmalısınız. Çadır, kamp ateşi ve uyku tulumu sayılmaz.",
-			"For the scroll both of you must be in an inn or a capital. A tent, a campfire or the sleeping bag does not count.")), 1, 1, 1, true)
+		GameTooltip:AddLine(ns.T(L("Scroll için ikiniz de hancısı olan bir handa olmalısınız. Çadır, kamp ateşi ve uyku tulumu sayılmaz.",
+			"For the scroll both of you must be in an inn with an innkeeper. A tent, a campfire or the sleeping bag does not count.")), 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	hint:SetScript("OnLeave", K.hideTip)
@@ -826,7 +822,8 @@ local function refreshHeader(zone)
 	if t ~= "" then about[#about + 1] = L("Han: ", "Inn: ") .. t end
 	win.about:SetText(zone and table.concat(about, "   •   ") or L("Soldaki sayfadan bir bölge seç.", "Pick a zone on the left page."))
 	local n = #Travel.rows
-	win.foundText:SetText(zone and Travel.total and n > 0 and (string.format(L("%d oyuncu, %d tanesi han kasabasında", "%d players, %d in an inn town"), n, Travel.inns or 0)
+	local all = n + (Travel.away or 0)
+	win.foundText:SetText(zone and Travel.total and all > 0 and (string.format(L("%d oyuncu, %d tanesi han kasabasında", "%d players, %d in an inn town"), all, n)
 		.. (Travel.capped and L("  (oyun en çok 50 gösterir)", "  (the game shows 50 at most)") or "")) or "")
 	win.again:SetShown(zone ~= nil)
 	K.setEnabled(win.again, not Travel.searching() and Travel.searchWait() == 0)
@@ -909,6 +906,10 @@ local function refreshList(zone, why)
 	if searching then
 		title = string.format(L("%s aranıyor...", "Searching %s..."), zone and zone.name or "")
 		say = L("Oyunun cevabı bekleniyor.", "Waiting for the game's answer.")
+	elseif zone and Travel.total and (Travel.away or 0) > 0 then
+		title = L("Han kasabasında kimse yok", "Nobody in an inn town")
+		say = string.format(L("%d oyuncu bölgenin başka yerlerinde: scroll onlara götürmez. Biraz sonra yeniden ara ya da başka bir bölgeyi dene.",
+			"%d players are elsewhere in the zone: the scroll does not take you to them. Search again in a while, or try another zone."), Travel.away)
 	elseif zone and Travel.total then
 		title = L("Bu bölgede kimse yok", "Nobody in this zone")
 		say = L("Biraz sonra yeniden ara ya da yakındaki başka bir bölgeyi dene.", "Search again in a while, or try another zone nearby.")
@@ -921,8 +922,8 @@ local function refreshList(zone, why)
 			"The journey takes a Scroll of Liminal Passage. You can look at the zones all the same.")
 	else
 		title = L("Soldan bir bölge seç", "Pick a zone on the left")
-		say = L("O bölgedeki oyuncular burada listelenir. Handa olabilecekler en üstte çıkar, çünkü scroll yalnız handaki oyuncuya götürür.",
-			"The players in that zone are listed here. Those who may be in the inn come first: the scroll only takes you to a player in an inn.")
+		say = L("O bölgenin han kasabalarındaki oyuncular burada listelenir: scroll yalnız handaki oyuncuya götürür.",
+			"The players in that zone's inn towns are listed here: the scroll only takes you to a player in an inn.")
 	end
 	win.seal:SetShown(empty)
 	win.emptyTitle:SetShown(empty)
@@ -936,11 +937,11 @@ local function refreshList(zone, why)
 end
 
 function travelRefresh()
-	if barButton then
-		local n = Core.scrollCount()
-		barButton.icon:SetTexture(Core.scrollIcon())
-		barButton.icon:SetDesaturated(n == 0)
-		barButton.count:SetText(n > 0 and tostring(n) or "")
+	local n = Core.scrollCount()
+	for _, b in ipairs(barButtons) do
+		b.icon:SetTexture(Core.scrollIcon())
+		b.icon:SetDesaturated(n == 0)
+		b.count:SetText(n > 0 and tostring(n) or "")
 	end
 	-- a later frame than the one it closed in: the game locks the window only at the end of that one
 	if win and reopen and GetTime() > reopen and not InCombatLockdown() then

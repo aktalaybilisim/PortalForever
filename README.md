@@ -19,7 +19,7 @@ the invite rules, every click and every command on one page.
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
 | **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>.zip`, see [Retail](#retail-midnight) |
 
-Version 0.5.14. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.15. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -353,7 +353,7 @@ the food, and the other way round.
 2. They are invited and asked to wait inside an inn.
 3. The Status column shows where they are ("Away: Tanaris").
 4. The one-key button uses the scroll on them. If you are not resting yourself, the bar tells you to go into an inn
-   or a city first.
+   first.
 5. When you arrive, the row says **Next to you** and they get the `remoteHere` whisper asking for the tip.
 6. Once the tip is in (or straight away, if **Ask for the tip on arrival** is off), the one-key button opens their
    portal.
@@ -364,14 +364,15 @@ default.
 
 ### Travel to a far zone (WoW Forever)
 The same scroll takes you anywhere a resting player lets you into their group. Open the Travel window with the scroll
-icon on the bar (next to the Portal chat button), **Travel to a zone...** on the Portals tab, Ctrl + left click on the minimap icon, or `/pf go`.
+icon on the bar (next to the Portal chat button), Ctrl + left click on the small bar's icon (also while the service is
+off), **Travel to a zone...** on the Portals tab, Ctrl + left click on the minimap icon, or `/pf go`.
 
-1. Click a zone (or type `/pf go feralas`). The addon searches the players in it. Those in a town with an inn come
-   first, in green: only a resting player can be reached.
+1. Click a zone (or type `/pf go feralas`). The addon searches the players in it and lists those in a town with an
+   inn: the scroll reaches nobody else. A town where the scroll did not reach two players is left out from then on.
 2. **Ask** whispers that player: "Hi Ali! Are you resting at Camp Mojache in Feralas? Could you invite me briefly so I
    can use Scroll of Liminal Passage to teleport to you? Thank you! :)" The text is under the list and can be changed.
 3. Accept their invite. If they answer but do not invite you, their button becomes **Invite**.
-4. Stand in an inn or a city and press your one-key button: the scroll is used on them. Press again to accept the
+4. Stand in an inn and press your one-key button: the scroll is used on them. Press again to accept the
    teleport.
 5. When you arrive they get a thank-you, and the next press leaves their group.
 
@@ -630,7 +631,7 @@ These are rules of the game, not of the addon:
 | No mark over my head | The service must be on and you must be in a group; the mark goes on with your next press of the one-key button. In a raid only the leader or an assistant can set icons. |
 | "PortalForever has been blocked from an action only available to the Blizzard UI" | Version 0.3.0 tried to set the mark by itself; this version does it with your key press. Click Ignore and `/reload`. |
 | "Interface action failed because of an AddOn" | The chat then says which call the game stopped and the last log lines before it. Send a screenshot of those lines, or the `log` list from `WTF\Account\<account>\SavedVariables\PortalForever.lua` after a `/reload`. `/pf log 50` shows more. |
-| The scroll did not work | You and the player must both be resting (inn or city). A tent, a campfire or the sleeping bag does not count. No scroll is used up. |
+| The scroll did not work | You and the player must both be inside an inn with an innkeeper. A tent, a campfire or the sleeping bag does not count. No scroll is used up. |
 | No scroll icon on the bar, or `/pf go` does nothing | The scroll exists in WoW Forever only. After an update restart the game: the feature came with new files. |
 
 ---

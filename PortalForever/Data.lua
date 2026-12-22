@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.5.14"
+ns.VERSION = "0.5.15"
 ns.PORTAL_SECONDS = 60 -- a mage portal stays open one minute
 
 -- The game's fonts (Friz Quadrata in tooltips and buttons) have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text
@@ -134,7 +134,8 @@ ns.TRAVEL_ZONES = {
 	{ map = 1451, name = "Silithus", A = { "Cenarion Hold" }, H = { "Cenarion Hold" } },
 	{ map = 1423, name = "Eastern Plaguelands", A = { "Light's Hope Chapel" }, H = { "Light's Hope Chapel" } },
 	{ map = 1452, name = "Winterspring", A = { "Everlook" }, H = { "Everlook" } },
-	{ map = 2482, name = "Mount Hyjal", A = { "Cradle of Tranquility" }, H = { "Mourning's Rest", "Cradle of Tranquility" } },
+	-- Mount Hyjal (2482) is left out: the scroll says "Invalid target" in Cradle of Tranquility and Mourning's Rest (tried
+	-- in the game, December 2026), though both were on the list of innkeepers we had.
 }
 -- "Magically open a lock of difficulty 125 or lower." Used on the lockbox in the trade window's bottom slot.
 ns.UNLOCK_NAME = "Scroll of Khadgar's Unlocking"
@@ -271,7 +272,7 @@ ns.DEFAULTS = {
 		lockbox = "Hi {name}! Open trade and put your lockbox in the bottom slot ('Will not be traded'), I open it for you. {price}",
 		-- a stuck player: {dests} here is every portal we know, written out
 		remoteAd = "Stuck somewhere without hearthstone? Wait in an inn, I come to you and open a portal to {dests}. {rprice}. /w me 'come' :)",
-		remoteInvite = "Hi {name}! I can come to you with a teleport scroll. Please wait inside an inn (or a city), it only works there. Where to? ({dests}) Price: {rprice}",
+		remoteInvite = "Hi {name}! I can come to you with a teleport scroll. Please wait inside an inn, next to the innkeeper: it only works there. Where to? ({dests}) Price: {rprice}",
 		remoteHere = "I'm here, {name}! Please trade me the tip ({rprice}), then I open your portal to {dest}.",
 		-- to a customer who joins the group: {pin} a map pin link to where we stand, {mark} " - look for the star over
 		-- my head" while we mark ourselves. Empty: not sent.
@@ -379,8 +380,8 @@ ns.VARIANTS = {
 		"Stuck without a hearthstone? Go into an inn, I travel to you and open a portal to {dests}. {rprice}. /w me 'come' :)",
 	},
 	remoteInvite = {
-		"Hey {name}! I can travel to you with a teleport scroll, it only works if you wait inside an inn (or a city). Where to? ({dests}) Price: {rprice}",
-		"Hi {name}, I'll come to you with a teleport scroll. Please stay inside an inn (or a city) for it. Which city do you need? ({dests}) Price: {rprice}",
+		"Hey {name}! I can travel to you with a teleport scroll, it only works if you wait inside an inn. Where to? ({dests}) Price: {rprice}",
+		"Hi {name}, I'll come to you with a teleport scroll. Please stay inside an inn, by the innkeeper. Which city do you need? ({dests}) Price: {rprice}",
 	},
 	remoteHere = {
 		"Made it, {name}! Please trade me the tip ({rprice}) and I open your portal to {dest}.",
@@ -427,6 +428,8 @@ ns.OLD_DEFAULTS = {
 	},
 	priceAnswer = { "Hi {name}! {price}. Portals to {dests}, conjured water & food too. /w me 'inv' :)" },
 	price = { "tips", "free, tips welcome" },
+	-- until 0.5.14: the scroll was thought to work anywhere in a city
+	remoteInvite = { "Hi {name}! I can come to you with a teleport scroll. Please wait inside an inn (or a city), it only works there. Where to? ({dests}) Price: {rprice}" },
 }
 
 -- What the message tokens mean, shown in the settings window.
