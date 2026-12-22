@@ -1833,6 +1833,16 @@ local function buildPortalsPage(p)
 	numberSetting(p, L("Hazırda tut: yemek (stack)", "Keep ready: food (stacks)"), "keepFood", 320, -286, 0, 20, 200)
 	-- (no "open trade by itself": the client allows a trade only from a click; the one-key button offers it)
 	check(p, L("Su/yemeği trade penceresine kendisi koysun", "Put water/food in the trade window by itself"), 0, -316, "autoFillTrade")
+	-- Arcane Intellect for customers who use mana, and the mana it leaves us
+	local int = check(p, "Arcane Intellect", 320, -316, "buffInt")
+	int:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(T(L("Mana kullanan müşteriye tek tuşla Arcane Intellect basılır: portal, su, trade ve davet bittikten sonra, servisi bekletmeden. Manan yanındaki yüzdenin altındaysa basılmaz.",
+			"Your one key casts Arcane Intellect on a customer who uses mana: after the portal, water, trade and invite, so the service never waits for it. Not while your mana is below the percent next to it.")), 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	int:SetScript("OnLeave", hideTip)
+	numberSetting(p, L("en az mana %", "min mana %"), "buffIntMana", 470, -316, 0, 100, 90)
 
 	-- gift for a big tip: [x] En az [50] gümüş tip koyana [1] stack su + [1] stack yemek hediye
 	local function num(key, min, max)
@@ -3025,16 +3035,6 @@ local function buildSettingsPage(p)
 	check(p, L("Yemek", "Food"), 180, -220, "sellFood")
 	check(p, L("Kutu açma", "Lockboxes"), 250, -220, "sellLockbox")
 	numberSetting(p, L("Açabildiğin kutu seviyesi", "Lockbox level you can open"), "lockboxSkill", 4, -246, 1, 300, 250)
-	-- Arcane Intellect for customers who use mana, and the mana it leaves us
-	local int = check(p, "Arcane Intellect", 355, -220, "buffInt")
-	int:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:AddLine(T(L("Mana kullanan müşteriye tek tuşla Arcane Intellect basılır: portal, su, trade ve davet bittikten sonra, servisi bekletmeden. Manan aşağıdaki yüzdenin altındaysa basılmaz.",
-			"Your one key casts Arcane Intellect on a customer who uses mana: after the portal, water, trade and invite, so the service never waits for it. Not while your mana is below the percent below.")), 0.8, 0.8, 0.8, true)
-		GameTooltip:Show()
-	end)
-	int:SetScript("OnLeave", hideTip)
-	numberSetting(p, L("Buff için en az mana (%)", "Min mana for the buff (%)"), "buffIntMana", 355, -246, 0, 100, 150)
 
 	label(p, L("Görünüm", "Look"), 0, -276, F_HEAD)
 	check(p, L("Tek tuş çubuğunu göster", "Show the one-key bar"), 0, -294, nil,

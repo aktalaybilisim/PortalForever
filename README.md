@@ -19,7 +19,7 @@ the invite rules, every click and every command on one page.
 | **WoW Classic Era** | 1.15 (interface 11509) | `PortalForever-<version>.zip` |
 | **Retail WoW** (Midnight) | 12.x (interface 120107) | `PortalForever-<version>.zip`, see [Retail](#retail-midnight) |
 
-Version 0.5.16. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
+Version 0.5.17. Everything runs inside the game. There is no desktop program and nothing goes to the internet.
 
 ---
 
@@ -146,7 +146,9 @@ Each line goes through the parser (`Parser.lua`):
   Undercity. "UC > OG" alone may be a mage's advert: it goes on the list with the Invite button only.
 - **Your own words**: Settings > **My own words...** adds words in any alphabet for a portal, water, food, asking, an
   invite, "no", sellers' words to skip, and the names of the cities, with ready lists for Russian, Turkish, German, French
-  and Spanish. A request known only by them goes on the list; its invite is always on your key.
+  and Spanish. Pick a list or a city on the left; its words are on the right, each on its own: Enter adds what you type,
+  a click on a word changes it, its X takes it out. A request known only by them goes on the list; its invite is always
+  on your key.
 
 You can try any line with `/pf test <message>`, and your own words at the bottom of their window.
 
@@ -259,7 +261,7 @@ The row turns green (**In group**). Then:
 | 3 | A water, food or lockbox customer is in the group: open the trade | "Open trade: Ali" |
 | 3b | A portal customer has not tipped: open the trade for the tip (after the portal, or before it if you ask for the tip first). Offered once per player. | "Trade for the tip: Ali" |
 | 3c | A request waits and your group has room: invite the player | "Invite: Veli (a portal to Orgrimmar)" |
-| 3d | A customer in the group uses mana and has no Arcane Intellect: cast it on them (in a rank that lands on their level; not while your mana is below 20%, which you can change; off with **Arcane Intellect** on the Settings tab) | "Arcane Intellect: Ali" |
+| 3d | A customer in the group uses mana and has no Arcane Intellect: cast it on them (in a rank that lands on their level; not while your mana is below 20%, which you can change; off with **Arcane Intellect** on the Portals tab) | "Arcane Intellect: Ali" |
 | 4 | Keep the stock you set ready | "Left water (20), right food (0)": the key or a left click makes water, a right click on the icon or the key food. "Water full (100), make food (0)" once the water you keep ready is there |
 | 5 | Waiting: on a tip, a city, a player who wants the city you are in, or a missing scroll | "Waiting for the tip: Ali" |
 
@@ -481,10 +483,10 @@ The pictures show the English interface (the Turkish one has the same layout); p
 | Tab | What it has |
 |---|---|
 | **Sales** | Earnings band with the **Service** switch, the next action, the queue (player, request, status, tip, Invite / Trade / X buttons) and the last 5 tips; the **Blacklist (N)** button shows the blacklist there instead, each name with a **Remove** button. Right-click a row to whisper the player; Shift-click X to also remove them from the group. |
-| **Portals** | Portal buttons with labels, runes, water, food and scroll counts, the portal options, water and food amounts, stock to keep, and the big-tip gift. |
+| **Portals** | Portal buttons with labels, runes, water, food and scroll counts, the portal options, water and food amounts, stock to keep, Arcane Intellect for customers with the mana it leaves you, and the big-tip gift. |
 | **Advert** | Advert text with a live preview and character count, price, channel, reminder minutes, the send button, and the stuck-player advert with its price and options. |
 | **History** | The last 14 days (customers, portals, water, food, earnings), the last 18 tips and a reset button. |
-| **Settings** | Automatic actions, removal delay, what you sell, lockbox level, Arcane Intellect for customers and the mana it leaves you, look, channels to listen to, the ignore list and the blacklist, on-screen alerts, the Portal chat window and whisper tabs, and the mark over your head with its eight icons to pick from. |
+| **Settings** | Automatic actions, removal delay, what you sell, lockbox level, look, channels to listen to, the ignore list and the blacklist, on-screen alerts, the Portal chat window and whisper tabs, and the mark over your head with its eight icons to pick from. |
 | **Messages** | Every whisper template, with the list of `{tokens}`. |
 | **Bar** | The bar's size, position lock, move to center, the alignment of the buttons under the panel (left, center, right), buttons in a row, and the small (icon only) bar. |
 

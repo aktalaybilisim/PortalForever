@@ -91,6 +91,19 @@ function Words.split(s)
 	return list, dropped
 end
 
+-- The words of a saved list as they were written, one per entry, for the window's pool; and back to the saved text.
+function Words.parts(s)
+	local out = {}
+	for part in (type(s) == "string" and s or ""):gmatch("[^,;\n]+") do
+		part = (part:gsub("^%s+", ""):gsub("%s+$", ""))
+		if part ~= "" then out[#out + 1] = part end
+	end
+	return out
+end
+function Words.join(parts) return table.concat(parts, ", ") end
+-- How a word is compared: "Портал" and "портал" are one word.
+function Words.key(part) return (Words.normalize(part)):sub(2, -2) end
+
 -- db.words, whatever a saved file holds there.
 function Words.saved()
 	local db = Core.db()

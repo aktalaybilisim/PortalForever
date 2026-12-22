@@ -20,7 +20,7 @@ davet kuralları, bütün tıklamalar ve komutlar tek sayfada.
 | **WoW Classic Era** | 1.15 (arayüz 11509) | `PortalForever-<sürüm>.zip` |
 | **Retail WoW** (Midnight) | 12.x (arayüz 120107) | `PortalForever-<sürüm>.zip`, bkz. [Retail](#retail-midnight) |
 
-Sürüm 0.5.16. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
+Sürüm 0.5.17. Her şey oyunun içinde çalışır. Masaüstü programı yoktur, internete hiçbir şey gitmez.
 
 ---
 
@@ -149,7 +149,9 @@ Her satır ayrıştırıcıdan geçer (`Parser.lua`):
   isteğidir. Yalnız "UC > OG" bir büyücünün reklamı da olabilir: listeye girer, daveti yalnız **Davet** düğmesiyle gider.
 - **Kendi kelimeleriniz:** Ayarlar > **Kendi kelimelerim...** portal, su, yemek, istek, davet, "hayır", atlanacak satıcı
   kelimeleri ve şehir adları için her alfabede kelime ekler; Rusça, Türkçe, Almanca, Fransızca ve İspanyolca hazır liste
-  vardır. Yalnız bu kelimelerle tanınan istek listeye girer, daveti hep sizin tuşunuzdadır.
+  vardır. Soldan bir liste ya da şehir seçin, kelimeleri sağda tek tek görünür: yazıp Enter'a basınca eklenir, kelimeye
+  tıklayınca düzeltilir, yanındaki X ile silinir. Yalnız bu kelimelerle tanınan istek listeye girer, daveti hep sizin
+  tuşunuzdadır.
 
 Herhangi bir satırı `/pf test <mesaj>` ile, kendi kelimelerinizi o pencerenin altında deneyebilirsiniz.
 
@@ -263,7 +265,7 @@ Satır yeşile döner (**Grupta**). Sonra:
 | 3 | Su, yemek ya da kutu isteyen gruptaysa: trade aç | "Trade aç: Ali" |
 | 3b | Portal müşterisi tip vermediyse: tip için trade aç (portaldan sonra; önce tip istiyorsanız portaldan önce). Her oyuncuya bir kez önerilir. | "Tip için trade aç: Ali" |
 | 3c | Bekleyen bir istek var ve grupta yer var: oyuncuyu davet et | "Davet et: Veli (Orgrimmar portalı)" |
-| 3d | Gruptaki müşteri mana kullanıyor ve üzerinde Arcane Intellect yok: üzerine bas (seviyesine uyan rank ile; manan %20'nin altındaysa basmaz, bu yüzde değiştirilebilir; Ayarlar sekmesindeki **Arcane Intellect** ile kapanır) | "Arcane Intellect: Ali" |
+| 3d | Gruptaki müşteri mana kullanıyor ve üzerinde Arcane Intellect yok: üzerine bas (seviyesine uyan rank ile; manan %20'nin altındaysa basmaz, bu yüzde değiştirilebilir; Portallar sekmesindeki **Arcane Intellect** ile kapanır) | "Arcane Intellect: Ali" |
 | 4 | Ayarladığınız stoku hazır tut | "Sol su (20), sağ yemek (0)": tuş ya da sol tık su, simgeye ya da tuşa sağ tık yemek yapar. Hazırda tutulacak su tamamlanınca "Su tamam (100), yemek yap (0)" |
 | 5 | Bekleme: tip, şehir, bulunduğunuz şehri isteyen oyuncu ya da eksik scroll | "Tip bekleniyor: Ali" |
 
@@ -474,10 +476,10 @@ Resimler İngilizce arayüzden (Türkçe arayüzün düzeni aynı); oyuncu isiml
 | Sekme | İçinde |
 |---|---|
 | **Satış** | **Servis** düğmeli kazanç bandı, sıradaki iş, sıra (oyuncu, istek, durum, tip, Davet / Trade / X butonları) ve son 5 tip; **Kara liste (N)** butonu orada kara listeyi gösterir, her ismin yanında **Çıkar** butonuyla. Bir satıra sağ tıklayınca oyuncuya fısıldarsınız; X'e Shift ile tıklarsanız gruptan da çıkarılır. |
-| **Portallar** | Etiketli portal butonları; rune, su, yemek ve scroll sayıları; portal seçenekleri; su ve yemek miktarları; hazır tutulacak stok; büyük tipe hediye. |
+| **Portallar** | Etiketli portal butonları; rune, su, yemek ve scroll sayıları; portal seçenekleri; su ve yemek miktarları; hazır tutulacak stok; müşterilere Arcane Intellect ve bunun için en az mana; büyük tipe hediye. |
 | **Reklam** | Canlı önizlemeli ve karakter sayaçlı reklam metni, fiyat, kanal, hatırlatma dakikası, gönder butonu; fiyatı ve seçenekleriyle mahsur oyuncu reklamı. |
 | **Geçmiş** | Son 14 gün (müşteri, portal, su, yemek, kazanç), son 18 tip ve sıfırlama butonu. |
-| **Ayarlar** | Otomatik işler, çıkarma süresi, ne sattığınız, kutu seviyesi, müşterilere Arcane Intellect ve bunun için gereken en az mana, görünüm, dinlenen kanallar, yok sayılanlar ve kara liste, ekran uyarısı, Portal sohbet penceresi ve fısıltı sekmeleri ve seçilebilir sekiz simgesiyle başınızdaki işaret. |
+| **Ayarlar** | Otomatik işler, çıkarma süresi, ne sattığınız, kutu seviyesi, görünüm, dinlenen kanallar, yok sayılanlar ve kara liste, ekran uyarısı, Portal sohbet penceresi ve fısıltı sekmeleri ve seçilebilir sekiz simgesiyle başınızdaki işaret. |
 | **Mesajlar** | Bütün fısıltı şablonları ve `{etiket}` listesi. |
 | **Çubuk** | Çubuğun boyutu, konum kilidi, ortaya alma, panel altındaki düğmelerin hizası (sol, orta, sağ), bir sıradaki düğme sayısı ve küçük (sadece simge) çubuk. |
 

@@ -4030,6 +4030,26 @@ do
 		check(ns.UI.wordsTry("куплю портал в Громовой Утёс"):find("Thunder Bluff", 1, true) and ns.UI.wordsTry("куплю портал в Громовой Утёс"):find("on your key", 1, true), "trying a line")
 		check(ns.UI.wordsTry("продам портал"):find("Skipped", 1, true) and ns.UI.wordsTry("wtb port to tb"):find("by itself", 1, true) and ns.UI.wordsTry("hello") == "No request." and ns.UI.wordsTry("") == "", "what trying says")
 		check(#sent == 0 or whispers("Ali") == 0, "trying sends nothing")
+		-- the pool: pick a list on the left, add with Enter (several with commas, none twice), click a word to change it,
+		-- its X to take it out; the saved text stays one line with commas
+		local function listOf(s) for _, b in ipairs(w.lists) do if b.sel == s then return b end end end
+		listOf("water")._OnClick(listOf("water"))
+		local before = #Words.parts(Words.saved().water)
+		w.add:SetText("ウォーター, 水, ВОДА"); w.add._OnEnterPressed(w.add)
+		local water = Words.parts(Words.saved().water)
+		check(#water == before + 2 and water[#water] == "水" and w.cells[#water]._shown, "pool: two new words, вода not twice")
+		w.cells[#water]._OnClick(w.cells[#water]); check(w.add:GetText() == "水" and w.addBtn:GetText() == "Save", "pool: a click on a word puts it in the box")
+		w.add:SetText("お水"); w.add._OnEnterPressed(w.add)
+		water = Words.parts(Words.saved().water)
+		check(water[#water] == "お水" and #water == before + 2, "pool: the word is changed in its place")
+		w.cells[#water].del._OnClick(w.cells[#water].del)
+		check(#Words.parts(Words.saved().water) == before + 1 and not Words.saved().water:find("お水", 1, true), "pool: X takes it out")
+		check(Words.parse("ウォーター下さい", false, nil, "UC"), "pool: an added word is read at once")
+		listOf("city:OG")._OnClick(listOf("city:OG"))
+		check(w.title:GetText() == "Orgrimmar" and w.addBtn:GetText() == "Add", "pool: a city's words")
+		w.add:SetText("オーグリマー"); w.add._OnEnterPressed(w.add)
+		check(Words.saved().cities.OG:find("オーグリマー", 1, true), "pool: a city's own name")
+		print("  words pool: water=" .. Words.saved().water .. " | OG=" .. Words.saved().cities.OG)
 		ns.UI.wordsToggle(); check(not w.frame:IsShown(), "and closes")
 		db.words = nil; Words.changed()
 

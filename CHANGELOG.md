@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.17
+
+- **The Arcane Intellect setting moved to the Portals tab** (under Water and food): on the Settings tab it sat over the
+  Chat section.
+- **My own words is a word pool now:** the lists and your cities are on the left; the words of the one you pick are on
+  the right, each on its own. Type a word and press Enter to add it (several with commas), click a word to change it,
+  its X takes it out. A word that is not used (too short, too common, past the 40th) is grey. Words you saved before are
+  all there (both builds).
+
 ## 0.5.16
 
 - **A customer who joins from another city goes sooner when you want customers in your city:** with "Ask first in a
