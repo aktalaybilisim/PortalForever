@@ -29,18 +29,20 @@ sale, step by step.
 - **Nothing behind your back.** Every spell, every trade and every public advert is your own click or key press.
 - **Free, open source, no ads.** In English and Turkish.
 
-## New in 0.5.13
+## New in 0.5.17
 
-![New in 0.5.13](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/16_new.jpg)
+![New in 0.5.17](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/16_new.jpg)
 
-- **[Travel to a far zone](#travel-to-a-far-zone-wow-forever)** with a scroll: the addon finds the player who lets you in.
-- **Customers who are in a group already** are no longer lost: you ask to join theirs, and leave it when the work is done.
-- **Other mages cannot pull you into their raid** to sell their own portals: their invites are declined while you serve.
-- **One whisper, not three:** the city, your price and a map pin in one line. The ready texts vary, so you do not sound
-  like a machine.
-- **A no is a no.** Who declines, says "stop" or is in another city is not invited again and again.
-- **Any language:** add your own words for what your customers ask, or start from a ready list.
-- **Left click water, right click food** for your stock, and the countdown of a portal under its own button.
+- **Arcane Intellect for customers who use mana:** when nothing else waits on your key, the same key buffs them, in the
+  rank that lands on their level. Not while your mana is below 20% (you choose the number on the **Portals** tab).
+- **My own words, one by one:** pick a list or a city, type a word and press Enter. A click on a word changes it, its X
+  takes it out.
+- **Travel lists only players in an inn town** (WoW Forever): the scroll reaches nobody else.
+- **Travel with the service off:** Ctrl + left click on the bar's icon opens the window; while Ctrl is held the icon turns
+  into the scroll, grey when you have none.
+- **Away 30 seconds? Off they go:** when you ask players first, a customer who stays in another city is taken out of the
+  group with your next press after 30 seconds, not 2 minutes.
+- **Nothing blocked in a fight:** in a fight the window stays shut, and the chat says to try after it.
 
 Everything else is in the changelog.
 
@@ -54,6 +56,15 @@ Everything else is in the changelog.
   water", "inv uc pls", "40 water", "50s?".
 - **What it passes over:** other mages' adverts, group searches, and portals to the city you are standing in.
 - **You notice too:** each new request comes up in big letters on your screen, with a sound.
+
+## Requests in any language
+
+![Requests in any language](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/19_words.jpg)
+
+Trade and General are read in every language. When your customers ask in their own words, add them under
+**Settings > My own words**: pick a list (portal, water, food, asking...) or a city, type a word and press Enter. A click on
+a word changes it, its X takes it out. Ready lists for Russian, Turkish, German, French and Spanish, and a line to try them
+on. A request known only by your words waits for your key.
 
 ## Invited and answered for you
 
@@ -113,6 +124,14 @@ have a key of its own too. The buttons under the bar open a portal, conjure wate
 While the bar offers water for your stock, a left click or your key makes water, and a right click on the bar's icon or key
 makes food. Once you have the water you keep ready (5 stacks, set on the **Portals** tab), both make food, and the bar says so. WoW Forever and Classic Era; in retail
 Mana Buns are both.
+
+### Arcane Intellect for customers who use mana
+
+![Arcane Intellect for customers who use mana](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/20_int.jpg)
+
+When nothing they wait for is on your key, the key casts Arcane Intellect on a customer in your group who uses mana and
+has none, in the rank that lands on their level. Warriors and rogues are left out. Not while your mana is below 20%: the
+number and the switch are on the **Portals** tab. WoW Forever and Classic Era.
 
 ## Fill the portal before it closes
 
@@ -289,15 +308,18 @@ sona, adım adım gösterir.
 - **Sizden habersiz iş yapmaz.** Her büyü, her takas ve her genel reklam sizin tıklamanız ya da tuşunuzdur.
 - **Ücretsiz, açık kaynak, reklamsız.** Türkçe ve İngilizce.
 
-### 0.5.13 ile yeni
+### 0.5.17 ile yeni
 
-- **Uzak bölgeye gitme:** sizi yanına alacak oyuncuyu addon bulur, scroll ile gidersiniz.
-- **Zaten bir grupta olan müşteri** artık kaçmaz: grubuna katılma isteği gider, iş bitince o gruptan çıkarsınız.
-- **Başka mage'ler sizi raidine çekip** kendi portalını satamaz: servis açıkken davetleri reddedilir.
-- **Üç değil, tek fısıltı:** şehir, fiyatınız ve harita iğnesi aynı satırda. Hazır metinler değişir, makine gibi konuşmazsınız.
-- **Hayır, hayırdır.** Reddeden, "stop" diyen ya da başka şehirde olan oyuncu üst üste davet edilmez.
-- **Her dil:** müşterilerinizin kullandığı kelimeleri kendiniz ekleyin ya da hazır bir listeyle başlayın.
-- **Stokta sol tık su, sağ tık yemek;** açık portal da kendi düğmesinin altında geri sayar.
+- **Mana kullanan müşteriye Arcane Intellect:** tuşunuzda bekleyen başka iş kalmayınca aynı tuş, seviyesine uyan rank ile
+  buff basar. Mananız %20'nin altındaysa basmaz (sayıyı **Portallar** sekmesinden siz seçersiniz).
+- **Kendi kelimeleriniz tek tek:** bir liste ya da şehir seçin, kelimeyi yazıp Enter'a basın. Kelimeye tıklayınca
+  düzeltilir, yanındaki X ile silinir.
+- **Travel yalnız hanı olan kasabalardaki oyuncuları listeler** (WoW Forever): scroll başkasına ulaşmaz.
+- **Servis kapalıyken Travel:** çubuğun simgesine Ctrl + sol tık pencereyi açar; Ctrl basılıyken simge scroll'a döner,
+  çantada scroll yoksa soluk görünür.
+- **30 saniye uzakta kalan gider:** önce soruyorsanız başka şehirde kalan müşteri 2 dakika değil, 30 saniye sonra
+  bir sonraki basışınızla gruptan çıkar.
+- **Savaşta engellenen bir şey yok:** savaşta pencere açılmaz, sohbet de savaştan sonra denemenizi söyler.
 
 Kalanı değişiklik listesindedir.
 
@@ -309,6 +331,13 @@ Kalanı değişiklik listesindedir.
   "inv uc pls", "40 water", "50s?".
 - **Neleri geçer:** başka büyücülerin reklamlarını, grup aramalarını ve bulunduğunuz şehre istenen portalları.
 - **Siz de duyarsınız:** her yeni istek ekranda büyük harflerle ve sesle görünür.
+
+### Her dilde istek
+
+Trade ve General her dilde okunur. Müşterileriniz kendi kelimeleriyle istiyorsa onları **Ayarlar > Kendi kelimelerim**
+penceresine ekleyin: bir liste (portal, su, yemek, istek...) ya da şehir seçin, kelimeyi yazıp Enter'a basın. Kelimeye
+tıklayınca düzeltilir, yanındaki X ile silinir. Rusça, Türkçe, Almanca, Fransızca ve İspanyolca hazır listeler ve denemek
+için bir satır vardır. Yalnız sizin kelimelerinizle tanınan istek tuşunuzu bekler.
 
 ### Davet de cevap da kendiliğinden
 
@@ -357,6 +386,12 @@ Başka şehirde olan müşteri size rune harcatmaz: portalı, yanınıza gelene 
 Çubuk stok için su önerirken sol tık ya da tuşunuz su yapar, çubuğun simgesine ya da tuşuna sağ tık yemek yapar. Hazırda
 tutulacak su tamamlanınca (5 stack, **Portallar** sekmesinden değişir) ikisi de yemek yapar, çubuk da bunu yazar. WoW Forever ve Classic Era içindir;
 retail'de Mana Bun ikisinin yerine geçer.
+
+### Mana kullanan müşteriye Arcane Intellect
+
+Tuşunuzda müşterinin beklediği bir şey kalmayınca tuş, grubunuzda mana kullanan ve buff'ı olmayan müşteriye seviyesine
+uyan rank ile Arcane Intellect basar. Warrior ve rogue'a basmaz. Mananız %20'nin altındaysa basmaz: sayı da açma kapama da
+**Portallar** sekmesindedir. WoW Forever ve Classic Era içindir.
 
 ### Portal kapanmadan dolsun
 

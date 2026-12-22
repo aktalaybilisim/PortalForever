@@ -78,11 +78,14 @@ crop("120326_232954", (601, 189, 1338, 242), "tab_earned")
 crop(os.path.join(SRC, "portal_window.png"), (2, 272, 417, 363), "bar_forever")
 crop(os.path.join(ROOT, "media", "shot_bar_classic.png"), (11, 11, 505, 113), "bar_era")
 crop(RETAIL % "121526_092150", (49, 447, 470, 537), "bar_retail")
+# the My own words window (0.5.17), without its title bar; a screenshot the user sent, no name in it
+crop(r"C:\Users\Sabri AKTALAY\AppData\Local\Temp\claude\29a7eea5530696c8\f90737b5-764d-4329-b193-88d0047e326e\images\21.png",
+     (18, 102, 706, 562), "words_window")
 
 # ---- the addon's own things, drawn -------------------------------------------------------------------------------
 GOLD, GREEN, RED = "#dba93d", "#4ccc66", "#e6382e"
 LEFT = "linear-gradient(0deg,#0d0805b0,#0d080500 18%)," + LEFT  # a darker foot: the corner note stays readable
-ORG, UC, TB, WATER, FOOD = "ico_org", "ico_uc", "ico_tb", "ico_water", "ico_food"
+ORG, UC, TB, WATER, FOOD, INT = "ico_org", "ico_uc", "ico_tb", "ico_water", "ico_food", "ico_int"  # ico_int: game_art.py, spell 10157
 CSS = """<style>
 .g,.g *{font-family:'Arial Narrow',sans-serif;letter-spacing:0}
 .fr{position:absolute;border:1.4px solid #a58a4c;border-radius:3px;box-shadow:0 0 0 1px #05070a,inset 0 0 0 1px #05070a,inset 0 0 0 2px #5a4f35}
@@ -375,14 +378,14 @@ JOIN = '<circle cx=34 cy=34 r=13 /><path d="M12 80c0-16 9-26 22-26s22 10 22 26M6
 TALK = '<path d="M14 20h72v44H46L28 82V64H14z"/><path d="M30 36h40M30 49h26" stroke-width=5 />'
 WORDS = '<path d="M16 82 36 20l20 62M23 62h26"/><path d="M62 48h28M76 40v8M86 48c-2 16-12 28-24 34M66 58c4 10 14 20 24 24" stroke-width=5 />'
 NO = '<circle cx=50 cy=50 r=34 /><path d="M26 26l48 48"/>'
-C["16_new"] = page("bg_beach", DARK, CSS + '''<div class=in><h1>New in 0.5.13</h1></div>
+C["16_new"] = page("bg_beach", DARK, CSS + '''<div class=in><h1>New in 0.5.17</h1></div>
 <div class=abs style="left:96px;top:226px;width:1728px;display:flex;flex-wrap:wrap;gap:30px 44px">'''
-    + new(btn("ico_scroll", z=118), "Travel to a far zone", "Pick a zone, ask a player there for an invite, take the scroll. WoW Forever.")
-    + new(tile(JOIN, 118), "Customers in a group", "You ask to join theirs, and leave it once they tipped and went through.")
-    + new(tile(TALK, 118), "One whisper, not three", "City, price and map pin in one line, and not the same words each time.")
-    + new(tile(NO, 118), "A no is a no", "Who declines or says stop is left alone. At most 2 invites in 30 minutes.")
-    + new(tile(WORDS, 118), "Any language", "Add your own words for portal, water and the cities, or a ready list.")
-    + new(btn(WATER, 40, z=118), "Left water, right food", "Two clicks for the stock. An open portal counts down under its own button.")
+    + new(btn(INT, z=118), "Arcane Intellect for customers", "Who uses mana gets it, in the rank their level takes. Not under 20% of your mana.")
+    + new(tile(WORDS, 118), "Your own words, one by one", "Pick a list, type a word, press Enter. A click changes it, its X takes it out.")
+    + new(btn("ico_scroll", z=118), "Travel lists inn towns only", "The scroll reaches only players in a town with an inn. WoW Forever.")
+    + new(key("Ctrl", 118, 118, 40), "Travel with the service off", "Ctrl + click on the bar's icon opens it; the icon turns into the scroll.")
+    + new(tile(LEAVE, 118), "Away 30 seconds? Off they go", "When you ask first, who stays in another city goes on your key after 30 s.")
+    + new(tile(NO, 118), "Nothing blocked in a fight", "In a fight the window stays shut, and the chat says to try after it.")
     + '''</div>''' + NOTE)
 
 C["17_window"] = page("bg_uc", LEFT, CSS + '''<div class=in><div style="width:690px"><h1>Your customers in one window</h1>
@@ -390,5 +393,29 @@ C["17_window"] = page("bg_uc", LEFT, CSS + '''<div class=in><div style="width:69
 <p class=s>Below it the one-key bar: what comes next, how long your portal stands, and your runes, water and food.</p>
 <p class=s style="color:#cdbd9f;font-size:30px">A screenshot of WoW Forever. The players' names are covered.</p></div></div>
 <img class="shot abs" src=portal_window.png style="left:880px;top:72px;width:940px">''')
+
+
+C["19_words"] = page("bg_org", LEFT, CSS + '''<div class=in><div style="width:700px"><h1>Requests in any language</h1>
+<p class=s>A player asks in Russian, Japanese or in short forms of their own? Add their words under Settings &gt; My own words.</p>
+<p class=s>Pick a list or a city, type a word, press Enter. A click on a word changes it, its X takes it out.</p>
+<p class=s>Ready lists for five languages, and a line to try them on.</p>
+<p class=lab style="margin-top:30px;color:#cdbd9f">Screenshot of WoW Forever.</p></div></div>
+<img class="shot abs" src=words_window.png style="left:830px;top:150px;width:1000px">''')
+
+
+def cls(name, lit):
+    return ('<div style="width:150px;text-align:center"><img src=%s.png style="width:112px;height:112px;%s">'
+            '<div class=lab style="margin-top:6px;font-size:30px;line-height:1.1;color:%s">%s</div></div>'
+            % (name, "" if lit else "filter:grayscale(1) brightness(.45)", "#f1e6d0" if lit else "#a99f90", name if lit else name + "<br>no mana"))
+
+
+C["20_int"] = page("bg_path", ALL, CSS + '''<div class=in><h1>Arcane Intellect for customers who use mana</h1>
+<p class=s style="width:1700px">Once nothing they wait for is on your key, the same key buffs them, in the rank that lands on their level.</p></div>
+<div class=abs style="left:96px;top:380px">''' + bar(2, INT, "Arcane Intellect: Priest", "Next advert&nbsp; 3:12", .36) + '''</div>
+<div class=abs style="left:96px;top:640px;width:860px"><p class=s style="margin:0">Not while your mana is under 20%: you choose the number, next to the setting on the Portals tab.</p>
+<p class=lab style="margin-top:20px;color:#cdbd9f">WoW Forever and Classic Era.</p></div>
+<div class=abs style="left:1170px;top:400px;width:600px;display:flex;flex-wrap:wrap;gap:26px 75px">'''
+    + "".join(cls(c, c not in ("Warrior", "Rogue")) for c in ("Priest", "Druid", "Hunter", "Paladin", "Shaman", "Warlock", "Mage", "Warrior", "Rogue"))
+    + '''</div>''' + NOTE)
 
 render(C)

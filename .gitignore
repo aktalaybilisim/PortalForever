@@ -3,3 +3,4 @@ node_modules/
 *.zip
 .claude/
 graphify-out/
+tools/gallery/src/_*.ttf

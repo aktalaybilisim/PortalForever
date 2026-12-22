@@ -23,6 +23,8 @@ SRC = os.path.join(HERE, "src")  # the crops the cards use: kept in the repo, so
 OUT = os.path.join(ROOT, "media", "gallery")
 SHOTS = r"D:\World of Warcraft\_forever_\Screenshots\WoWScrnShot_%s.jpg"
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+# Chrome when Edge makes no picture: an Edge waiting for its update to finish exits without one
+BROWSERS = [EDGE, r"C:\Program Files\Google\Chrome\Application\chrome.exe"]
 
 CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@600;700&family=Marcellus&display=swap');
@@ -134,15 +136,19 @@ def render(cards):
         with io.open(page_file, "w", encoding="utf-8", newline="\n") as f:
             f.write(cards[n])
         try:
-            subprocess.run(
-                [EDGE, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--user-data-dir=" + os.path.join(tmp, "edge"),
-                 "--window-size=1920,1080", "--virtual-time-budget=6000", "--screenshot=" + png,
-                 "file:///" + page_file.replace("\\", "/")],
-                capture_output=True, timeout=90)
+            for browser in BROWSERS:
+                if os.path.exists(png) or not os.path.exists(browser):
+                    continue
+                subprocess.run(
+                    [browser, "--headless=new", "--disable-gpu", "--hide-scrollbars",
+                     "--user-data-dir=" + os.path.join(tmp, os.path.basename(browser)),
+                     "--window-size=1920,1080", "--virtual-time-budget=6000", "--screenshot=" + png,
+                     "file:///" + page_file.replace("\\", "/")],
+                    capture_output=True, timeout=90)
         finally:
             os.remove(page_file)
         if not os.path.exists(png):
-            sys.exit("Edge made no picture of " + n)
+            sys.exit("No browser made a picture of " + n)
         im = Image.open(png).convert("RGB")
         if im.size != (1920, 1080):
             sys.exit("%s is %dx%d, not 1920x1080" % ((n,) + im.size))
