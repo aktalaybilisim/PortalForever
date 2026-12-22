@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **A customer who joins from another city goes sooner when you want customers in your city:** with "Ask first in a
+  whisper" or "Look them up with /who first", who stays in another city is removed with your next press after 30
+  seconds, not 2 minutes. Thanks to LootFever for the idea (GitHub PR 4).
+- **Arcane Intellect for customers who use mana:** once nothing they wait for is on your key (portal, water, food,
+  trade, the next invite), the key casts Arcane Intellect on a grouped customer who uses mana and has none, in a rank
+  that lands on their level. Not while your mana is below 20% (you can change it), and switched off with
+  **Arcane Intellect** on the Settings tab (WoW Forever and Classic Era).
+
 ## 0.5.15
 
 - **The Travel window lists only players in an inn town (WoW Forever):** the scroll reaches nobody else, yet the

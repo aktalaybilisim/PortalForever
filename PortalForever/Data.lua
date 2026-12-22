@@ -166,6 +166,12 @@ ns.ICON_RUNE = "Interface\\Icons\\INV_Misc_Rune_08"
 ns.ICON_INVITE = "Interface\\Icons\\INV_Letter_15" -- the step that invites the next request
 ns.ICON_WHO = "Interface\\Icons\\INV_Misc_Spyglass_03" -- the step that looks up the next customer's city
 ns.ICON_KICK ="Interface\\Icons\\Ability_Vanish" -- the step that removes served customers from the group
+-- Arcane Intellect for customers who use mana: every rank, lowest first, and the level each rank is learned at. A rank
+-- lands only on a player at most 10 levels below that ("target is too low level"). Arcane Brilliance counts as had.
+ns.ARCANE_INT = { 1459, 1460, 1461, 10156, 10157 }
+ns.ARCANE_INT_LEVELS = { 1, 14, 28, 42, 56 }
+ns.ARCANE_INT_AURAS = { 1459, 1460, 1461, 10156, 10157, 23028 }
+ns.ICON_INT = "Interface\\Icons\\Spell_Holy_MagicalSentry"
 -- The addon's own logo (Media\Logo.tga, drawn by tools\make_logo.py): window portrait, addon list, the bar when idle.
 ns.LOGO = "Interface\\AddOns\\PortalForever\\Media\\Logo"
 ns.ICON_IDLE = ns.LOGO
@@ -202,6 +208,8 @@ ns.DEFAULTS = {
 	foodStacks = 1,
 	keepWater = 2,          -- stacks to keep ready; the button conjures when there are fewer
 	keepFood = 1,
+	buffInt = true,         -- Arcane Intellect on a grouped customer who uses mana, once nothing else waits on the key
+	buffIntMana = 20,       -- ... not while our own mana is below this percent (0-100)
 	bonusOn = true,         -- a big tip gets water and food as a gift, put into the same trade window
 	bonusMinCopper = 5000,  -- the smallest tip that gets the gift, in copper (50 silver); set as gold / silver / copper
 	bonusWater = 1,         -- gift stacks

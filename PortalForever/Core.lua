@@ -1946,6 +1946,13 @@ end
 -- Served customers whose removal time has come. The Forever client blocks UninviteUnit from a timer, so the ticker
 -- only marks them (kickDue) and the next click of the one-key button removes them (Core.kickDue, from PostClick).
 local AWAY_LIMIT = 120 -- seconds a grouped customer may stay in another city before the next key press removes them
+-- ... when the invite choice asks for customers in our city ("Ask first" or "/who first"): who joins from another city
+-- has 30 s to come (idea from LootFever, GitHub PR 4)
+local AWAY_LIMIT_SAME = 30
+function Core.awayLimit()
+	local mode = ns.Ask and ns.Ask.mode()
+	return (mode == "ask" or mode == "who") and AWAY_LIMIT_SAME or AWAY_LIMIT
+end
 function Core.kickDueList(except)
 	local list = {}
 	for _, e in ipairs(queue) do
@@ -2858,6 +2865,114 @@ local function tipNeeded(e)
 	return db.tipFirst and true or false
 end
 
+-- Arcane Intellect ------------------------------------------------------------------------------
+-- Does this unit have Arcane Intellect (or Brilliance)? true / false, nil when the game does not tell (a secret value).
+function Core.hasIntBuff(unit)
+	local ids, names = {}, {}
+	for _, id in ipairs(ns.ARCANE_INT_AURAS) do
+		ids[id] = true
+		local n = Core.spellName(id)
+		if n then names[n] = true end
+	end
+	for i = 1, 40 do
+		local name, id
+		if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+			local ok, d = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HELPFUL")
+			if not ok then return nil end
+			if not d then return false end
+			if issecretvalue and issecretvalue(d) then return nil end
+			name, id = d.name, d.spellId
+		elseif UnitBuff then
+			local ok, n, _, _, _, _, _, _, _, sid = pcall(UnitBuff, unit, i)
+			if not ok then return nil end
+			if not n then return false end
+			name, id = n, sid
+		else
+			return nil
+		end
+		if issecretvalue and (issecretvalue(name) or issecretvalue(id)) then return nil end
+		if (id and ids[id]) or (name and names[name]) then return true end
+	end
+	return false
+end
+
+-- Our mana in percent, or nil when unknown.
+function Core.manaPercent()
+	if not (UnitPower and UnitPowerMax) then return nil end
+	local ok, cur = pcall(UnitPower, "player", 0)
+	local ok2, max = pcall(UnitPowerMax, "player", 0)
+	if not (ok and ok2) or (issecretvalue and (issecretvalue(cur) or issecretvalue(max))) then return nil end
+	cur, max = tonumber(cur), tonumber(max)
+	if not (cur and max and max > 0) then return nil end
+	return cur * 100 / max
+end
+
+-- The Arcane Intellect to cast on a player of this level: the highest rank we know that lands on them, as the name the
+-- button casts ("Arcane Intellect(Rank 3)" when it is not our top rank), or nil.
+function Core.intSpellFor(level)
+	level = tonumber(level)
+	local top = Core.knownRank(ns.ARCANE_INT)
+	if not top then return nil end
+	for i = #ns.ARCANE_INT, 1, -1 do
+		local id = ns.ARCANE_INT[i]
+		if spellKnown(id) and (not level or ns.ARCANE_INT_LEVELS[i] - 10 <= level) then
+			local name = Core.spellName(id)
+			if not name then return nil end
+			if id == top then return name end
+			local sub = (C_Spell and C_Spell.GetSpellSubtext) or GetSpellSubtext
+			local ok, rank = pcall(sub or function() end, id)
+			if ok and type(rank) == "string" and rank ~= "" and not (issecretvalue and issecretvalue(rank)) then
+				return name .. "(" .. rank .. ")"
+			end
+			return nil -- no rank to name: the top one would not land on them
+		end
+	end
+	return nil
+end
+
+-- Can our spell reach this unit? true / false, nil when unknown.
+function Core.unitReady(unit)
+	local function yes(fn, ...)
+		if not fn then return nil end
+		local ok, v = pcall(fn, ...)
+		if not ok or (issecretvalue and issecretvalue(v)) then return nil end
+		return v
+	end
+	if yes(UnitIsDeadOrGhost, unit) then return false end
+	if yes(UnitIsConnected, unit) == false then return false end
+	return true
+end
+
+-- The step: Arcane Intellect for a grouped customer who uses mana and has none, in reach, while our mana is at or above
+-- db.buffIntMana percent. Given up after three presses that did not land (too low level, out of sight).
+function Core.intBuffAction(isFar)
+	if not db.buffInt then return nil end
+	if not Core.knownRank(ns.ARCANE_INT) then return nil end
+	local mana = Core.manaPercent()
+	if not mana or mana < (tonumber(db.buffIntMana) or 20) then return nil end
+	local display = Core.spellName(ns.ARCANE_INT[1]) or "Arcane Intellect"
+	for _, e in ipairs(queue) do
+		local unit = e.unit
+		if e.state == "grouped" and unit and not isFar(e) and not e.ported and not e.kickDue and not e.awayOut
+			and (e.intPresses or 0) < 3 and UnitExists and UnitExists(unit) and Core.usesMana(unit) == true
+			and Core.unitReady(unit) and Core.hasIntBuff(unit) == false then
+			local spell = Core.intSpellFor(Core.levelOf(e))
+			local fn = (C_Spell and C_Spell.IsSpellInRange) or IsSpellInRange
+			local inRange
+			if spell and fn then
+				local ok, r = pcall(fn, spell, unit)
+				if ok and not (issecretvalue and issecretvalue(r)) then inRange = r == true or r == 1 end
+			end
+			if inRange == nil then inRange = interactDistance(unit, 4) end
+			if spell and inRange then
+				return { kind = "spell", spell = spell, unit = unit, entry = e, buff = true, icon = ns.ICON_INT,
+					text = display .. ": " .. e.short }
+			end
+		end
+	end
+	return nil
+end
+
 local computeAction
 
 -- Our mark and the removal of served customers ride along with the next click (portal, conjure, trade, scroll): the
@@ -3069,6 +3184,11 @@ computeAction = function()
 	-- 3c. invite the next request: after everything the customers in the group wait for, before the stock
 	local nextUp = Core.nextInvite()
 	if nextUp then return nextUp end
+
+	-- 3d. Arcane Intellect for a customer who uses mana: only once nothing they wait for is on the key, so it never
+	-- holds up a portal, water, a trade or the next invite
+	local buff = Core.intBuffAction(far)
+	if buff then return buff end
 
 	-- 4. keep some stock ready: the key and a left click make the water, a right click the food meanwhile
 	if db.sellWater and waterSpell and haveW < (tonumber(db.keepWater) or 0) * ns.STACK_SIZE then
@@ -4294,15 +4414,16 @@ local function start()
 					e.gone = true; dirty = true
 				end
 			end
-			-- invited from Trade chat (heard in every capital) and still in another city after AWAY_LIMIT seconds: out
+			-- invited from Trade chat (heard in every capital) and still in another city after Core.awayLimit() seconds: out
 			-- with the next key press, so nobody stays in the group for a portal they do not come to
 			if e.state == "grouped" and not e.remote and not e.ported and pending(e) and Core.isAway(e) then
 				e.awaySince = e.awaySince or t
-				if not e.awayOut and t - e.awaySince >= AWAY_LIMIT then
+				local limit = Core.awayLimit()
+				if not e.awayOut and t - e.awaySince >= limit then
 					e.awayOut, e.kickDue = true, true
 					log(L("Başka şehirde kaldı, çıkarılacak: ", "Stayed in another city, to be removed: ") .. tostring(e.short))
 					Print(string.format(L("%s %d sn'dir başka şehirde: sonraki tuşla gruptan çıkar.",
-						"%s has been in another city for %d s: removed with your next key press."), e.short, AWAY_LIMIT))
+						"%s has been in another city for %d s: removed with your next key press."), e.short, limit))
 					dirty = true
 				end
 			elseif e.awaySince then

@@ -182,6 +182,9 @@ One choice on the **Settings** tab changes this:
 Who says they are in your city, or asks in /say or /yell next to you, is not asked or looked up. With "Convert to raid when
 the group is full" ticked, your press on an invite also turns the full group into a raid.
 
+A customer who joins while in another city is offered no portal until they come. With the two "first" choices your next
+press removes them after 30 seconds there; with the other two after 2 minutes.
+
 With the invite goes one whisper. It holds the city, your price and a map pin (the `mapPin` text) to where you stand:
 
 | Situation | Whisper |
@@ -256,6 +259,7 @@ The row turns green (**In group**). Then:
 | 3 | A water, food or lockbox customer is in the group: open the trade | "Open trade: Ali" |
 | 3b | A portal customer has not tipped: open the trade for the tip (after the portal, or before it if you ask for the tip first). Offered once per player. | "Trade for the tip: Ali" |
 | 3c | A request waits and your group has room: invite the player | "Invite: Veli (a portal to Orgrimmar)" |
+| 3d | A customer in the group uses mana and has no Arcane Intellect: cast it on them (in a rank that lands on their level; not while your mana is below 20%, which you can change; off with **Arcane Intellect** on the Settings tab) | "Arcane Intellect: Ali" |
 | 4 | Keep the stock you set ready | "Left water (20), right food (0)": the key or a left click makes water, a right click on the icon or the key food. "Water full (100), make food (0)" once the water you keep ready is there |
 | 5 | Waiting: on a tip, a city, a player who wants the city you are in, or a missing scroll | "Waiting for the tip: Ali" |
 
@@ -480,7 +484,7 @@ The pictures show the English interface (the Turkish one has the same layout); p
 | **Portals** | Portal buttons with labels, runes, water, food and scroll counts, the portal options, water and food amounts, stock to keep, and the big-tip gift. |
 | **Advert** | Advert text with a live preview and character count, price, channel, reminder minutes, the send button, and the stuck-player advert with its price and options. |
 | **History** | The last 14 days (customers, portals, water, food, earnings), the last 18 tips and a reset button. |
-| **Settings** | Automatic actions, removal delay, what you sell, lockbox level, look, channels to listen to, the ignore list and the blacklist, on-screen alerts, the Portal chat window and whisper tabs, and the mark over your head with its eight icons to pick from. |
+| **Settings** | Automatic actions, removal delay, what you sell, lockbox level, Arcane Intellect for customers and the mana it leaves you, look, channels to listen to, the ignore list and the blacklist, on-screen alerts, the Portal chat window and whisper tabs, and the mark over your head with its eight icons to pick from. |
 | **Messages** | Every whisper template, with the list of `{tokens}`. |
 | **Bar** | The bar's size, position lock, move to center, the alignment of the buttons under the panel (left, center, right), buttons in a row, and the small (icon only) bar. |
 

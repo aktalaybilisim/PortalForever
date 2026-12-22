@@ -1248,6 +1248,58 @@ do
 	Core.clear()
 end
 
+-- Arcane Intellect: a grouped customer who uses mana and has none gets it from the key, once nothing else waits, in a
+-- rank that lands on their level; not below our mana limit, not on who has it, not on a warrior, not when switched off
+do
+	clock = clock + 400
+	Core.clear()
+	db.enabled = true
+	local saved = { IsSpellKnown, UnitClass, UnitPower, UnitPowerMax, C_UnitAuras, IsSpellInRange, GetSpellSubtext, UnitLevel, UnitName,
+		db.keepWater, db.keepFood }
+	db.keepWater, db.keepFood = 0, 0
+	IsSpellKnown = function(id) return id == 1459 or id == 1460 or id == 1461 or id == 10156 or id == 10157 or saved[1](id) end
+	local class, mana, auras, level = "PRIEST", 50, {}, 30
+	UnitName = function(u) if u == "party1" then return "Rahip" end if u == "player" then return "Mage" end end
+	UnitClass = function(u) if u == "party1" then return "Priest", class end return "Mage", "MAGE" end
+	UnitPower = function() return mana end
+	UnitPowerMax = function() return 100 end
+	C_UnitAuras = { GetAuraDataByIndex = function(_, i) return auras[i] end }
+	IsSpellInRange = function() return 1 end
+	GetSpellSubtext = function(id) for i, r in ipairs(ns.ARCANE_INT) do if r == id then return "Rank " .. i end end end
+	UnitLevel = function(u) return u == "party1" and level or 60 end
+	Core.queue[1] = { key = "rahip", first = "rahip", short = "Rahip", name = "Rahip", state = "grouped", unit = "party1" }
+	local function step() local a = Core.nextAction(); return a and a.buff and a.spell or "-" end
+	local low = step()
+	level = 60
+	local top = step()
+	ns.UI.applyAction()
+	local btn = _G.PortalForeverBar.action
+	local onUnit = btn:GetAttribute("unit") or (btn:GetAttribute("macrotext") or ""):match("/cast %[@(%w+)%]")
+	mana = 15
+	local lowMana = step()
+	mana = 50
+	auras = { { name = GetSpellInfo(10157), spellId = 10157 } }
+	local had = step()
+	auras = {}
+	class = "WARRIOR"
+	local warrior = step()
+	class = "PRIEST"
+	db.buffInt = false
+	local off = step()
+	db.buffInt = true
+	Core.queue[1].intPresses = 3
+	local tried = step()
+	Core.clear()
+	IsSpellKnown, UnitClass, UnitPower, UnitPowerMax, C_UnitAuras, IsSpellInRange, GetSpellSubtext, UnitLevel, UnitName,
+		db.keepWater, db.keepFood = unpack(saved, 1, 11)
+	print("  arcane intellect: level 30 " .. low .. ", level 60 " .. top .. " @" .. tostring(onUnit) .. ", mana 15% " .. lowMana
+		.. ", had " .. had .. ", warrior " .. warrior .. ", off " .. off .. ", after 3 presses " .. tried)
+	if low ~= GetSpellInfo(1461) .. "(Rank 3)" then error("arcane intellect: a level 30 customer should get rank 3") end
+	if top ~= GetSpellInfo(10157) or onUnit ~= "party1" then error("arcane intellect: the top rank, cast on the customer") end
+	if lowMana ~= "-" then error("arcane intellect: not below the mana limit") end
+	if had ~= "-" or warrior ~= "-" or off ~= "-" or tried ~= "-" then error("arcane intellect: not on who has it, a warrior, when off, or after 3 presses") end
+end
+
 -- no lower rank than we conjure for their level: a level 60 player gets only level 55 water, not level 45 leftovers
 do
 	local known = IsSpellKnown
@@ -1321,6 +1373,17 @@ do
 	if early ~= 0 then error("away: not removed before two minutes") end
 	if #due ~= 1 or due[1] ~= e then error("away: removed with the next key press after two minutes in another city") end
 	if back ~= 0 or e.awayOut then error("away: coming to our city takes the removal back") end
+	-- the invite choice asks for customers in our city ("/who first"): 30 s, not two minutes
+	local mode = ns.Ask.mode()
+	ns.Ask.setMode("who")
+	theirMap = 1454
+	handlers.tick(); clock = clock + 20; handlers.tick()
+	local early30 = #Core.kickDueList()
+	clock = clock + 11; handlers.tick()
+	local due30 = #Core.kickDueList()
+	ns.Ask.setMode(mode)
+	print("  away, /who first: due at 20 s=" .. early30 .. " at 31 s=" .. due30 .. " (limit " .. Core.awayLimit() .. " s back in mode " .. mode .. ")")
+	if early30 ~= 0 or due30 ~= 1 then error("away: with /who first a customer in another city goes after 30 s") end
 	UnitName, UnitExists, CheckInteractDistance, C_Map.GetBestMapForUnit, C_Map.GetMapInfo, UnitIsVisible = names, exists, dist, maps, info, seen
 	db.tipFirst, mark = tipFirst, markBefore
 	Core.clear()

@@ -778,6 +778,8 @@ local function afterClick(b, mouse, down)
 		Core.changed()
 	end
 	if a.kind == "who" then ns.Ask.look(a.entry) end
+	-- Arcane Intellect: a press that does not land (too low level, out of sight) is not offered forever
+	if a.buff and a.entry then a.entry.intPresses = (a.entry.intPresses or 0) + 1 end
 	if a.kind == "trade" and GetTime() - lastTradeClick > 0.5 then
 		lastTradeClick = GetTime()
 		Core.openTrade(a.entry)
@@ -1424,11 +1426,11 @@ function UI.applyAction(tick)
 		or (a.kind == "mark" and a.marker and "macro") or nil
 	local spell = kind == "spell" and a.spell or nil
 	local item = kind == "item" and a.item or nil
-	local unit = kind == "item" and a.unit or nil
+	local unit = (kind == "item" or kind == "spell") and a.unit or nil
 	local macro = kind == "macro" and ("/tm [@player] " .. a.marker) or nil
 	if a.markWith then
 		-- our mark rides along: /tm first (instant), then the action itself; a trade runs in PostClick
-		local line = (kind == "spell" and ("\n/cast " .. spell))
+		local line = (kind == "spell" and ("\n/cast " .. (unit and ("[@" .. unit .. "] ") or "") .. spell))
 			or (kind == "item" and ("\n/use " .. (unit and ("[@" .. unit .. "] ") or "") .. item)) or ""
 		kind, spell, item, unit = "macro", nil, nil, nil
 		macro = "/tm [@player] " .. a.markWith .. line
@@ -2960,11 +2962,11 @@ local function buildSettingsPage(p)
 			L("İstek görünür görünmez davet gider: hızlı olan müşteriyi alır. Başka şehirde olduğunu yazan, daveti reddeden ya da \"dur\" diyen davet edilmez.",
 				"The invite goes out as soon as a request is seen, the quick mage gets the customer. Not to who says they are in another city, declined or said \"stop\".") },
 		{ "ask", L("Önce fısıltıyla sor: burada mısın?", "Ask first in a whisper: are you here?"),
-			L("Yerini yazmayana davetten önce bir kez \"Ben Orgrimmar'dayım, sen de burada mısın?\" diye fısıldanır. Evet diyen kendiliğinden davet edilir. 15 saniyede cevap gelmezse davet tek tuşunda çıkar. Beklerken müşteriyi başka bir mage alabilir.",
-				"Who does not say where they are is whispered once before the invite: \"I'm in Orgrimmar, are you here too?\" A yes is invited by itself. Without an answer in 15 seconds the invite is on your one key. Another mage may take the customer while you wait.") },
+			L("Yerini yazmayana davetten önce bir kez \"Ben Orgrimmar'dayım, sen de burada mısın?\" diye fısıldanır. Evet diyen kendiliğinden davet edilir. 15 saniyede cevap gelmezse davet tek tuşunda çıkar. Beklerken müşteriyi başka bir mage alabilir. Başka şehirden gruba giren orada 30 saniye kalınca çıkarılır, 2 dakika değil.",
+				"Who does not say where they are is whispered once before the invite: \"I'm in Orgrimmar, are you here too?\" A yes is invited by itself. Without an answer in 15 seconds the invite is on your one key. Another mage may take the customer while you wait. Who joins from another city goes after 30 seconds there, not 2 minutes.") },
 		{ "who", L("Önce /who ile şehrine bak (tuş ister)", "Look them up with /who first (needs your key)"),
-			L("Yerini yazmayan her müşteri için tek tuşuna bir kez basman gerekir: oyun /who aramasına yalnız tuşla, 5 saniyede bir izin verir. Aynı şehirdeyse davet kendiliğinden gider, başka yerdeyse gitmez. Bulunamazsa davet tek tuşunda çıkar.",
-				"Needs one press of your key for each customer who does not say where they are: the game allows a /who search only from a key press, 5 s apart. In your city: invited by itself. Somewhere else: not. Not found: the invite is on your one key.") },
+			L("Yerini yazmayan her müşteri için tek tuşuna bir kez basman gerekir: oyun /who aramasına yalnız tuşla, 5 saniyede bir izin verir. Aynı şehirdeyse davet kendiliğinden gider, başka yerdeyse gitmez. Bulunamazsa davet tek tuşunda çıkar. Başka şehirden gruba giren orada 30 saniye kalınca çıkarılır, 2 dakika değil.",
+				"Needs one press of your key for each customer who does not say where they are: the game allows a /who search only from a key press, 5 s apart. In your city: invited by itself. Somewhere else: not. Not found: the invite is on your one key. Who joins from another city goes after 30 seconds there, not 2 minutes.") },
 		{ "key", L("Her daveti tuşumla ben gönderirim", "I send every invite with my key"),
 			L("Hiçbir istek kendiliğinden davet edilmez, sıradaki davet tek tuşunda çıkar. \"inv\" fısıldayan yine kendiliğinden davet edilir.",
 				"No request is invited by itself, the next invite is on your one key. Who whispers you \"inv\" is still invited by itself.") },
@@ -3023,6 +3025,16 @@ local function buildSettingsPage(p)
 	check(p, L("Yemek", "Food"), 180, -220, "sellFood")
 	check(p, L("Kutu açma", "Lockboxes"), 250, -220, "sellLockbox")
 	numberSetting(p, L("Açabildiğin kutu seviyesi", "Lockbox level you can open"), "lockboxSkill", 4, -246, 1, 300, 250)
+	-- Arcane Intellect for customers who use mana, and the mana it leaves us
+	local int = check(p, "Arcane Intellect", 355, -220, "buffInt")
+	int:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(T(L("Mana kullanan müşteriye tek tuşla Arcane Intellect basılır: portal, su, trade ve davet bittikten sonra, servisi bekletmeden. Manan aşağıdaki yüzdenin altındaysa basılmaz.",
+			"Your one key casts Arcane Intellect on a customer who uses mana: after the portal, water, trade and invite, so the service never waits for it. Not while your mana is below the percent below.")), 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	int:SetScript("OnLeave", hideTip)
+	numberSetting(p, L("Buff için en az mana (%)", "Min mana for the buff (%)"), "buffIntMana", 355, -246, 0, 100, 150)
 
 	label(p, L("Görünüm", "Look"), 0, -276, F_HEAD)
 	check(p, L("Tek tuş çubuğunu göster", "Show the one-key bar"), 0, -294, nil,
