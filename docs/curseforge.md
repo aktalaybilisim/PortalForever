@@ -7,7 +7,7 @@ Sell portals, water and food as a mage, on one key: it finds the customers, invi
 
 **Sell portals, water and food as a mage, on one key.** For WoW Forever (1.60.1), WoW Classic Era (1.15.9) and retail WoW (Midnight, 12.x), in one download.
 
-![Sell portals, water and food on one key](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/01_hero.jpg)
+![Portals, water and food, all on one key](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/01_hero.jpg)
 
 Stand in a capital and turn the service on. A player asks for a portal in Trade: they are invited at once and
 told where you stand. When they join, the bar on your screen says what is next. Press your key and the portal opens. Again, and the
@@ -30,8 +30,6 @@ sale, step by step.
 - **Free, open source, no ads.** In English and Turkish.
 
 ## New in 0.5.17
-
-![New in 0.5.17](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/16_new.jpg)
 
 - **Arcane Intellect for customers who use mana:** when nothing else waits on your key, the same key buffs them, in the
   rank that lands on their level. Not while your mana is below 20% (you choose the number on the **Portals** tab).
@@ -68,7 +66,7 @@ on. A request known only by your words waits for your key.
 
 ## Invited and answered for you
 
-![Invited and answered for you](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/03_whispers.jpg)
+![Invited and answered: a line in Trade, the invite, the whisper, and the bar is ready](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/03_whispers.gif)
 
 - **Invited at once, with one whisper** that holds the city, your price and a map pin. If they did not name a city, they
   are asked.
@@ -81,11 +79,9 @@ on. A request known only by your words waits for your key.
   guild chat. Its **Copy** button gives you the talk as text.
 - **Away?** While you are AFK, the service takes a break.
 
-![Your customers in one window](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/17_window.jpg)
-
 ## In a group? You join theirs
 
-![In a group? You join theirs](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/14_their_group.jpg)
+![In a group? Join theirs](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/14_their_group.jpg)
 
 An invite cannot reach a player who is in a group already. Before, that customer was lost. Now:
 
@@ -106,7 +102,7 @@ leaving is new.
 
 ## One key does whatever comes next
 
-![One key does whatever comes next](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/04_one_key.jpg)
+![One key for the work: portal, water, trade, goodbye](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/04_one_key.gif)
 
 1. Opens the portal for the players in your group who wait for that city
 2. Conjures the water and food that is still missing
@@ -119,15 +115,13 @@ have a key of its own too. The buttons under the bar open a portal, conjure wate
 
 ### Water on the left click, food on the right
 
-![Water on the left click, food on the right](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/15_stock.jpg)
+![While nobody waits: Arcane Intellect for your group, water and food for your stock](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/20_int.jpg)
 
 While the bar offers water for your stock, a left click or your key makes water, and a right click on the bar's icon or key
-makes food. Once you have the water you keep ready (5 stacks, set on the **Portals** tab), both make food, and the bar says so. WoW Forever and Classic Era; in retail
+makes food. Once you have the water you keep ready (2 stacks at first, set on the **Portals** tab), both make food, and the bar says so. WoW Forever and Classic Era; in retail
 Mana Buns are both.
 
 ### Arcane Intellect for customers who use mana
-
-![Arcane Intellect for customers who use mana](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/20_int.jpg)
 
 When nothing they wait for is on your key, the key casts Arcane Intellect on a customer in your group who uses mana and
 has none, in the rank that lands on their level. Warriors and rogues are left out. Not while your mana is below 20%: the
@@ -135,7 +129,7 @@ number and the switch are on the **Portals** tab. WoW Forever and Classic Era.
 
 ## Fill the portal before it closes
 
-![Fill the portal before it closes](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/05_portal.jpg)
+![Fill the open portal: one click on the horn calls more customers](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/05_portal.gif)
 
 Each open portal counts down under its own button on the bar, the last ten seconds in red. The green number on a
 city's button is how many in your group wait for it. If there are places left, one click on the horn calls more customers,
@@ -143,7 +137,7 @@ with the city and the seconds that remain. Who comes for that city walks into th
 
 ## The trade fills itself
 
-![The trade fills itself](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/06_trade.jpg)
+![The trade fills itself: what they asked for, their tip, your gift](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/06_trade.gif)
 
 - **The right stacks:** what they asked for, else two stacks of water or one of food, in the best rank their level can use.
 - **Water only for who drinks it.** Warriors and rogues get food.
@@ -159,7 +153,7 @@ The tip is read from the trade itself and thanked by whisper. The **Sales** tab 
 
 ## Left without a tip? You decide
 
-![Left without a tip? You decide](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/08_blacklist.jpg)
+![No tip? You decide](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/08_blacklist.jpg)
 
 When a customer got what they asked for and leaves without a tip, you are asked whether to
 put them on your blacklist. A polite whisper to them is a setting, off at first. Nobody gets on it without your yes. A blacklisted player who whispers again is told why, and one
@@ -167,7 +161,7 @@ tip in a trade takes them off. You can turn the question off.
 
 ## Told before the runes run out
 
-![Told before the runes run out](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/09_runes.jpg)
+![Before the runes run out](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/09_runes.jpg)
 
 At two Runes of Portals and at one, you are warned in the middle of the screen, with a sound. With none left, portal requests
 and the advert stop, and water and food go on selling. If you have the Legacy talent Reagent Economy on WoW Forever, your
@@ -175,7 +169,7 @@ portals need no rune and the sales simply go on.
 
 ## An advert with your portals, in one click
 
-![An advert with your portals, in one click](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/10_adverts.jpg)
+![Your advert, in one click](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/10_adverts.jpg)
 
 The advert has the portals you can open, as links players can click, and the level of your water and food. Left click on the
 horn: the next channel you ticked. Right click: a yell. When it is time for the next one, the horn turns red. You can change
@@ -183,7 +177,7 @@ the text, the price and the minutes on the **Advert** tab.
 
 ## Travel to a far zone (WoW Forever)
 
-![Travel to a far zone](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/13_travel.jpg)
+![Travel to a far zone: pick a zone, ask, accept the invite, press your key](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/13_travel.gif)
 
 New in 0.5.13. A Scroll of Liminal Passage takes you to a player in your group who rests in an inn. The Travel window finds
 you that player:
@@ -192,8 +186,6 @@ you that player:
 2. **Ask** one of them for a short invite. One click sends one whisper, and you can change its text.
 3. **Accept** their invite.
 4. **Press your key** in an inn: it uses the scroll on them. The next presses accept the teleport and leave their group.
-
-![Pick a zone, ask in your own words](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/18_travel_steps.jpg)
 
 Strangers are not pestered: at most 10 players are asked in an hour, the same one not again for an hour, and who says no is
 never asked again. Open it with the scroll on the bar, Ctrl + left click on the minimap icon, or `/pf go feralas`. It works
@@ -218,7 +210,7 @@ Two more things only on WoW Forever:
 
 ## Make it yours
 
-![Your words, your amounts, your rules](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/12_settings.jpg)
+![Your rules](https://raw.githubusercontent.com/aktalaybilisim/PortalForever/main/media/gallery/12_settings.jpg)
 
 - **Every text** that goes to a player is on the Messages tab. Write your own, or leave one empty and it is not sent.
   The ready texts vary, so not every player reads the same line.
@@ -384,7 +376,7 @@ Başka şehirde olan müşteri size rune harcatmaz: portalı, yanınıza gelene 
 ### Sol tık su, sağ tık yemek
 
 Çubuk stok için su önerirken sol tık ya da tuşunuz su yapar, çubuğun simgesine ya da tuşuna sağ tık yemek yapar. Hazırda
-tutulacak su tamamlanınca (5 stack, **Portallar** sekmesinden değişir) ikisi de yemek yapar, çubuk da bunu yazar. WoW Forever ve Classic Era içindir;
+tutulacak su tamamlanınca (başta 2 stack, **Portallar** sekmesinden değişir) ikisi de yemek yapar, çubuk da bunu yazar. WoW Forever ve Classic Era içindir;
 retail'de Mana Bun ikisinin yerine geçer.
 
 ### Mana kullanan müşteriye Arcane Intellect
